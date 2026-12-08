@@ -4,7 +4,7 @@ It is the apps' own, already proven server code (holy-script2/dev-api.mjs + api/
 scripts/holy-cli.mjs) packed into ONE file, sidecar/server.mjs, by sidecar/build.mjs. Nothing is ported or rewritten, so the answers
 are the same as on the old sites. It listens on this PC only, on three free ports this module picks, and it stops when WanGP stops.
 
-Keys for the AI services are read from ~/.crisalida/secrets.env (KEY=value lines). They never reach a page.
+The AI is the one chosen in the studio's AI menu (ai.py). Keys in ~/.crisalida/secrets.env (KEY=value lines) still work. They never reach a page.
 """
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def start() -> None:
             _state["detail"] = f"The helper process could not start: {error}"
             return
         _state.update(proc=proc, ports=ports, token=token, node=node,
-                      detail="Running." if keys else "Running, but no AI keys are set (see ~/.crisalida/secrets.env), so the built-in AI will not answer.")
+                      detail="Running.")
         atexit.register(stop)
 
 
