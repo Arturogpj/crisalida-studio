@@ -1,0 +1,99 @@
+{
+ "_about": "Ripple re-render of one shot from its edited first frame. Every number of the regrade lives here, none in the code. First numbers from the AI-TESTS report of 2026-12-07 (pigeon clip, 1280x704, 73 frames: 53-62 s generation with LTX loaded, 82 s right after an H3 edit). NEVER add a refine-details or restore LoRA here: the tiling hook would paste its reference faces into the render (the code refuses them).",
+ "settings": {
+  "model_type": "ltx2_25_22B_distilled",
+  "base_model_type": "ltx2_25_22B",
+  "image_mode": 0,
+  "prompt": "Use the reference video for motion, timing, camera movement, composition, and unchanged scene content, while consistently propagating the visual edit established in the first frame throughout the video.",
+  "negative_prompt": "",
+  "force_fps": "",
+  "num_inference_steps": 8,
+  "guidance_phases": 1,
+  "activated_loras": [
+   "LTX25_Ripple_v11.safetensors"
+  ],
+  "loras_multipliers": "1.2",
+  "image_prompt_type": "",
+  "input_video_strength": 1.0,
+  "video_prompt_type": "VG|",
+  "keep_frames_video_guide": "",
+  "denoising_strength": 1,
+  "masking_strength": 0,
+  "video_guide_outpainting": "#",
+  "sliding_window_size": 481,
+  "sliding_window_overlap": 17,
+  "postprocess_audio": "control",
+  "NAG_scale": 1,
+  "config": "NAD Diffusion Decoder",
+  "video_quality": "libx264_8",
+  "seed": 123456,
+  "audio_scale": 1,
+  "repeat_generation": 1,
+  "multi_prompts_gen_type": "PG",
+  "multi_images_gen_type": 0,
+  "temporal_upsampling": "",
+  "spatial_upsampling": ""
+ },
+ "prompt_add_words": false,
+ "_prompt_add_words": "AI-TESTS: adding a sentence about the look changed nothing measurable. false = the author's sentence alone.",
+ "fps_model": 24,
+ "force_fps_other": "control",
+ "_force_fps_other": "For a shot whose frame rate is not fps_model, force_fps is set to this so WanGP keeps the guide's own rate (frame for frame).",
+ "forbidden_lora_words": [
+  "refine-details",
+  "refine_details",
+  "restore"
+ ],
+ "needs_files": [
+  "loras/ltx2/LTX25_Ripple_v11.safetensors"
+ ],
+ "frames": {
+  "min": 9,
+  "max": 481,
+  "step": 8,
+  "_rule": "LTX renders 8n+1 frames. A shot that is already 8n+1 is rendered as it is and its last frame is held once after the delay fix. Any other shot is rendered at the next 8n+1 above it (the guide repeats the shot's last frame to fill) and cut back to its own length, so nothing is held."
+ },
+ "render": {
+  "multiple": 32,
+  "max_pixels": 2088960,
+  "_about": "Render size: the shot's own size rounded to a multiple of 32, shrunk to at most max_pixels (1920x1088). The result is scaled back to the shot's own size."
+ },
+ "guide": {
+  "crf": 4,
+  "preset": "slow",
+  "pix_fmt": "yuv420p",
+  "audio_codec": "aac",
+  "audio_bitrate": "192k",
+  "name_marker": "_ltx_area",
+  "_about": "[edited still] + source frames start .. start+N-2 (N = 8n+1 frames), the shot's own size and frame rate, libx264 crf 4 preset slow yuv420p, the source sound of the same span (aac). The name must contain _ltx_area so the tiling hook stands aside."
+ },
+ "post": {
+  "drop_first": 1,
+  "crf": 14,
+  "preset": "slow",
+  "pix_fmt": "yuv420p",
+  "audio_codec": "copy",
+  "audio_bitrate": "192k",
+  "audio_fallback": "aac",
+  "_about": "The delay fix (AI-TESTS, 2026-12-07): output frame k shows source frame k-1 in every render (66-67 of 67 frames), so drop_first frames are dropped, the last frame is held when short, and the source's own sound of the shot is copied under it untouched (audio_codec copy; audio_fallback when the source sound cannot go into an mp4 as it is). After the fix: offset 0 on 67 of 67 frames. Encode: libx264 crf 14 preset slow yuv420p, +faststart.",
+  "colour_hold": {
+   "on": true,
+   "_about": "CPU step after the delay fix (AI-TESTS work/colour_hold.py, built into media.colour_hold). Ripple's colour drifts over a shot: on the relight, HSV saturation per second went 156 / 164 / 173. Per frame the colour strength and brightness are pulled back toward the edited still's, following only the changes the source shot itself has. Set on to false to turn it off.",
+   "strength": 1.0,
+   "work_width": 320,
+   "min_scale": 0.7,
+   "max_scale": 1.4,
+   "max_shift_L": 10.0,
+   "min_slope": 0.5,
+   "max_slope": 2.0,
+   "follow_source": 0.5,
+   "smooth_frames": 9
+  }
+ },
+ "strength_choices": {
+  "_about": "loras_multipliers above. Measured on the pigeon clip (fine detail vs the source, per second).",
+  "1.0": "keeps the most detail (0.88 -> 0.84 of the source) but carries the look about 15% weaker at first",
+  "1.2": "default: colour closest to the edited still on average, detail 0.86 -> 0.79",
+  "1.35": "the LoRA author's value: strongest carry, detail 0.85 -> 0.78, colour overshoots by the end"
+ }
+}

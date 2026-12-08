@@ -1,0 +1,18 @@
+{
+  "name": "Crisálida Studio",
+  "author": "Crisálida Pictures",
+  "version": "0.1.0",
+  "description": "Write the film, score it, refine and grade the shots. Works with studio.crisalida.pictures: nothing to pair or paste.",
+  "type": "app",
+  "date": "2026-12-04",
+  "wan2gp_version": "20.40",
+  "uninstallable": true,
+  "info_card": {
+    "tagline": "Script, score, refine and grade",
+    "description": "Write the film, score it, refine and grade the shots. Works with studio.crisalida.pictures: nothing to pair or paste.",
+    "details": "By Crisálida Pictures"
+  },
+  "app_url": "/crisalida",
+  "fullscreen": true,
+  "url": "https://github.com/Arturogpj/crisalida-studio"
+}

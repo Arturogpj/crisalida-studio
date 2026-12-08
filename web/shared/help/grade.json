@@ -1,0 +1,334 @@
+{
+  "tool": "grade",
+  "updated": "2026-12-07",
+  "intro": "Give a clip or a picture the look of a film, then change any part of it. Pick a look by eye on your own frame, read in plain words why it looks that way, and open every setting when you want to go further.",
+  "start": [
+    {
+      "title": "Open a clip",
+      "text": "Drop an MP4 or MOV clip, or a picture, anywhere on the page, or press **Open a clip or a picture**. When the studio is running, your clips from WanGP are listed there too. Two samples are there to try it."
+    },
+    {
+      "title": "Pick a look",
+      "text": "**Looks** shows your own frame in every look. Point at one to read why it looks that way; click it to use it. **Strength** mixes it with the untouched picture."
+    },
+    {
+      "title": "Compare",
+      "text": "**Wipe** shows before on the left and after on the right: drag the gold line. **B** flips between before and after."
+    },
+    {
+      "title": "Change it",
+      "text": "**Tweak** has the few sliders most people need. **Things** changes only one part of the picture, like the skin or the sky. **Expert** has every setting."
+    },
+    {
+      "title": "Save",
+      "text": "**Save video** writes the whole clip with the look, at its own size, with its sound. **Save** keeps the project so you can change the look later."
+    }
+  ],
+  "topics": [
+    {
+      "title": "The picture",
+      "label": "Picture",
+      "items": [
+        {
+          "title": "Wipe, side by side, after, before",
+          "label": "Compare",
+          "text": "**Wipe**: before on the left, after on the right, split by a thin gold line you drag. **Side by side**: the two next to each other. **After** and **Before**: one at a time. **B** flips between before and after."
+        },
+        {
+          "title": "The gold line",
+          "label": "Wipe line",
+          "text": "The line can be grabbed at any zoom. At **Fit**, dragging anywhere on the picture moves it. When zoomed in, drag the line to move it, and drag anywhere else to move the picture."
+        },
+        {
+          "title": "Zoom",
+          "text": "**Fit** shows the whole picture, **100%** one pixel of the picture on one pixel of the screen, **200%** twice as close. The mouse wheel zooms at the pointer. Double-click the picture to go back to the whole picture.",
+          "keys": ["F", "1", "2"]
+        },
+        {
+          "title": "Playing a clip",
+          "label": "Playing",
+          "text": "Play and pause, **Back** and **Next** one frame, and the bar to move through the clip. The small marks on the bar are the cuts between shots.",
+          "keys": ["Space", "Left", "Right"]
+        },
+        {
+          "title": "What just changed",
+          "label": "The quiet line",
+          "text": "The line above the picture says in plain words what your last change did to the picture."
+        },
+        {
+          "title": "Undo and Reset",
+          "text": "**Undo** and **Redo** step through your changes. **Reset** puts the picture back to untouched; **Undo** brings the look back.",
+          "keys": ["Ctrl+Z", "Ctrl+Shift+Z"]
+        }
+      ]
+    },
+    {
+      "title": "Looks",
+      "items": [
+        {
+          "title": "The wall",
+          "text": "Your own frame in every look, in groups: Film itself, Grey and gritty, Warm and golden, Cold and night, Bold colour, Old pictures. The first tile is always your untouched picture. The tiles are made again when you change clip or shot."
+        },
+        {
+          "title": "The card",
+          "label": "Why it looks like this",
+          "text": "Point at a look to read its card: what people say when they see it, why it looks that way, what it suits, the four parts (the light, the lens, the film, the grade), where the facts come from, and an honest line on what the recipe can and cannot do."
+        },
+        {
+          "title": "The light goes in your prompt",
+          "label": "Prompt words",
+          "short": "A grade cannot add light that was never there. The card's words for your prompt bring it into the next render.",
+          "text": "Much of a famous look is the light on set: golden hour, candles, rain, neon. A grade cannot add light that was never in the shot. Under **Words for your prompt** the card lists lighting and set words for your next render; **Copy** copies them."
+        },
+        {
+          "title": "Strength",
+          "text": "How much of the look is laid over the untouched picture. All the way down is the untouched picture."
+        },
+        {
+          "title": "My looks",
+          "text": "**Save the look you have now** under a name. Your looks come first on the wall. They are kept in the studio, or in this browser when the studio is not running."
+        },
+        {
+          "title": "Kubrick, Dark and the ARRI Alexa",
+          "label": "New looks",
+          "text": "Four Kubrick films (2001: A Space Odyssey, The Shining, A Clockwork Orange and Eyes Wide Shut, next to Barry Lyndon), the series Dark, and the ARRI Alexa. The Alexa is a camera, not a film: gentle highlights, natural skin and soft contrast, so it changes an AI clip only a little."
+        },
+        {
+          "title": "Looks that change one part",
+          "label": "One part",
+          "text": "A few looks also change one part on its own: the greens turn gold in O Brother, Where Art Thou?, skin is warmed in Moonlight, warm lamps stay warm in The Girl with the Dragon Tattoo. That part shows in **Things**, where you can change it or switch it off."
+        },
+        {
+          "title": "Recipes are starting points",
+          "label": "Honest",
+          "text": "Each look is made by eye from what its cinematographer or the lab said about it, and tried on real AI clips: day and night, faces, skies and greens. It is a starting point to change, not the real film's grade. Every look also has ready words for the AI tab."
+        }
+      ]
+    },
+    {
+      "title": "Tweak and Expert",
+      "label": "Settings",
+      "items": [
+        {
+          "title": "Tweak",
+          "text": "The few sliders most people need: brightness, warmth, green or pink, contrast, darkest parts, colour, gentle colour, glow, dark corners and strength. The words at the ends say what you will see. **Put these back** resets them."
+        },
+        {
+          "title": "Sliders",
+          "text": "Drag, or type a number. Double-click a slider to put it back where it was. Arrow keys move it; Delete puts it back."
+        },
+        {
+          "title": "Expert",
+          "text": "Every part of the look in the order the picture goes through it: Camera, Lens, Film, Colour and contrast, Colour table, Frame. Each one folds open, says what it does and has its own **Reset**. **Show a line under every control** explains each one."
+        },
+        {
+          "title": "Film",
+          "text": "**Use the film simulation** runs the picture through real film: grain, a red glow around bright lights, and bright parts that roll off softly. The film type, its size, the light it got, the lab's development and printing lights are all here, each with a plain line under its trade name."
+        },
+        {
+          "title": "Light on the film",
+          "label": "Film light",
+          "short": "With the lab correcting, more light on the film gives richer colour and finer grain, not a brighter picture.",
+          "text": "With the lab correcting brightness (the normal case), more light on the film does **not** make the picture brighter: the lab prints it back to normal, so colours get richer and grain finer. Less light gives grey blacks and bigger grain. Turn the correction off and the same slider makes the picture brighter or darker."
+        },
+        {
+          "title": "Colour wheels, colours, curves",
+          "label": "Colour",
+          "text": "Three wheels tint the dark, middle and bright parts: drag the dot toward a colour, farther out for more. Eight colours can each be shifted, made stronger or weaker, brighter or darker; greys are left alone. Curves change how each brightness comes out."
+        }
+      ]
+    },
+    {
+      "title": "Things",
+      "items": [
+        {
+          "title": "Change only one part",
+          "text": "Add **Skin**, **Sky**, **Greens**, **Pick a colour** (then click it on the picture) or **An area** (an oval you place on the picture). Each part has its own brightness, contrast, warmth, green or pink, colour and change of colour."
+        },
+        {
+          "title": "Show what is selected",
+          "label": "See the selection",
+          "text": "Shows the selected part in white over a dimmed picture, so you can see what the changes will touch."
+        },
+        {
+          "title": "Light only a face",
+          "label": "A face",
+          "text": "Add **Skin**, then in **Fine tune the selection** tick **Only inside an oval** and place the oval around the face. Drag the oval to move it; the squares change its size and the dot turns it."
+        },
+        {
+          "title": "Fine tune the selection",
+          "label": "Fine tune",
+          "text": "Which colours are taken, the edge, **Everything else** to change all but the selection, and the oval."
+        },
+        {
+          "title": "A thing found by the AI",
+          "label": "AI things",
+          "text": "Greyed for now: finding a thing by name needs a model that is not on this PC yet."
+        }
+      ]
+    },
+    {
+      "title": "AI",
+      "label": "AI",
+      "items": [
+        {
+          "title": "Repaint with the AI",
+          "label": "Repaint",
+          "text": "At the top of **AI**. The AI repaints the frame you are on in about half a minute and keeps every shape where it is. Then the whole clip follows at once."
+        },
+        {
+          "title": "In the look I picked, or in my own words",
+          "label": "Two choices",
+          "text": "**In the look I picked** fills in ready words for that look; you may change them. **In my own words** starts empty. Then press **Repaint this frame**. **Go further with the AI** on a picked look brings you here with its words."
+        },
+        {
+          "title": "Describe the light, not the lamp",
+          "label": "Words",
+          "text": "Write the glow, not its source: a candle, lamp, fire, neon sign, the sun or a window named in the words tends to be painted into the picture. Those words are changed into the glow they give; **What is sent** shows the exact words."
+        },
+        {
+          "title": "When the AI is off",
+          "label": "Off",
+          "text": "The AI works when this tool runs inside the studio, next to WanGP on this computer. Elsewhere the buttons are off and one line says so; you can still read and edit the words."
+        },
+        {
+          "title": "Redraw the shot",
+          "label": "Redraw",
+          "text": "Only when a colour change cannot carry the edit, for example when the light itself moved. The AI draws the shot again from the repainted first frame: about a minute per 3 seconds, a little softer detail, your sound kept, opened as a new clip."
+        },
+        {
+          "title": "Make it look like a picture I have",
+          "label": "Match a picture",
+          "text": "No AI needed. Drop any still you like. The look moves toward it with ordinary settings, and the panel says what changed."
+        },
+        {
+          "title": "Edit one frame anywhere, the whole clip follows",
+          "label": "Edit a frame",
+          "text": "No AI needed. **Save this frame**, change only its colours in any app, keeping the same size, and drop it back. Its colours become a colour table for the whole clip, at once."
+        },
+        {
+          "title": "Colour tables",
+          "label": ".cube files",
+          "text": "**Open a .cube file** to use a colour table from another app. **Save this look's colours as a .cube** keeps the colours of this look (not grain, glow, dark corners, bars or parts) for other apps."
+        }
+      ]
+    },
+    {
+      "title": "Shots and saving",
+      "label": "Saving",
+      "items": [
+        {
+          "title": "Shots",
+          "text": "The strip under the picture shows one picture per shot. The cuts come from the studio for its clips, or are found on this page. **One look for the whole clip** or **A look for each shot**; **Use this look on every shot** copies the look on screen to all of them."
+        },
+        {
+          "title": "Save video",
+          "text": "Writes every frame at the clip's own size and frame rate, with each shot's own look, and copies the sound untouched. **Cancel** stops it; nothing is saved then. Works on MP4 and MOV clips."
+        },
+        {
+          "title": "Save picture",
+          "text": "The picture on screen, graded, at full size, as a PNG."
+        },
+        {
+          "title": "Projects",
+          "text": "**Save** keeps the clip and its look as a `.grade` file in `Projects/Grade`, or as a download when the studio is not running. **Open** lists your projects. The last session also comes back by itself when you return.",
+          "keys": ["Ctrl+S", "Ctrl+O"]
+        }
+      ]
+    },
+    {
+      "title": "Words you may meet",
+      "label": "Words",
+      "items": [
+        {
+          "title": "D and T",
+          "text": "D is film made for daylight; T (tungsten) is film made for ordinary lamp light. The number is how sensitive it is: higher needs less light and shows more grain."
+        },
+        {
+          "title": "Super 8, Super 16, Super 35, IMAX",
+          "label": "Film sizes",
+          "text": "How big each frame of film is, from under 6 mm wide to about 70 mm. Smaller film shows bigger grain and softer detail."
+        },
+        {
+          "title": "Push and pull",
+          "text": "Developing film longer (push: harder contrast, more grain) or shorter (pull: softer, finer grain) than normal."
+        },
+        {
+          "title": "Bleach bypass",
+          "text": "Leaving silver in the film: less colour, harder contrast, heavier blacks."
+        },
+        {
+          "title": "Printer lights",
+          "text": "The red, green and blue lights a lab used to make a print. More red light gives a more cyan print."
+        },
+        {
+          "title": "Halation",
+          "text": "The red glow around bright lights that real film makes."
+        },
+        {
+          "title": "Scopes",
+          "text": "Under the picture, folded away: **Brightness** (a waveform), **Red green blue** (the same per colour), **Colours** (a vectorscope; the line is where skin sits) and **Levels** (a histogram)."
+        }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "title": "Anywhere",
+      "items": [
+        ["Ctrl+S", "Save the project"],
+        ["Ctrl+Shift+S", "Save the project under a new name"],
+        ["Ctrl+O", "Open"],
+        ["Ctrl+Z", "Undo"],
+        ["Ctrl+Shift+Z", "Redo (also Ctrl+Y)"],
+        ["F1", "Open or close the full guide"]
+      ]
+    },
+    {
+      "title": "The picture",
+      "items": [
+        ["B", "Flip between before and after"],
+        ["F", "Fit the whole picture"],
+        ["1", "100%"],
+        ["2", "200%"],
+        ["Left / Right", "Move the wipe line, when it has the focus"]
+      ]
+    },
+    {
+      "title": "Playing",
+      "items": [
+        ["Space", "Play or pause"],
+        ["Left / Right", "One frame back or forward"],
+        ["Shift+Left / Right", "Ten frames"],
+        ["Home / End", "First or last frame"]
+      ]
+    },
+    {
+      "title": "Sliders and wheels",
+      "items": [
+        ["Double-click", "Put it back where it was"],
+        ["Delete", "Put it back where it was"],
+        ["Arrows", "Move it a little"],
+        ["Esc", "Stop picking a colour on the picture"]
+      ]
+    }
+  ],
+  "cli": {
+    "intro": "The command line can ask whether this tool is ready. Grading itself happens on the page.",
+    "groups": [
+      {
+        "title": "Status",
+        "items": [
+          {
+            "cmd": "crisalida grade status",
+            "text": "Is the tool ready, is WanGP attached, and can it use the AI to edit a frame or re-render a shot."
+          },
+          {
+            "cmd": "crisalida open grade",
+            "text": "Open this page in the browser."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grade</title>
+<link rel="icon" href="../shared/img/mark.svg">
+<link rel="stylesheet" href="../shared/crisalida.css">
+<link rel="stylesheet" href="./grade.css">
+<link rel="stylesheet" href="./panels.css">
+<link rel="stylesheet" href="./layers.css">
+<link rel="stylesheet" href="./ai.css">
+<script src="./js/mp4.js"></script>
+<script type="module" src="../shared/help.js"></script>
+<script type="module" src="./js/app.js"></script>
+</head>
+<body>
+<div class="cr-grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a>
+  <div class="mark">
+    <span class="word" id="wordmark"></span>
+    <span class="cr-cap role" id="role">Grade</span>
+  </div>
+  <span class="rule" aria-hidden="true"></span>
+  <span class="project" id="projectName" title="Project">Untitled</span>
+  <span class="dirty" id="dirty" hidden>not saved</span>
+  <nav class="actions" aria-label="Project">
+    <button class="tb" type="button" id="openBtn" title="Open a project, a clip or a picture (Ctrl+O)">Open</button>
+    <button class="tb" type="button" id="saveBtn" title="Save the project (Ctrl+S)">Save project</button>
+    <crisalida-help tool="grade" inline size="36"></crisalida-help>
+  </nav>
+</header>
+
+<main class="work">
+  <section class="stagecol" aria-label="Picture">
+    <div class="viewbar">
+      <div class="seg" id="viewSeg" role="radiogroup" aria-label="How to compare">
+        <button type="button" role="radio" data-mode="wipe" aria-checked="true" title="Before on the left, after on the right. Drag the gold line.">Wipe</button>
+        <button type="button" role="radio" data-mode="side" aria-checked="false">Side by side</button>
+        <button type="button" role="radio" data-mode="after" aria-checked="false">After</button>
+        <button type="button" role="radio" data-mode="before" aria-checked="false" title="The untouched picture (B)">Before</button>
+      </div>
+      <div class="seg" id="zoomSeg" role="radiogroup" aria-label="Zoom">
+        <button type="button" role="radio" data-zoom="fit" aria-checked="true" title="The whole picture (F)">Fit</button>
+        <button type="button" role="radio" data-zoom="1" aria-checked="false" title="One pixel of the picture on one pixel of the screen (1)">100%</button>
+        <button type="button" role="radio" data-zoom="2" aria-checked="false" title="Twice as close (2)">200%</button>
+        <span class="zoom" id="zoomLabel" aria-live="off"></span>
+      </div>
+      <p class="say" id="sayLine" aria-live="polite"></p>
+      <div class="undo">
+        <button class="tb" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button class="tb" type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+      </div>
+    </div>
+
+    <div class="picrow">
+    <div class="stage" id="stage">
+      <canvas id="picture" aria-label="The picture"></canvas>
+      <div class="hit" aria-hidden="true"></div>
+      <div class="overlay" id="overlay"></div>
+      <div class="wipe" id="wipe" role="slider" tabindex="0" aria-label="Wipe: drag, or Left and Right" aria-valuemin="0" aria-valuemax="100" hidden></div>
+      <span class="ptag" id="tagBefore" hidden>Before</span>
+      <span class="ptag" id="tagAfter" hidden>After</span>
+
+      <div class="empty" id="empty">
+        <div class="empty-txt">
+          <p class="cr-cap empty-role" id="emptyRole">Grade</p>
+          <h1 class="cr-display empty-title" id="emptyTitle"></h1>
+          <p class="empty-line" id="emptyLine">Give your clip the look of a film you love, then change anything you like.</p>
+          <button class="cr-btn" type="button" id="emptyChoose">Open a clip or a picture</button>
+          <p class="empty-note">or drop one anywhere on this page</p>
+          <p class="empty-last" id="emptyLast" hidden></p>
+        </div>
+        <div class="empty-side">
+          <div class="samples">
+            <p class="cr-cap side-head">Or try it on a sample</p>
+            <div class="sample-row">
+              <button type="button" class="sample" data-sample="sample-coffee.jpg"><img src="./img/sample-coffee.jpg" alt=""><span>A cup of coffee</span></button>
+            </div>
+          </div>
+          <div class="hubclips" id="hubClips" hidden>
+            <div class="side-head-row"><p class="cr-cap side-head">Your clips in the studio</p><button class="link" type="button" id="refreshClips">Refresh</button></div>
+            <ul class="recent" id="clipList" aria-label="Your clips in the studio"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="loading" id="loading" hidden>
+        <p class="cr-cap" id="loadingText">Opening</p>
+        <div class="line"><i id="loadingBar"></i></div>
+      </div>
+      <div class="notice" id="notice" hidden></div>
+    </div>
+    <div class="scopes-host" id="scopesHost" hidden aria-label="Scopes"></div>
+    </div>
+    <p class="clipnote" id="clipNote" hidden></p>
+
+    <div class="transport" id="transport" hidden>
+      <button class="icon" type="button" id="playBtn" aria-label="Play (Space)"><span class="tri"></span></button>
+      <button class="tb small" type="button" id="backBtn" title="One frame back (Left)">Back</button>
+      <button class="tb small" type="button" id="nextBtn" title="One frame forward (Right)">Next</button>
+      <span class="tc" id="timecode" title="Time from the start of the clip, in minutes and seconds">0:00.00</span>
+      <div class="track">
+        <input type="range" id="frameRange" min="0" max="1" value="0" step="1" aria-label="Frame">
+        <div class="cuts" id="cutTicks" aria-hidden="true"></div>
+      </div>
+      <span class="fr" id="frameLabel">frame 1 of 1</span>
+    </div>
+
+    <div class="strip" id="strip" hidden>
+      <div class="strip-head">
+        <span class="cr-cap" id="shotCount">1 shot</span>
+        <span class="strip-busy" id="shotBusy" hidden></span>
+        <p class="strip-note" id="stripNote"></p>
+        <button class="tb small" type="button" id="lookMenuBtn" title="Rename, copy or delete the look, or put another look on this shot. Right-click a shot does the same.">Look options</button>
+        <button class="tb small" type="button" id="newLookBtn" title="A new empty look on the shot you are on. Your other looks stay as they are.">New look</button>
+      </div>
+      <div class="shots" id="shots" role="list"></div>
+    </div>
+
+    <div class="bottom" id="bottom" hidden>
+      <div class="savebox">
+        <button class="cr-btn go" type="button" id="saveVideoBtn">Save video</button>
+        <div class="prog" id="saveProg" hidden>
+          <div class="line"><i id="saveBar"></i></div>
+          <div class="prog-row"><span id="saveText">Starting</span><button class="tb small" type="button" id="saveCancel">Cancel</button></div>
+        </div>
+      </div>
+      <button class="tb" type="button" id="savePicBtn" title="The picture on screen, graded, at full size">Save picture</button>
+      <button class="tb" type="button" id="resetBtn" title="Back to the untouched picture (Ctrl+Z brings the look back)">Reset</button>
+      <div class="fold" id="scopesFold" hidden>
+        <button class="fold-head" type="button" id="scopesHead" aria-expanded="false" aria-controls="scopesHost" title="How bright and how colourful the picture is, measured">
+          <span class="cr-cap">Scopes</span><span class="fold-line">brightness and colour, measured</span><span class="chev" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side" id="side" aria-label="The look">
+    <p class="locked" id="lockLine" hidden>The look is locked while the video is being saved, so the video gets exactly the look you chose.</p>
+    <div class="tabs seg" role="tablist" aria-label="Ways to change the look" id="tabs">
+      <button type="button" role="tab" id="tab-film" data-tab="film" aria-selected="true" aria-controls="panel-film" title="What kind of film it is: camera, film, lens, grain">Film</button>
+      <button type="button" role="tab" id="tab-colour" data-tab="colour" aria-selected="false" aria-controls="panel-colour" title="Brightness, contrast, warmth, colour wheels, curves">Colour</button>
+      <button type="button" role="tab" id="tab-things" data-tab="things" aria-selected="false" aria-controls="panel-things" title="Change only one part of the picture: skin, sky, greens, a colour, an area">Masks</button>
+      <button type="button" role="tab" id="tab-match" data-tab="match" aria-selected="false" aria-controls="panel-match" title="Redo the shot with the AI">AI</button>
+    </div>
+    <div class="tabbody" role="tabpanel" id="panel-film" aria-labelledby="tab-film"></div>
+    <div class="tabbody" role="tabpanel" id="panel-colour" aria-labelledby="tab-colour" hidden></div>
+    <div class="tabbody" role="tabpanel" id="panel-things" aria-labelledby="tab-things" hidden></div>
+    <div class="tabbody" role="tabpanel" id="panel-match" aria-labelledby="tab-match" hidden></div>
+    <div id="panel-looks" hidden></div>
+  </aside>
+</main>
+
+<input type="file" id="clipFile" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v,image/*" hidden>
+<input type="file" id="projectFile" accept=".grade,.json,application/json" hidden>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="dlg" id="openDlg" aria-label="Open">
+  <form method="dialog">
+    <p class="cr-cap dlg-title">Open</p>
+    <div id="openHub">
+      <p class="dlg-sub cr-cap">Your projects</p>
+      <ul class="projects" id="projectList"></ul>
+      <p class="dlg-note" id="projectDir"></p>
+    </div>
+    <div class="dlg-row">
+      <div class="dlg-files">
+        <button class="tb" type="button" id="openProjectFile">A project file from this computer</button>
+        <button class="tb" type="button" id="openClipFile">A clip or a picture from this computer</button>
+      </div>
+      <button class="tb" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="saveDlg" aria-label="Save the project">
+  <form method="dialog" id="saveForm">
+    <p class="cr-cap dlg-title">Save the project</p>
+    <label class="field"><span class="cr-cap">Name</span><input id="saveName" autocomplete="off" spellcheck="false" required></label>
+    <p class="dlg-note" id="saveWhere">Saved as a <span class="mono" id="saveExt">.grade</span> file in your projects folder.</p>
+    <div class="dlg-row">
+      <button class="cr-btn" value="save" id="saveGo">Save</button>
+      <button class="tb" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

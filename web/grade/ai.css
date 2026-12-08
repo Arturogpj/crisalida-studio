@@ -1,0 +1,63 @@
+/* ai.css: the AI tab (panel id "match"), owned by the AI builder. Only rules scoped to .ai-tab.
+   Sizes come from READABLE's variables on :root, with fallbacks. Brand: coal, ivory text, gold only as hairline or small accent. */
+
+/* ---------- the AI block at the top ---------- */
+.ai-tab .ai-main { margin: 6px 0 0; padding: 18px 18px 20px; border: 1px solid var(--cr-line-2); }
+.ai-tab .ai-main-h { margin: 0 0 14px; font: 400 var(--g-fs-title, 22px)/1.2 var(--cr-ui); letter-spacing: .01em; color: var(--cr-ivory); }
+.ai-tab .ai-off { margin: 0 0 16px; padding: 10px 12px; border-left: 2px solid var(--cr-gold-dim, rgba(201, 165, 90, .6)); background: rgba(237, 230, 214, .04);
+  font: 400 var(--g-fs-body, 15px)/1.5 var(--cr-ui); color: var(--cr-ivory); }
+
+/* the two choices */
+.ai-tab .ai-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+.ai-tab .ai-choice-b { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: calc(var(--g-ctl-h, 40px) + 22px); padding: 10px 14px;
+  background: transparent; border: 1px solid var(--cr-line-2); border-radius: 0; color: var(--cr-ivory-2); text-align: left; cursor: pointer; }
+.ai-tab .ai-choice-b:hover { border-color: var(--cr-ivory-3); color: var(--cr-ivory); }
+.ai-tab .ai-choice-b.is-on { border-color: var(--cr-gold); color: var(--cr-ivory); background: rgba(237, 230, 214, .04); }
+.ai-tab .ai-choice-b:focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 3px; }
+.ai-tab .ai-choice-t { font: 400 var(--g-fs-body, 15px)/1.3 var(--cr-ui); }
+.ai-tab .ai-choice-s { font: 300 var(--g-fs-small, 13.5px)/1.35 var(--cr-ui); color: var(--cr-ivory-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-tab .ai-choice-b.is-on .ai-choice-s { color: var(--cr-ivory-2); }
+
+/* the words */
+.ai-tab .ai-pane[hidden] { display: none; }
+.ai-tab .ai-picked { margin: 0 0 12px; font: 300 var(--g-fs-body, 15px)/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.ai-tab .ai-picked b { font-weight: 400; color: var(--cr-ivory); }
+.ai-tab .ai-label { display: block; margin: 0 0 6px; font: 400 var(--g-fs-label, 12.5px)/1.4 var(--cr-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--cr-ivory-3); }
+.ai-tab textarea.ai-words { min-height: 104px; font: 300 var(--g-fs-body, 15px)/1.55 var(--cr-ui); }
+.ai-tab .ai-putback { margin: 8px 0 0; }
+.ai-tab .ai-tip { margin: 8px 0 0; font: 300 var(--g-fs-small, 13.5px)/1.5 var(--cr-ui); color: var(--cr-ivory-3); }
+
+/* the main button and what will happen */
+.ai-tab .ai-go-row { display: flex; align-items: center; gap: 16px; margin: 16px 0 0; }
+.ai-tab .ai-go { min-height: calc(var(--g-ctl-h, 40px) + 6px); padding: 0 26px; font-size: var(--g-fs-body, 15px); letter-spacing: .04em; }
+.ai-tab .ai-what { margin: 12px 0 0; }
+.ai-tab .ai-what p { margin: 0 0 2px; font: 300 var(--g-fs-small, 13.5px)/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.ai-tab .ai-main.is-off .ai-go-row .cr-btn { opacity: .45; }
+
+/* what is sent */
+.ai-tab .ai-sent { margin: 14px 0 0; }
+.ai-tab .ai-sent summary { cursor: pointer; font: 400 var(--g-fs-small, 13.5px)/1.5 var(--cr-ui); color: var(--cr-ivory-3); }
+.ai-tab .ai-sent summary:hover { color: var(--cr-ivory); }
+.ai-tab .ai-sent summary:focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 3px; }
+.ai-tab .ai-changes { margin: 8px 0 0; font: 300 var(--g-fs-small, 13.5px)/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.ai-tab .ai-prompt { margin: 8px 0 0; font-size: var(--g-fs-label, 12.5px); line-height: 1.55; color: var(--cr-ivory-2); }
+
+/* ---------- shared text inside the tab ---------- */
+.ai-tab .ai-note { margin: 6px 0 0; font: 300 var(--g-fs-small, 13.5px)/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.ai-tab .ai-line { margin: 0 0 10px; font: 300 var(--g-fs-body, 15px)/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.ai-tab .pn-why { font-size: var(--g-fs-small, 13.5px); line-height: 1.5; }
+.ai-tab .pn-verdict { font-size: var(--g-fs-body, 15px); }
+.ai-tab .pn-meter, .ai-tab .pn-meter b { font-size: var(--g-fs-small, 13.5px); }
+.ai-tab .pn-step-t { font-size: var(--g-fs-body, 15px); }
+.ai-tab .pn-step-n { font-size: var(--g-fs-label, 12.5px); }
+.ai-tab .pn-pt, .ai-tab .pn-quiet, .ai-tab .pn-warn { font-size: var(--g-fs-small, 13.5px); }
+.ai-tab .ai-result:not(:empty) { margin: 14px 0 0; }
+.ai-tab .pn-offer .ai-label { margin-top: 14px; }
+
+/* ---------- the ways without the AI ---------- */
+.ai-tab .ai-sep { display: flex; align-items: center; gap: 12px; margin: 28px 0 0; font: 400 var(--g-fs-label, 12.5px)/1 var(--cr-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--cr-ivory-3); }
+.ai-tab .ai-sep::after { content: ""; flex: 1; height: 1px; background: var(--cr-line); }
+.ai-tab .ai-way { margin: 0; padding: 18px 0 10px; border-top: 1px solid var(--cr-line); }
+.ai-tab .ai-sep + .ai-way { border-top: 0; }
+.ai-tab .ai-way-h { margin: 0 0 6px; font: 400 var(--g-fs-head, 17px)/1.3 var(--cr-ui); color: var(--cr-ivory); }
+.ai-tab .pn-tables { margin-top: 10px; }

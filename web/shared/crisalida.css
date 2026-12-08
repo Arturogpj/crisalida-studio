@@ -1,0 +1,102 @@
+/* ------------------------------------------------------------------
+   Crisálida Pictures · studio design tokens
+   One file, loaded by the hub and by every tool. Values are taken from
+   the Crisálida homepage (ivory, gold, black, Bonny / Author / Courier
+   Prime) so the tools and the website read as one thing.
+   Rule of the brand: about 90% black and ivory, gold only as an accent.
+   ------------------------------------------------------------------ */
+@import url('./fonts.css');
+
+:root {
+  /* surfaces */
+  --cr-black: #000000;
+  --cr-ink: #070707;
+  --cr-coal: #0d0d0c;
+  --cr-smoke: #161616;
+  --cr-green: #15291f;        /* the marble green, only for atmosphere */
+  --cr-green-deep: #0c1813;
+
+  /* type */
+  --cr-ivory: #EDE6D6;
+  --cr-ivory-2: rgba(237, 230, 214, .72);
+  --cr-ivory-3: rgba(237, 230, 214, .52);
+  --cr-ivory-4: rgba(237, 230, 214, .30);
+
+  /* lines */
+  --cr-line: rgba(237, 230, 214, .13);
+  --cr-line-2: rgba(237, 230, 214, .30);
+
+  /* the accent */
+  --cr-gold: #C9A55A;
+  --cr-gold-hi: #F1DFA6;
+  --cr-gold-deep: #8F7034;
+  --cr-gold-dim: rgba(201, 165, 90, .45);
+  --cr-gold-faint: rgba(201, 165, 90, .16);
+
+  /* states (rare) */
+  --cr-vein: #B3263A;         /* errors, recording */
+  --cr-morpho: #5FD4E8;       /* "something is alive": live / connected */
+
+  /* fonts */
+  --cr-display: 'Bonny', 'Boska', 'Cormorant Garamond', Georgia, serif;
+  --cr-serif: 'Boska', Georgia, 'Times New Roman', serif;
+  --cr-ui: 'Author', 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --cr-mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+
+  --cr-ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* ---------- shared pieces (all prefixed cr-, so they never collide) ---------- */
+
+.cr-cap {            /* small tracked capitals: nav, labels, buttons */
+  font: 400 11px/1 var(--cr-ui);
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: var(--cr-ivory-2);
+}
+
+.cr-display {        /* tall condensed serif: names and titles */
+  font-family: var(--cr-display);
+  font-weight: 400;
+  letter-spacing: -.02em;
+  line-height: .9;
+  color: var(--cr-ivory);
+}
+
+.cr-mono { font-family: var(--cr-mono); }
+
+.cr-btn {            /* the website's button: thin gold box on dark glass */
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px;
+  height: 46px; padding: 0 22px; box-sizing: border-box; white-space: nowrap; cursor: pointer;
+  font: 400 12px/1 var(--cr-ui); letter-spacing: .32em; text-transform: uppercase; text-decoration: none;
+  color: var(--cr-ivory); background: rgba(8, 8, 7, .58);
+  border: 1px solid rgba(201, 165, 90, .8);
+  transition: background-color .3s ease, border-color .3s ease, color .3s ease;
+}
+.cr-btn:hover { background: var(--cr-gold); border-color: var(--cr-gold); color: #0b0b0b; }
+.cr-btn[disabled], .cr-btn.is-off { border-color: rgba(201, 165, 90, .3); color: var(--cr-ivory-3); cursor: default; background: transparent; }
+.cr-btn--quiet { border-color: var(--cr-line-2); }
+.cr-btn--quiet:hover { background: var(--cr-ivory); border-color: var(--cr-ivory); color: #0b0b0b; }
+
+.cr-hair { height: 1px; background: var(--cr-gold-dim); border: 0; }
+
+.cr-kbd {
+  display: inline-block; min-width: 22px; padding: 3px 6px; text-align: center;
+  font: 400 12px/1.2 var(--cr-mono); color: var(--cr-ivory);
+  border: 1px solid var(--cr-line-2); border-radius: 2px;
+}
+
+/* film grain, the same idea as the homepage: put <div class="cr-grain"></div> once per page */
+.cr-grain { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: .22; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* the butterfly: two halves of the mask that flap, exactly like the homepage's nav logo */
+.cr-fly { position: relative; display: inline-block; width: 44px; aspect-ratio: 400 / 361; }
+.cr-fly i { position: absolute; top: 0; bottom: 0; width: 50%; background: var(--cr-fly-src, url('./img/mark.svg')) no-repeat; background-size: 200% 100%; animation: crFlap 2.8s ease-in-out infinite; }
+.cr-fly .l { left: 0; background-position: 0 0; transform-origin: 100% 50%; }
+.cr-fly .r { right: 0; background-position: 100% 0; transform-origin: 0 50%; }
+.cr-fly.is-drifting { animation: crDrift 7s ease-in-out infinite; }
+.cr-fly.is-still i { animation: none; }
+@keyframes crFlap { 0%, 46%, 100% { transform: scaleX(1); } 14% { transform: scaleX(.55); } 30% { transform: scaleX(.95); } }
+@keyframes crDrift { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(3%, -4%) rotate(3deg); } 50% { transform: translate(0, -1.5%) rotate(0); } 75% { transform: translate(-3%, -4.5%) rotate(-3deg); } 100% { transform: translate(0, 0) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .cr-fly, .cr-fly i { animation: none; } }

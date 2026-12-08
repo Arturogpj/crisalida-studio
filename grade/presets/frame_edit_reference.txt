@@ -1,0 +1,1 @@
+ <Picture 2> only shows the colours and light to aim for: take its palette, contrast and mood, never its content.

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morpho · Refine</title>
+<link rel="icon" href="../shared/img/mark.svg">
+<link rel="stylesheet" href="../shared/crisalida.css">
+<link rel="stylesheet" href="./morpho.css">
+<script type="module" src="../shared/help.js"></script>
+<script type="module" src="./js/app.js"></script>
+</head>
+<body>
+<div class="cr-grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a>
+  <div class="mark">
+    <span class="word" id="wordmark">Morpho</span>
+    <span class="cr-cap role" id="role">Refine</span>
+  </div>
+  <span class="rule" aria-hidden="true"></span>
+  <span class="project" id="projectName" title="Project">Untitled</span>
+  <span class="dirty" id="dirty" hidden>not saved</span>
+  <nav class="actions" aria-label="Project">
+    <span class="preview-tag cr-cap" id="previewTag" hidden title="WanGP is not running this page: renders are simulated">Preview</span>
+    <button class="tb" type="button" id="openBtn">Open</button>
+    <button class="tb" type="button" id="saveBtn">Save</button>
+    <crisalida-help tool="refine" inline size="30"></crisalida-help>
+  </nav>
+</header>
+
+<main class="work">
+  <section class="stagecol" aria-label="Picture">
+    <div class="viewbar">
+      <div class="seg" role="tablist" aria-label="View">
+        <button type="button" role="tab" id="viewPicture" aria-selected="true">Picture</button>
+        <button type="button" role="tab" id="viewCompare" aria-selected="false" disabled>Compare</button>
+      </div>
+      <div class="seg" id="pickSeg" aria-label="Clicking the picture">
+        <button type="button" id="pickThings" aria-pressed="true" title="Clicking the picture places the chosen thing's box">Things</button>
+        <button type="button" id="pickSquares" aria-pressed="false" title="Clicking the picture picks a square to describe (G)">Squares</button>
+      </div>
+      <span class="hint" id="stageHint"></span>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <img class="empty-img" src="../shared/img/morpho.jpg" alt="">
+        <div class="empty-txt">
+          <p class="cr-cap empty-role" id="emptyRole">Refine</p>
+          <h1 class="cr-display empty-title" id="emptyTitle">Morpho</h1>
+          <p class="empty-line" id="emptyLine"></p>
+          <button class="cr-btn" type="button" id="emptyChoose">Choose a video</button>
+          <p class="empty-note">or drop a video or a picture anywhere on this page</p>
+        </div>
+      </div>
+      <div class="pic" id="pic" hidden>
+        <img id="frameImg" alt="The current frame" draggable="false">
+        <video id="playVid" playsinline preload="metadata" hidden></video>
+        <div class="overlay" id="overlay"></div>
+      </div>
+      <div class="cmp" id="cmp" hidden></div>
+      <div class="loading cr-cap" id="loading" hidden>Reading the video</div>
+    </div>
+
+    <div class="scrub" id="scrub" hidden>
+      <button class="icon" type="button" id="playBtn" aria-label="Play (Space)"><span class="tri"></span></button>
+      <span class="tc" id="timecode">00:00:00</span>
+      <div class="track">
+        <input type="range" id="frameRange" min="0" max="1" value="0" step="1" aria-label="Frame">
+        <div class="keys" id="keyTicks" aria-hidden="true"></div>
+      </div>
+      <span class="fr" id="frameLabel">frame 0 / 0</span>
+    </div>
+
+    <div class="strip" id="strip" hidden>
+      <div class="strip-head">
+        <span class="cr-cap" id="shotCount">1 shot</span>
+        <div class="strip-tools">
+          <button class="tb" type="button" id="cutBtn" title="The frame on screen starts a new shot (C)">Cut here</button>
+          <button class="tb" type="button" id="joinBtn">Join with the shot before</button>
+        </div>
+        <div class="seg how" id="howSeg" role="radiogroup" aria-label="What you get">
+          <button type="button" role="radio" data-how="one" aria-checked="true">One whole video</button>
+          <button type="button" role="radio" data-how="apart" aria-checked="false">Each shot its own file</button>
+        </div>
+      </div>
+      <div class="shots" id="shots" role="list"></div>
+      <p class="strip-note" id="stripNote"></p>
+    </div>
+  </section>
+
+  <aside class="sheet" id="sheet" aria-label="Steps">
+    <section class="step" data-step="1">
+      <button class="step-head" type="button" aria-expanded="true"><span class="num">01</span><span class="cr-cap">Source</span><span class="sum" id="sum1"></span></button>
+      <div class="step-body">
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="fileInput" accept="video/*,image/*" hidden>
+          <span class="drop-a">Drop a video here</span>
+          <span class="drop-b">or a picture, to refine a still</span>
+        </label>
+        <div class="sub-head"><span class="cr-cap">Recent renders from WanGP</span><button class="link" type="button" id="refreshVideos">Refresh</button></div>
+        <ul class="recent" id="recent" aria-label="Recent renders"></ul>
+      </div>
+    </section>
+
+    <section class="step" data-step="2">
+      <button class="step-head" type="button" aria-expanded="false"><span class="num">02</span><span class="cr-cap">What to do</span><span class="sum" id="sum2"></span></button>
+      <div class="step-body">
+        <div class="choices" role="radiogroup" aria-label="What to do" id="modeChoices">
+          <button type="button" role="radio" class="choice" data-mode="upscale" aria-checked="true">
+            <span class="c-name">Upscale and enhance</span>
+            <span class="c-text">Makes the whole video bigger and sharper. Things you mark get extra care, each with its own words and photo.</span>
+          </button>
+          <button type="button" role="radio" class="choice" data-mode="objects" aria-checked="false">
+            <span class="c-name">Refine objects</span>
+            <span class="c-text">Leaves your video as it is and only improves the things you mark, each with its own words and photo.</span>
+          </button>
+          <button type="button" role="radio" class="choice" data-mode="hdr" aria-checked="false">
+            <span class="c-name">Convert to HDR <em class="exp">Experimental</em></span>
+            <span class="c-text">The whole picture refined and turned into HDR10, in 2 Phases. Not tested from this page yet. Things and shot choices are not used.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-step="3">
+      <button class="step-head" type="button" aria-expanded="false"><span class="num">03</span><span class="cr-cap">Describe</span><span class="sum" id="sum3"></span></button>
+      <div class="step-body" id="describe"></div>
+    </section>
+
+    <section class="step" data-step="4">
+      <button class="step-head" type="button" aria-expanded="false"><span class="num">04</span><span class="cr-cap">Quality</span><span class="sum" id="sum4"></span></button>
+      <div class="step-body" id="quality"></div>
+    </section>
+
+    <section class="step" data-step="5">
+      <button class="step-head" type="button" aria-expanded="false"><span class="num">05</span><span class="cr-cap">Render</span><span class="sum" id="sum5"></span></button>
+      <div class="step-body" id="renderBody"></div>
+    </section>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="dlg" id="openDlg" aria-label="Open a project">
+  <form method="dialog">
+    <p class="cr-cap dlg-title">Open a project</p>
+    <ul class="projects" id="projectList"></ul>
+    <p class="dlg-note" id="projectDir"></p>
+    <div class="dlg-row">
+      <label class="tb file-tb">From a file on this PC<input type="file" id="projectFile" accept=".morpho,application/json" hidden></label>
+      <button class="tb" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="saveDlg" aria-label="Save the project">
+  <form method="dialog" id="saveForm">
+    <p class="cr-cap dlg-title">Save the project</p>
+    <label class="field"><span class="cr-cap">Name</span><input id="saveName" autocomplete="off" spellcheck="false" required></label>
+    <p class="dlg-note">Saved as a <span class="mono" id="saveExt">.morpho</span> file in your Refine projects folder.</p>
+    <div class="dlg-row">
+      <button class="cr-btn" value="save" id="saveGo">Save</button>
+      <button class="tb" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

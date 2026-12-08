@@ -1,0 +1,220 @@
+{
+  "tool": "script",
+  "updated": "2026-12-05",
+  "intro": "Calliope is where you write the screenplay and turn its lines into video. You write the script, link lines to a prompt, build the shot on a canvas, and WanGP renders the takes.",
+  "start": [
+    { "title": "Write", "text": "Type your screenplay. **Enter** picks the next line type for you and **Tab** changes the type of the line you are on. The first page is the title page." },
+    { "title": "Save", "text": "Press **Ctrl+S** (Cmd+S on a Mac). The first time, you give the project a name and it goes to the Projects folder on this computer. After that it saves itself a few seconds after each change." },
+    { "title": "Link lines to a prompt", "text": "Highlight some lines and press **Link to prompt**. That makes a prompt for the video side, built from those lines. A small label like P01 appears in the margin; click it to open the prompt." },
+    { "title": "Build the shot", "text": "On the canvas, add cards for the people, the place, pictures and sounds, and wire them into the scene card. Press **Craft Prompt** and Marty writes the video prompt." },
+    { "title": "Render", "text": "WanGP has to be running on this computer. Pick a preset and press **Generate**. Each render is a take: rate it, write a note, or delete it." }
+  ],
+  "topics": [
+    {
+      "title": "Writing",
+      "items": [
+        { "title": "Line types", "text": "Each line is a Scene, Action, Character, Dialogue, Parenthetical or Transition. The buttons along the top set the type. **Tab** moves to the next type and **Shift+Tab** goes back.", "keys": ["Tab", "Shift+Tab"] },
+        { "title": "Enter knows what comes next", "label": "Enter", "text": "After a character name, Enter puts you in dialogue. After dialogue, it takes you back to action.", "keys": ["Enter"] },
+        { "title": "Slash menu", "text": "Type **/** on an empty line to open a small menu of line types and quick actions.", "keys": ["/"] },
+        { "title": "Find and replace", "text": "**Ctrl+F** opens the find bar. **Ctrl+G** jumps to the next match and **Shift+Ctrl+G** to the one before. **Ctrl+H** shows the replace box.", "keys": ["Ctrl+F", "Ctrl+G", "Ctrl+H"] },
+        { "title": "Scene list", "text": "The panel on the left lists every scene. Click one to jump there. Drag one up or down to move the whole scene." },
+        { "title": "Production Bible", "text": "The right panel keeps your characters and places: notes, pictures and voices. The canvas reads it too, so a character card brings its pictures and voice with it." }
+      ]
+    },
+    {
+      "title": "Marty, your writing partner", "label": "Marty",
+      "items": [
+        { "title": "Talk to him", "text": "Open Marty's panel from his bubble. **Chat** talks things through, **Edit** changes the lines you point at, **Draft** writes new pages." },
+        { "title": "Highlight to get help", "text": "Highlight some lines and a small menu appears: **Improve**, **Expand**, **Format** (turns a rough paste into script form) or **Chat**. The arrow keys flip between his ideas.", "keys": ["←", "→"] },
+        { "title": "You decide", "text": "His work shows in gold first. **Enter** keeps it and **Esc** throws it away.", "keys": ["Enter", "Esc"] },
+        { "title": "Put anything back", "text": "Everything of his that you keep is listed under **Changes** in his panel. **Restore previous** brings your old lines back." },
+        { "title": "Which AI", "text": "One AI is chosen for the whole studio. Click the model name under Marty, or press **AI** on the start page. Video prompts on the canvas can have their own model there." },
+        {"title": "The craft books", "text": "Marty gets short passages from screenwriting books on Crisálida's server. Only the craft topic is sent, like subtext or structure, or your question when no topic fits. Your script is never sent there."}
+      ]
+    },
+    {
+      "title": "The canvas", "label": "Canvas",
+      "items": [
+        { "title": "Cards", "text": "Each card is one thing you want in the shot: a character, a place, a picture, a video, a sound or a note. Add them from the bar at the top, or drop files onto the canvas." },
+        { "title": "Wires", "text": "Drag from a card's dot to a socket on the scene card to say what the card is for. Click a wire's pin to cut it." },
+        { "title": "Guided audio", "text": "Plug a sound (or a video, for its own sound) into **Guided audio** and the clip follows it and keeps it. Add a note saying what is in it, because Marty cannot listen." },
+        { "title": "Continue from", "text": "Plug a video into **Continue from** and the new clip picks up where that one ends, with its sound." },
+        { "title": "Cast", "text": "The scene card lists who is in the scene, with a picture and a voice for each, and a picture of the place. Click one to take it from a take you like." },
+        { "title": "Switch a card off", "text": "The small power button keeps a card on the canvas but hides it from Marty and WanGP." },
+        { "title": "Moving around", "text": "Drag empty space, or hold the middle button, to move. Scroll or pinch to zoom. **0** fits everything on screen. **Tidy** lines every card up.", "keys": ["0", "+", "-"] },
+        { "title": "Card keys", "text": "Click a card, then **Delete** removes it and **Ctrl+D** copies it. **Ctrl+Z** undoes almost any canvas change and **Ctrl+Shift+Z** or **Ctrl+Y** redoes it. **Esc** lets go.", "keys": ["Delete", "Ctrl+D", "Ctrl+Z", "Esc"] }
+      ]
+    },
+    {
+      "title": "Prompts and versions", "label": "Prompts",
+      "items": [
+        { "title": "Craft Prompt", "text": "Marty reads the scene and every card that is on, then writes a full video prompt from scratch. Use it for a first draft." },
+        { "title": "Refine", "text": "Tell Marty what to change, for example \"slower camera\". He rewrites the version you are looking at and leaves the rest alone." },
+        { "title": "New prompt", "text": "Like Refine, but the result goes into a new version, so the one you had stays as it was." },
+        { "title": "Chat", "text": "Ask Marty for an opinion without writing anything. He sees your scene and canvas." },
+        { "title": "Duration", "text": "Set the duration on the scene card. Over 15 seconds, Marty writes the prompt in parts and WanGP renders them as one clip, each part carrying on from the last." },
+        { "title": "Versions", "text": "Every prompt Marty or you write is kept as a version. Click one to go back to it. Stars and notes help you remember which one worked." }
+      ]
+    },
+    {
+      "title": "Rendering with WanGP", "label": "Render",
+      "items": [
+        { "title": "WanGP on this computer", "short": "Calliope uses the WanGP running on this computer. There is nothing to paste.", "text": "Calliope uses the WanGP running on this computer. There is nothing to paste. **Settings** then **WanGP** shows whether it is reachable, and **Check again** asks once more." },
+        { "title": "Presets", "text": "A preset holds the model, resolution, steps and LoRAs. Pick **Test** for quick looks and **Final** when you mean it. Change them under **Settings** then **Presets**." },
+        { "title": "Length", "text": "Length opens on the length the prompt is written for. Moving it changes only the next run. A prompt in parts sets its own length." },
+        { "title": "Takes", "text": "Every **Generate** makes a take. Rate it, write a note, or delete the ones you do not want. A running take is stopped right away. The video file stays in WanGP's outputs." },
+        { "title": "From earlier text", "text": "If you change a prompt after a take was made, the take shows **from earlier text**. One click puts those exact words back." }
+      ]
+    },
+    {
+      "title": "Files",
+      "items": [
+        { "title": "Save", "text": "**Save** writes the project to its file in the Projects folder. After the first save it also saves itself a few seconds after each change. **Save as…** saves it under a new name.", "keys": ["Ctrl+S"] },
+        { "title": "Open", "text": "**Projects** in the file menu lists your latest projects and **New** starts an empty one. **Open…** shows the whole Projects folder. **Open from computer…** opens a .calliope, .holy or .json file from anywhere." },
+        { "title": "Old .holy files", "text": "Holy Script files open as they are. The first save keeps them as a new .calliope file next to the old one." },
+        { "title": "Pictures and clips", "text": "Pictures, sounds and clips are copied to the hub's media folder when you save, so the project opens complete after a restart." },
+        { "title": "Changed somewhere else", "text": "If the file was changed in another tab, Calliope asks before it saves over it: **Keep mine**, **Load the other** or **Decide later**." },
+        { "title": "Import & export", "text": "**Download a copy (.calliope)** saves the project wherever you like. **Upload Fountain file** and **Download Fountain** read and write the plain screenplay format." }
+      ]
+    },
+    {
+      "title": "Look",
+      "items": [
+        { "title": "Light mode", "text": "The sun and moon button switches between dark and light. The studio menu has **Light mode** and **Dark mode** too." },
+        { "title": "Back to the hub", "text": "The butterfly at the top takes you back to Crisálida Studio." }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "title": "Anywhere (Cmd instead of Ctrl on a Mac)",
+      "items": [
+        ["Ctrl+S", "Save"],
+        ["Ctrl+F", "Find"],
+        ["Ctrl+G", "Next match"],
+        ["Shift+Ctrl+G", "Previous match"],
+        ["Ctrl+H", "Show or hide replace"],
+        ["Esc", "Close the find bar, a menu or Marty's suggestion"],
+        ["F1", "Open or close the full guide"]
+      ]
+    },
+    {
+      "title": "In the script",
+      "items": [
+        ["Enter", "New line of the type that usually comes next"],
+        ["Tab", "Next line type"],
+        ["Shift+Tab", "Previous line type"],
+        ["/", "On an empty line: the command menu"]
+      ]
+    },
+    {
+      "title": "Marty's suggestions",
+      "items": [
+        ["→", "Next idea"],
+        ["←", "Previous idea"],
+        ["Enter", "Keep it"],
+        ["Esc", "Throw it away"]
+      ]
+    },
+    {
+      "title": "On the canvas",
+      "items": [
+        ["0", "Fit everything"],
+        ["+", "Zoom in"],
+        ["-", "Zoom out"],
+        ["Delete", "Remove the selected card"],
+        ["Ctrl+D", "Copy the selected card"],
+        ["Ctrl+Z", "Undo"],
+        ["Ctrl+Shift+Z", "Redo (Ctrl+Y too)"],
+        ["Esc", "Let go of the card or wire"]
+      ]
+    }
+  ],
+  "cli": {
+    "intro": "With Calliope open in a tab, a terminal can drive it with `crisalida script <command>`. **P** is a prompt handle like P01 and **v2** a version. Anything that rewrites or deletes asks for `--yes`.",
+    "groups": [
+      {
+        "title": "Look",
+        "items": [
+          { "cmd": "crisalida script status", "text": "What is open: the project, unsaved changes, prompts, WanGP and anything running." },
+          { "cmd": "crisalida script scenes", "text": "Every scene with its line range and how many prompts it has." },
+          { "cmd": "crisalida script lines [12-40] [--scene N]", "text": "The script line by line, with numbers and line types." },
+          { "cmd": "crisalida script find <words>", "text": "Script lines that contain the words." },
+          { "cmd": "crisalida script prompts [--scene N]", "text": "Every prompt with its scene, versions, takes and linked lines." },
+          { "cmd": "crisalida script prompt show <P>", "text": "One prompt in full." },
+          { "cmd": "crisalida script prompt text <P> [v2]", "text": "The text of a version." },
+          { "cmd": "crisalida script cards <P>", "text": "The cards on a canvas and what each is plugged into." },
+          { "cmd": "crisalida script canvas <P>", "text": "The canvas as Marty reads it." },
+          { "cmd": "crisalida script takes [P]", "text": "Takes with their state, version, preset, length, seed and file." },
+          { "cmd": "crisalida script thread <P> [v2]", "text": "Marty's conversation on a version." }
+        ]
+      },
+      {
+        "title": "Script",
+        "items": [
+          { "cmd": "crisalida script line add <after|0|end> <type> <text>", "text": "Add one line." },
+          { "cmd": "crisalida script line set <n> <text> --yes", "text": "Replace the words of a line." },
+          { "cmd": "crisalida script line type <n> <type>", "text": "Change what a line is." },
+          { "cmd": "crisalida script line remove <n|a-b> --yes", "text": "Remove lines." }
+        ]
+      },
+      {
+        "title": "Prompts and versions",
+        "items": [
+          { "cmd": "crisalida script open <P> [v2]", "text": "Open a prompt in the studio. `close` goes back to the screenplay." },
+          { "cmd": "crisalida script prompt new [--lines 12-18]", "text": "Make a prompt, linked to lines or loose." },
+          { "cmd": "crisalida script prompt set <P> [--name] [--notes] [--duration 8|auto]", "text": "Rename a prompt or set its notes, dialogue or duration." },
+          { "cmd": "crisalida script prompt relink <P> --lines 12-18", "text": "Point a prompt at other lines." },
+          { "cmd": "crisalida script prompt duplicate <P>", "text": "A full copy, without the takes." },
+          { "cmd": "crisalida script prompt remix <P> --cards \"Mara,#3\"", "text": "A new prompt with only the cards you name." },
+          { "cmd": "crisalida script prompt delete <P> --yes", "text": "Delete a prompt. Its takes stay in WanGP." },
+          { "cmd": "crisalida script version add <P> --text \"…\"", "text": "A new version with your own text." },
+          { "cmd": "crisalida script version use <P> <v2>", "text": "Make a version the active one. Also `version set`, `rate`, `note`, `undo` and `delete`." }
+        ]
+      },
+      {
+        "title": "Cards",
+        "items": [
+          { "cmd": "crisalida script card add <P> <type> [--file path] [--name]", "text": "Add an image, video, audio, note, character or environment card." },
+          { "cmd": "crisalida script card wire <P> <card> <scene|card> [socket]", "text": "Plug a card in. `card unwire` cuts it." },
+          { "cmd": "crisalida script card off <P> <card>", "text": "Switch a card off. `card on` switches it back." },
+          { "cmd": "crisalida script card set <P> <card> [--name] [--note]", "text": "Rename a card or write what it is." },
+          { "cmd": "crisalida script card copy <P> <card> <to P>", "text": "Copy a card to another prompt." },
+          { "cmd": "crisalida script card remove <P> <card>", "text": "Take a card off the canvas." },
+          { "cmd": "crisalida script tidy <P>", "text": "Same as the Tidy button. `undo <P>` and `redo <P>` work on the canvas." }
+        ]
+      },
+      {
+        "title": "Marty",
+        "items": [
+          { "cmd": "crisalida script craft <P> [direction]", "text": "A new version from the scene and the canvas." },
+          { "cmd": "crisalida script refine <P> <what to change> --new", "text": "Rewrite with your note into a new version. Without --new it needs --yes." },
+          { "cmd": "crisalida script fix <P> <the one thing> --new", "text": "Change only what you name." },
+          { "cmd": "crisalida script check <P> [v2]", "text": "List real problems. Nothing is rewritten." },
+          { "cmd": "crisalida script ask <P> <question>", "text": "Ask about a prompt. Nothing is rewritten." }
+        ]
+      },
+      {
+        "title": "Renders",
+        "items": [
+          { "cmd": "crisalida script generate <P> --yes", "text": "Render a take on WanGP. Without --yes it only says what it would render." },
+          { "cmd": "crisalida script wait [P]", "text": "Wait until Marty and the renders are done." },
+          { "cmd": "crisalida script take show <P> <t3>", "text": "One take in full. Also `take rate`, `note`, `cancel`, `delete` and `to-canvas`." },
+          { "cmd": "crisalida script presets", "text": "Your presets. `preset show`, `use`, `copy`, `set` and `lora` change them." }
+        ]
+      },
+      {
+        "title": "Project and app",
+        "items": [
+          { "cmd": "crisalida script scripts", "text": "Your projects in the Projects folder." },
+          { "cmd": "crisalida script script open <name> [--save | --discard]", "text": "Open another project." },
+          { "cmd": "crisalida script save", "text": "Save, same as Ctrl+S." },
+          { "cmd": "crisalida script bible [name]", "text": "Characters and places. `bible describe` writes a description." },
+          { "cmd": "crisalida script wangp", "text": "Is WanGP reachable right now?" },
+          { "cmd": "crisalida script model", "text": "Which AI models Marty uses." },
+          { "cmd": "crisalida script theme <dark|light>", "text": "Switch between dark and light." }
+        ]
+      }
+    ]
+  }
+}

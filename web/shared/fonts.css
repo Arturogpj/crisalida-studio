@@ -1,0 +1,218 @@
+/* Crisalida Pictures brand fonts - the same files the website loads (Fontshare). */
+@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/A5YJEVKWTKROMACRE2OOICJ7UZD33W72/OBUOPTI44CJEHFSAY57WDI7QB55IQUTZ/22XIOMXP3OWLVKZCCLL3YA2AQUTFKPYI.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/A5YJEVKWTKROMACRE2OOICJ7UZD33W72/OBUOPTI44CJEHFSAY57WDI7QB55IQUTZ/22XIOMXP3OWLVKZCCLL3YA2AQUTFKPYI.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/A5YJEVKWTKROMACRE2OOICJ7UZD33W72/OBUOPTI44CJEHFSAY57WDI7QB55IQUTZ/22XIOMXP3OWLVKZCCLL3YA2AQUTFKPYI.ttf') format('truetype');
+  font-weight: 200;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/MQYC4PSTSJG2EAYDLFOROZLDRP2ISBGD/AKX2KVT7GOMNOGJX7ASNAFRYLAQY6VMU/ZJYW4BRNNUBZCU7FAOQE4GB3CPPEMXNV.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/MQYC4PSTSJG2EAYDLFOROZLDRP2ISBGD/AKX2KVT7GOMNOGJX7ASNAFRYLAQY6VMU/ZJYW4BRNNUBZCU7FAOQE4GB3CPPEMXNV.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/MQYC4PSTSJG2EAYDLFOROZLDRP2ISBGD/AKX2KVT7GOMNOGJX7ASNAFRYLAQY6VMU/ZJYW4BRNNUBZCU7FAOQE4GB3CPPEMXNV.ttf') format('truetype');
+  font-weight: 200;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/5J23VPO67CYAVKL5JXL3PVMBK3JIEADF/HMDWP7U2EUXV4RFRP4OKEPQI3GYRUOUU/I44HAUJWZ2AFLHF37WQ5WCWKAHTVJ5A7.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/5J23VPO67CYAVKL5JXL3PVMBK3JIEADF/HMDWP7U2EUXV4RFRP4OKEPQI3GYRUOUU/I44HAUJWZ2AFLHF37WQ5WCWKAHTVJ5A7.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/5J23VPO67CYAVKL5JXL3PVMBK3JIEADF/HMDWP7U2EUXV4RFRP4OKEPQI3GYRUOUU/I44HAUJWZ2AFLHF37WQ5WCWKAHTVJ5A7.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/6SPRS7GKOM7SZEHY3TFC336HQEDTUSKV/EYHW4NP2VCKK4WFKAIPZES4ANOOLZ7NF/OGPJFKZUO6MOKS3NUTAH325BUHWXJZSE.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/6SPRS7GKOM7SZEHY3TFC336HQEDTUSKV/EYHW4NP2VCKK4WFKAIPZES4ANOOLZ7NF/OGPJFKZUO6MOKS3NUTAH325BUHWXJZSE.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/6SPRS7GKOM7SZEHY3TFC336HQEDTUSKV/EYHW4NP2VCKK4WFKAIPZES4ANOOLZ7NF/OGPJFKZUO6MOKS3NUTAH325BUHWXJZSE.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/XWA5B7QYO35APXAF3YE3ZGLUEKXM5AUE/OM4E67LNKOMULZHKAOYI4D5ITKBZEHPB/2WOBSOJLL4JK7IHX3NLDIY3DAIT52O4K.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/XWA5B7QYO35APXAF3YE3ZGLUEKXM5AUE/OM4E67LNKOMULZHKAOYI4D5ITKBZEHPB/2WOBSOJLL4JK7IHX3NLDIY3DAIT52O4K.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/XWA5B7QYO35APXAF3YE3ZGLUEKXM5AUE/OM4E67LNKOMULZHKAOYI4D5ITKBZEHPB/2WOBSOJLL4JK7IHX3NLDIY3DAIT52O4K.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/MBMZ7FPNE3BLIO7BA7WSXS622ESHMSPS/A24ASHB6YYDC2RKM53ROP5SQJCGM5LMQ/2YQT6WFIC4YLG23Y6A7HCRXGM5EQU4GP.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/MBMZ7FPNE3BLIO7BA7WSXS622ESHMSPS/A24ASHB6YYDC2RKM53ROP5SQJCGM5LMQ/2YQT6WFIC4YLG23Y6A7HCRXGM5EQU4GP.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/MBMZ7FPNE3BLIO7BA7WSXS622ESHMSPS/A24ASHB6YYDC2RKM53ROP5SQJCGM5LMQ/2YQT6WFIC4YLG23Y6A7HCRXGM5EQU4GP.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/CNIAHX5RKVK53N3YCRZR5R3L3S4OTBSU/DBNFGKYNM3IIQU3Q4SC6XOOFS6UMAW7D/DCZMHDUIIND3BTWZGHAVWGQPO6EB5M4I.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/CNIAHX5RKVK53N3YCRZR5R3L3S4OTBSU/DBNFGKYNM3IIQU3Q4SC6XOOFS6UMAW7D/DCZMHDUIIND3BTWZGHAVWGQPO6EB5M4I.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/CNIAHX5RKVK53N3YCRZR5R3L3S4OTBSU/DBNFGKYNM3IIQU3Q4SC6XOOFS6UMAW7D/DCZMHDUIIND3BTWZGHAVWGQPO6EB5M4I.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/BQ7H6NLD2VQ7DH6MKXG4EKNOHS4ARVBW/WJSA3LVU7OIK54ZLW7BVBDUCWMC7XIEL/7CAW3NYJZQZXMCDUJFS4DWGYL4PJNT5C.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/BQ7H6NLD2VQ7DH6MKXG4EKNOHS4ARVBW/WJSA3LVU7OIK54ZLW7BVBDUCWMC7XIEL/7CAW3NYJZQZXMCDUJFS4DWGYL4PJNT5C.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/BQ7H6NLD2VQ7DH6MKXG4EKNOHS4ARVBW/WJSA3LVU7OIK54ZLW7BVBDUCWMC7XIEL/7CAW3NYJZQZXMCDUJFS4DWGYL4PJNT5C.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/XDSHNQOL6DH55YEQWSNM525DMPYUB5JR/GECNAC4UXYMIXSSO3FJ2FMV4QQ7E45P4/HKX3FF46MBT76S26FX57MMHX52HVGDK5.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/XDSHNQOL6DH55YEQWSNM525DMPYUB5JR/GECNAC4UXYMIXSSO3FJ2FMV4QQ7E45P4/HKX3FF46MBT76S26FX57MMHX52HVGDK5.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/XDSHNQOL6DH55YEQWSNM525DMPYUB5JR/GECNAC4UXYMIXSSO3FJ2FMV4QQ7E45P4/HKX3FF46MBT76S26FX57MMHX52HVGDK5.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/FOVWXOQZ7BLFYDLZRNSQ77YOMKH3VQ3Z/QLVQDC6JEMEBTL6WHQ2WB2GGK6NCRURV/IXMM5CYHRZWXGCBFQ5BG5JVOP2J2QR6Q.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/FOVWXOQZ7BLFYDLZRNSQ77YOMKH3VQ3Z/QLVQDC6JEMEBTL6WHQ2WB2GGK6NCRURV/IXMM5CYHRZWXGCBFQ5BG5JVOP2J2QR6Q.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/FOVWXOQZ7BLFYDLZRNSQ77YOMKH3VQ3Z/QLVQDC6JEMEBTL6WHQ2WB2GGK6NCRURV/IXMM5CYHRZWXGCBFQ5BG5JVOP2J2QR6Q.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/UZAJJDUIZXA376LEK3SYU4W63A3GPTV7/HBA5VHMSNE777K5NRBBNRISEIC4UCHBH/B3FYQBLP5HE6ST6A4II2BBKDNLJH7JCB.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/UZAJJDUIZXA376LEK3SYU4W63A3GPTV7/HBA5VHMSNE777K5NRBBNRISEIC4UCHBH/B3FYQBLP5HE6ST6A4II2BBKDNLJH7JCB.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/UZAJJDUIZXA376LEK3SYU4W63A3GPTV7/HBA5VHMSNE777K5NRBBNRISEIC4UCHBH/B3FYQBLP5HE6ST6A4II2BBKDNLJH7JCB.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Boska';
+  src: url('https://cdn.fontshare.com/wf/K6NHKB6KISPL5PEKUUTMGZMICZR5P3FR/RL7J2VO7KKSLIFCGOATNCF42GFZKHNDB/M23X767432OX54WRP635NX7VYKZ2FEVZ.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/K6NHKB6KISPL5PEKUUTMGZMICZR5P3FR/RL7J2VO7KKSLIFCGOATNCF42GFZKHNDB/M23X767432OX54WRP635NX7VYKZ2FEVZ.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/K6NHKB6KISPL5PEKUUTMGZMICZR5P3FR/RL7J2VO7KKSLIFCGOATNCF42GFZKHNDB/M23X767432OX54WRP635NX7VYKZ2FEVZ.ttf') format('truetype');
+  font-weight: 900;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Bonny';
+  src: url('https://cdn.fontshare.com/wf/45K6SNT3ZP7P4C3XXV6JTV3WO22NSOQK/5YOTUF3XODAVRT5CH2APUNKARL2O7OOO/T6HDSSPAFZI3JERC73DCTKMVHT4AH2G2.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/45K6SNT3ZP7P4C3XXV6JTV3WO22NSOQK/5YOTUF3XODAVRT5CH2APUNKARL2O7OOO/T6HDSSPAFZI3JERC73DCTKMVHT4AH2G2.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/45K6SNT3ZP7P4C3XXV6JTV3WO22NSOQK/5YOTUF3XODAVRT5CH2APUNKARL2O7OOO/T6HDSSPAFZI3JERC73DCTKMVHT4AH2G2.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bonny';
+  src: url('https://cdn.fontshare.com/wf/AG6QG7FHAEVDKFUVQI74UJNPIUIME6ZL/DLJCIGBUV5C2CKF4VAKQEQU4BYSBGDOJ/K4WM2XCCNWATUKRUC45COB2XDN52TUYD.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/AG6QG7FHAEVDKFUVQI74UJNPIUIME6ZL/DLJCIGBUV5C2CKF4VAKQEQU4BYSBGDOJ/K4WM2XCCNWATUKRUC45COB2XDN52TUYD.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/AG6QG7FHAEVDKFUVQI74UJNPIUIME6ZL/DLJCIGBUV5C2CKF4VAKQEQU4BYSBGDOJ/K4WM2XCCNWATUKRUC45COB2XDN52TUYD.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bonny';
+  src: url('https://cdn.fontshare.com/wf/QUUFXN4SI535SFEFAH2RXEGYGRN3LAJH/HCD6CG6ZYEB2YZZVJTG37G5VE3XUCMUR/3LWNDZX7GKDA6F23JNKWTOATL5636NFF.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/QUUFXN4SI535SFEFAH2RXEGYGRN3LAJH/HCD6CG6ZYEB2YZZVJTG37G5VE3XUCMUR/3LWNDZX7GKDA6F23JNKWTOATL5636NFF.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/QUUFXN4SI535SFEFAH2RXEGYGRN3LAJH/HCD6CG6ZYEB2YZZVJTG37G5VE3XUCMUR/3LWNDZX7GKDA6F23JNKWTOATL5636NFF.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Bonny';
+  src: url('https://cdn.fontshare.com/wf/WON4DLF7543VWEEJYTPJYIR577RRLDUJ/KGIXYEFWOEJU3VCSKA62ZVKS46EFHP75/V6D52R6BLS7NWVT43T2QEVIGKASQC35W.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/WON4DLF7543VWEEJYTPJYIR577RRLDUJ/KGIXYEFWOEJU3VCSKA62ZVKS46EFHP75/V6D52R6BLS7NWVT43T2QEVIGKASQC35W.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/WON4DLF7543VWEEJYTPJYIR577RRLDUJ/KGIXYEFWOEJU3VCSKA62ZVKS46EFHP75/V6D52R6BLS7NWVT43T2QEVIGKASQC35W.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/T5F6NVD6O4TC3BBWJPV7SKNCWINXKUH3/IXOW2725PVZYHEKOVD7F7DOFWHVOSE5Z/NE5GNDCLYQFHVFCP2GGFATDUJXLCCQMZ.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/T5F6NVD6O4TC3BBWJPV7SKNCWINXKUH3/IXOW2725PVZYHEKOVD7F7DOFWHVOSE5Z/NE5GNDCLYQFHVFCP2GGFATDUJXLCCQMZ.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/T5F6NVD6O4TC3BBWJPV7SKNCWINXKUH3/IXOW2725PVZYHEKOVD7F7DOFWHVOSE5Z/NE5GNDCLYQFHVFCP2GGFATDUJXLCCQMZ.ttf') format('truetype');
+  font-weight: 200;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/E2IOUYSC3GOBVNTCJZQYKGQATBTJHHJE/Y545T22HRHZAPXFEHNALZAA74KAAZ42G/7HDRRT2TV3TVGOYBOWNSKJOG6NOMMCGN.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/E2IOUYSC3GOBVNTCJZQYKGQATBTJHHJE/Y545T22HRHZAPXFEHNALZAA74KAAZ42G/7HDRRT2TV3TVGOYBOWNSKJOG6NOMMCGN.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/E2IOUYSC3GOBVNTCJZQYKGQATBTJHHJE/Y545T22HRHZAPXFEHNALZAA74KAAZ42G/7HDRRT2TV3TVGOYBOWNSKJOG6NOMMCGN.ttf') format('truetype');
+  font-weight: 200;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/XOT56MMPWYLENBVKJOI6PHTBECBRF357/FBNBX4ZZADQU6CGB5265KAULN7CPH36T/54FBZYVO74FJSFRYQ4SFXZ33PD3E7CTC.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/XOT56MMPWYLENBVKJOI6PHTBECBRF357/FBNBX4ZZADQU6CGB5265KAULN7CPH36T/54FBZYVO74FJSFRYQ4SFXZ33PD3E7CTC.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/XOT56MMPWYLENBVKJOI6PHTBECBRF357/FBNBX4ZZADQU6CGB5265KAULN7CPH36T/54FBZYVO74FJSFRYQ4SFXZ33PD3E7CTC.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/RBNFWRLZE5RP7W6AXGZ2TV2DL74K5ZOY/EHXM3YFXDLYUXGXGGOCZLHY7GARJBRHN/FZLLYFLRB6PK3EWXF4XRZ2O7IPNQIQXX.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/RBNFWRLZE5RP7W6AXGZ2TV2DL74K5ZOY/EHXM3YFXDLYUXGXGGOCZLHY7GARJBRHN/FZLLYFLRB6PK3EWXF4XRZ2O7IPNQIQXX.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/RBNFWRLZE5RP7W6AXGZ2TV2DL74K5ZOY/EHXM3YFXDLYUXGXGGOCZLHY7GARJBRHN/FZLLYFLRB6PK3EWXF4XRZ2O7IPNQIQXX.ttf') format('truetype');
+  font-weight: 300;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/UETRYMOV7YFW7JHYHVOHEDDKKQBRQ3FT/SYXMTMEWAJJEDDXMTQNSJQ2DG3V6IN2Z/S4GQQ4OYJXECEGW3QXXIXQSCERFDR6WC.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/UETRYMOV7YFW7JHYHVOHEDDKKQBRQ3FT/SYXMTMEWAJJEDDXMTQNSJQ2DG3V6IN2Z/S4GQQ4OYJXECEGW3QXXIXQSCERFDR6WC.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/UETRYMOV7YFW7JHYHVOHEDDKKQBRQ3FT/SYXMTMEWAJJEDDXMTQNSJQ2DG3V6IN2Z/S4GQQ4OYJXECEGW3QXXIXQSCERFDR6WC.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/JGZ7Y3YNITVTPC66XEUYC7KIQSP2S3MT/UFCZCHYWJLNZCIXG4YMUA53SFITPDXN7/TCDTPBKYPJHOI6UBN4DFER5KPPBUB2VW.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/JGZ7Y3YNITVTPC66XEUYC7KIQSP2S3MT/UFCZCHYWJLNZCIXG4YMUA53SFITPDXN7/TCDTPBKYPJHOI6UBN4DFER5KPPBUB2VW.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/JGZ7Y3YNITVTPC66XEUYC7KIQSP2S3MT/UFCZCHYWJLNZCIXG4YMUA53SFITPDXN7/TCDTPBKYPJHOI6UBN4DFER5KPPBUB2VW.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/LTSH35TIMZ5MLLXHCSLOSG3NFKFIZONR/WF4NBOLSRS4ZNYNSQG4E4NROC7H2YIOE/6LYCTMFTSOH5KPOR5B2XLUTK5R6YPJEE.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/LTSH35TIMZ5MLLXHCSLOSG3NFKFIZONR/WF4NBOLSRS4ZNYNSQG4E4NROC7H2YIOE/6LYCTMFTSOH5KPOR5B2XLUTK5R6YPJEE.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/LTSH35TIMZ5MLLXHCSLOSG3NFKFIZONR/WF4NBOLSRS4ZNYNSQG4E4NROC7H2YIOE/6LYCTMFTSOH5KPOR5B2XLUTK5R6YPJEE.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Author';
+  src: url('https://cdn.fontshare.com/wf/4ZP4C3EXF4PZF7VPNDZIREHM53OI456N/AQIXHDKJOZUSA65VT3HKB5MJJJN7V6SY/SBLCKZPRN7F5DLBCMCAJBO5OHZU5FNH5.woff2') format('woff2'),
+       url('https://cdn.fontshare.com/wf/4ZP4C3EXF4PZF7VPNDZIREHM53OI456N/AQIXHDKJOZUSA65VT3HKB5MJJJN7V6SY/SBLCKZPRN7F5DLBCMCAJBO5OHZU5FNH5.woff') format('woff'),
+       url('https://cdn.fontshare.com/wf/4ZP4C3EXF4PZF7VPNDZIREHM53OI456N/AQIXHDKJOZUSA65VT3HKB5MJJJN7V6SY/SBLCKZPRN7F5DLBCMCAJBO5OHZU5FNH5.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: italic;
+}

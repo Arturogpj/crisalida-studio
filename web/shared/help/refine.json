@@ -1,0 +1,379 @@
+{
+  "tool": "refine",
+  "updated": "2026-12-05",
+  "intro": "Morpho adds real detail to a finished video. It renders the picture again square by square with the LTX Refine Details LoRA, and gives faces and objects you mark their own words, photo and box.",
+  "start": [
+    {
+      "title": "Choose a video",
+      "text": "Open step **01 Source**. Drop a video, or pick one of your recent WanGP renders. A picture works too: it becomes a short still clip."
+    },
+    {
+      "title": "Check the shots",
+      "text": "Morpho finds the cuts in your video and shows one picture per shot under the frame. Fix them first: a shot you cut or join starts empty."
+    },
+    {
+      "title": "Pick what to do",
+      "text": "In **02 What to do**, choose **Upscale and enhance**, **Refine objects** or **Convert to HDR**."
+    },
+    {
+      "title": "Mark what matters",
+      "text": "Click a face or an object on the picture to give it a box, then write what it is in **03 Describe**. Add a photo if you have one."
+    },
+    {
+      "title": "Render",
+      "text": "Open **05 Render** and press the big button. When it is done, **Compare** shows before and after."
+    }
+  ],
+  "topics": [
+    {
+      "title": "The picture", "label": "Picture",
+      "items": [
+        {
+          "title": "Frame and timecode",
+          "text": "The slider under the picture moves through the shot on screen. The play button plays it with its sound; the boxes follow."
+        },
+        {
+          "title": "Things and Squares",
+          "text": "Above the picture, **Things** means a click places the chosen thing's box. **Squares** means a click picks a square to describe.",
+          "keys": [
+            "G"
+          ]
+        },
+        {
+          "title": "Boxes",
+          "text": "Drag a box to move it. Drag its small corner to make it bigger or smaller. The box keeps a 16:9 shape. A box with focus moves with the arrow keys.",
+          "keys": [
+            "Arrows",
+            "Shift+Arrows"
+          ]
+        },
+        {
+          "title": "The squares",
+          "text": "The thin lines show the squares: each one is a window of the render. Their number depends on the size of the video."
+        }
+      ]
+    },
+    {
+      "title": "Shots",
+      "items": [
+        {
+          "title": "Cut here",
+          "text": "Go to the first frame after a cut that was missed, then press **Cut here**. Each side of a cut needs at least 17 frames.",
+          "keys": [
+            "C"
+          ]
+        },
+        {
+          "title": "Join with the shot before", "label": "Join shots",
+          "text": "Click the second of two shots that are really one, then press **Join with the shot before**."
+        },
+        {
+          "title": "Ticks",
+          "text": "Only ticked shots are refined. The others are left as they are."
+        },
+        {
+          "title": "One whole video or each shot its own file", "label": "One file or many",
+          "text": "**One whole video** joins every shot back together with the original sound. **Each shot its own file** saves only the ticked shots, one file each."
+        }
+      ]
+    },
+    {
+      "title": "What to do",
+      "items": [
+        {
+          "title": "Upscale and enhance",
+          "text": "Makes the whole video bigger and sharper, then lays the refined things over it."
+        },
+        {
+          "title": "Refine objects",
+          "text": "Leaves your video as it is, at its own size, and only refines the things in their boxes."
+        },
+        {
+          "title": "Convert to HDR", "short": "Experimental. Refines the whole picture and converts it to HDR10. It has not been tested from this page yet.",
+          "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases. It has not been tested from this page yet, it uses the squares only, and it renders the whole video in one go."
+        }
+      ]
+    },
+    {
+      "title": "Describe",
+      "items": [
+        {
+          "title": "Squares",
+          "text": "Click a square, then write what is in that part of the picture. Words only. Not used by **Refine objects**."
+        },
+        {
+          "title": "Things",
+          "text": "A thing has a name, a few words, an optional photo, a box size and a place. **Add another thing** puts a new box in the middle.",
+          "keys": [
+            "T"
+          ]
+        },
+        {
+          "title": "It moves",
+          "text": "Tick it when the thing moves. Morpho jumps to the last frame: drag the box onto the thing there. Wherever the box is off on another frame, drag it again. The box glides in a straight line between those places."
+        },
+        {
+          "title": "Stick to the original video", "label": "Stick to original",
+          "text": "Leave it at 1 unless the result keeps something you do not want from the original. Try 0.8, then 0.6. Lower also lets a face drift further from the original."
+        },
+        {
+          "title": "Used it before?",
+          "text": "Pick a thing you described in any earlier video to fill in its name, words and photo."
+        }
+      ]
+    },
+    {
+      "title": "Quality",
+      "items": [
+        {
+          "title": "Size",
+          "text": "**Full HD** or **2K**. Your video keeps its own shape, with the same number of pixels as that size. 2K needs more memory and more time."
+        },
+        {
+          "title": "WanGP's own form",
+          "text": "**Tiles**, **Phase 1 draft** and **Face reference** are the settings of the LTX Tiled Refine box in WanGP's main form. They apply to renders you start there. Morpho's own renders always use quality tiles in one phase."
+        },
+        {
+          "title": "Refine a still",
+          "text": "Choose a picture. It becomes a short still clip, and the refined picture is also saved as a PNG in WanGP's outputs folder."
+        }
+      ]
+    },
+    {
+      "title": "Render and compare", "label": "Render",
+      "items": [
+        {
+          "title": "Render",
+          "text": "One render at a time, in WanGP's own queue. Pressing again only redoes what you changed. **Stop** keeps the shots already finished.",
+          "keys": [
+            "Ctrl+Enter"
+          ]
+        },
+        {
+          "title": "Compare",
+          "text": "Before and after with one zoom, one place and one timeline. **Wipe** shows both in one picture with a line you can drag. **Go to** jumps to each thing.",
+          "keys": [
+            "W",
+            "+",
+            "-",
+            "0"
+          ]
+        },
+        {
+          "title": "Where the files go",
+          "text": "Results are saved in WanGP's outputs folder. Your squares, things and shots are kept on this PC, so they come back after a restart."
+        }
+      ]
+    },
+    {
+      "title": "Projects",
+      "items": [
+        {
+          "title": "Save",
+          "text": "**Save** writes a `.morpho` file in your Refine projects folder: the video, its shots, ticks, squares and things.",
+          "keys": [
+            "Ctrl+S"
+          ]
+        },
+        {
+          "title": "Open",
+          "text": "**Open** lists your saved projects. A shot whose file changed since keeps what is set up now.",
+          "keys": [
+            "Ctrl+O"
+          ]
+        }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "title": "Anywhere",
+      "items": [
+        [
+          "Ctrl+S",
+          "Save the project"
+        ],
+        [
+          "Shift+Ctrl+S",
+          "Save with a new name"
+        ],
+        [
+          "Ctrl+O",
+          "Open a project"
+        ],
+        [
+          "Ctrl+Enter",
+          "Render"
+        ],
+        [
+          "Alt+1 to Alt+5",
+          "Open a step"
+        ],
+        [
+          "F1",
+          "Open or close the full guide"
+        ]
+      ]
+    },
+    {
+      "title": "Picture",
+      "items": [
+        [
+          "Space",
+          "Play or pause"
+        ],
+        [
+          "Left / Right",
+          "One frame back or forward"
+        ],
+        [
+          "Shift+Left / Right",
+          "Ten frames"
+        ],
+        [
+          "Home / End",
+          "First or last frame"
+        ],
+        [
+          "[ / ]",
+          "Shot before or after"
+        ],
+        [
+          "C",
+          "Cut here"
+        ],
+        [
+          "T",
+          "Add another thing"
+        ],
+        [
+          "G",
+          "Switch between Things and Squares"
+        ],
+        [
+          "Esc",
+          "Nothing chosen"
+        ]
+      ]
+    },
+    {
+      "title": "A box with focus",
+      "items": [
+        [
+          "Arrows",
+          "Move it a little"
+        ],
+        [
+          "Shift+Arrows",
+          "Move it more"
+        ],
+        [
+          "Enter",
+          "Choose it"
+        ]
+      ]
+    },
+    {
+      "title": "Compare",
+      "items": [
+        [
+          "Space",
+          "Play or pause"
+        ],
+        [
+          "Left / Right",
+          "One frame"
+        ],
+        [
+          "+ / -",
+          "Zoom in or out"
+        ],
+        [
+          "0",
+          "Whole picture"
+        ],
+        [
+          "W",
+          "Wipe or side by side"
+        ],
+        [
+          "Esc",
+          "Back to the picture"
+        ]
+      ]
+    }
+  ],
+  "cli": {
+    "intro": "Morpho from the command line. WanGP must be running. **video** is a name from `crisalida refine videos` (the start of it is enough) or a full path.",
+    "groups": [
+      {
+        "title": "Look",
+        "items": [
+          {
+            "cmd": "crisalida refine status",
+            "text": "Is Morpho ready, and is a render running."
+          },
+          {
+            "cmd": "crisalida refine videos",
+            "text": "Videos Morpho can use: recent WanGP renders and the ones you added, newest first."
+          },
+          {
+            "cmd": "crisalida refine shots <video>",
+            "text": "The shots Morpho found in a video, and which are ticked to be refined."
+          },
+          {
+            "cmd": "crisalida refine notes <video> [--shot N]",
+            "text": "What is written for one shot: the words of each square and the things marked in it. Add `--mode objects` for the notes of Refine objects."
+          }
+        ]
+      },
+      {
+        "title": "Set up",
+        "items": [
+          {
+            "cmd": "crisalida refine add <file>",
+            "text": "Give Morpho a video from this computer. A picture works too: it becomes a short still clip."
+          },
+          {
+            "cmd": "crisalida refine square <video> <n> <words> [--shot N]",
+            "text": "Write what is in one square of a shot. Squares count left to right, top to bottom. No words clears it."
+          },
+          {
+            "cmd": "crisalida refine settings [--tiles quality|balanced|fast] [--phase1 fast|tiled]",
+            "text": "The settings shared with WanGP's own form. With a flag it changes one, from the next render on."
+          }
+        ]
+      },
+      {
+        "title": "Render",
+        "items": [
+          {
+            "cmd": "crisalida refine render <video> [--mode upscale|objects|hdr] [--size fullhd|2k] [--each] [--wait]",
+            "text": "Start a render on WanGP. It uses the graphics card. `--each` gives every shot its own file; `--wait` follows it to the end."
+          },
+          {
+            "cmd": "crisalida refine job",
+            "text": "The render that is running, or the last one: how far it is and where the result is."
+          },
+          {
+            "cmd": "crisalida refine stop",
+            "text": "Stop the render that is running."
+          },
+          {
+            "cmd": "crisalida refine results",
+            "text": "Finished renders that are still on disk, newest first, with the full path of each file."
+          }
+        ]
+      },
+      {
+        "title": "Not from here",
+        "items": [
+          {
+            "cmd": "crisalida open refine",
+            "text": "Marking a thing needs a click on the picture, and cutting a shot needs you to see the frame: do those on the page."
+          }
+        ]
+      }
+    ]
+  }
+}

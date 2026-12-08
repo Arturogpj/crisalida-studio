@@ -1,0 +1,115 @@
+/* layers.css: the two layers of a look (round 3, LAYERS). The strip at the top of the side panel (js/strip.js), the tag on
+   the picture while your changes are hidden, and the block of the look in use in the Looks tab (js/panels/looks.js).
+   Sizes come from the page's variables (grade.css), with fallbacks. */
+
+/* ---------- the strip above the tabs ---------- */
+.ly { flex: none; position: relative; z-index: 6; padding: 14px 20px 12px; background: var(--cr-coal); border-bottom: 1px solid var(--cr-line); }
+.ly-row { display: grid; grid-template-columns: 7.2em minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: var(--g-ctl-h, 40px); }
+.ly-row + .ly-row { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--cr-line); }
+.ly-cap { font: 400 var(--g-fs-label, 12.5px)/1.25 var(--cr-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--cr-ivory-2); }
+.ly-name { font: 400 var(--g-fs-head, 17px)/1.25 var(--cr-ui); color: var(--cr-ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ly-name.none { color: var(--cr-ivory-2); }
+
+.ly-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap;
+  min-height: var(--g-ctl-h, 40px); padding: 0 12px; border: 1px solid var(--cr-line-2); color: var(--cr-ivory);
+  font: 400 var(--g-fs-label, 12.5px)/1 var(--cr-ui); letter-spacing: .14em; text-transform: uppercase; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
+.ly-btn:hover { background: var(--cr-ivory); border-color: var(--cr-ivory); color: #0b0b0b; }
+.ly-btn:focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 3px; }
+.ly-btn[aria-pressed="true"] { border-color: var(--cr-gold); color: var(--cr-gold-hi); }
+.ly-btn[aria-pressed="true"]:hover { background: var(--cr-ivory); border-color: var(--cr-ivory); color: #0b0b0b; }
+
+.ly-list { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 10px; min-width: 0; min-height: var(--g-ctl-h, 40px); padding: 6px 0; }
+.ly-list:focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 3px; }
+.ly-n { flex: none; font: 400 var(--g-fs-head, 17px)/1.2 var(--cr-ui); color: var(--cr-gold); }
+.ly-words { min-width: 0; font: 400 var(--g-fs-body, 15px)/1.35 var(--cr-ui); color: var(--cr-ivory); text-decoration: underline; text-decoration-color: var(--cr-line-2); text-underline-offset: 4px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ly-list:hover .ly-words { text-decoration-color: var(--cr-ivory); }
+.ly-list[aria-expanded="true"] .ly-words { text-decoration-color: var(--cr-gold); }
+.ly-acts { display: flex; gap: 8px; }
+.ly-none { grid-column: 2 / 4; margin: 0; padding: 4px 0; font: 300 var(--g-fs-small, 13.5px)/1.45 var(--cr-ui); color: var(--cr-ivory-2); }
+
+/* while your changes are hidden: a gold hairline on the strip and one line saying so */
+.ly.is-hidden { box-shadow: inset 2px 0 0 var(--cr-gold); }
+.ly.is-hidden .ly-words { color: var(--cr-ivory-3); text-decoration-line: line-through; text-decoration-color: var(--cr-ivory-3); }
+.ly-hiddenline { margin: 10px 0 0; font: 400 var(--g-fs-small, 13.5px)/1.45 var(--cr-ui); color: var(--cr-gold-hi); }
+
+/* the list of every change, under the strip */
+.ly-pop { position: absolute; left: 12px; right: 12px; top: calc(100% - 4px); z-index: 20; max-height: min(60vh, 460px); overflow-y: auto; scrollbar-width: thin;
+  background: var(--cr-ink); border: 1px solid var(--cr-line-2); box-shadow: 0 18px 40px rgba(0, 0, 0, .65); padding: 12px 16px 6px; }
+.ly-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--cr-line); }
+.ly-pop-list { list-style: none; margin: 0; padding: 0; }
+.ly-pop-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--cr-line); }
+.ly-pop-list li:last-child { border-bottom: 0; }
+.ly-pop-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ly-pop-name { font: 400 var(--g-fs-body, 15px)/1.3 var(--cr-ui); color: var(--cr-ivory); }
+.ly-pop-d { font: 300 var(--g-fs-small, 13.5px)/1.35 var(--cr-ui); color: var(--cr-ivory-2); }
+
+/* ---------- on the picture while your changes are hidden ---------- */
+.ly-stagetag { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 14px;
+  padding: 6px 6px 6px 16px; background: rgba(5, 5, 5, .86); border: 1px solid var(--cr-gold-dim); }
+.ly-stagetag span { font: 400 var(--g-fs-small, 13.5px)/1.2 var(--cr-ui); color: var(--cr-ivory); white-space: nowrap; }
+.ly-stagetag[hidden] { display: none; }
+
+/* ---------- the Looks tab: the block of the look in use ---------- */
+.lk-use { margin: 14px 0 4px; padding: 12px 0 14px; border-bottom: 1px solid var(--cr-line); }
+.lk-use[hidden] { display: none; }
+.lk-use .lk-use-cap { margin: 0 0 10px; font-size: var(--g-fs-label, 12.5px); letter-spacing: .16em; line-height: 1.4; color: var(--cr-ivory-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-note { margin: 6px 0 0; font: 300 var(--g-fs-small, 13.5px)/1.45 var(--cr-ui); color: var(--cr-ivory-2); }
+.lk-bars { margin-bottom: 14px; }
+.lk-switch { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; min-height: var(--g-ctl-h, 40px); }
+.lk-switch:focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 3px; }
+.lk-switch-box { flex: none; position: relative; width: 38px; height: 20px; border: 1px solid var(--cr-line-2); border-radius: 11px; transition: border-color .2s ease; }
+.lk-switch-box::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--cr-ivory-3); transition: transform .25s var(--cr-ease), background-color .2s ease; }
+.lk-switch[aria-checked="true"] .lk-switch-box { border-color: var(--cr-gold); }
+.lk-switch[aria-checked="true"] .lk-switch-box::after { transform: translateX(18px); background: var(--cr-gold); }
+.lk-switch-t { font: 400 var(--g-fs-body, 15px)/1.3 var(--cr-ui); color: var(--cr-ivory); }
+.lk-ai-row .lk-ai { height: var(--g-ctl-h, 40px); font-size: var(--g-fs-label, 12.5px); letter-spacing: .16em; }
+
+/* ---------- round 5: which look is being edited, said three times in one colour ---------- */
+.ly-look { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding-bottom: 10px; border-bottom: 2px solid var(--cr-gold); }
+.ly-look .ly-cap { grid-column: 1 / 3; color: var(--cr-gold-hi); }
+.ly-look .ly-name { font: 400 30px/1.15 var(--cr-display); letter-spacing: -.005em; }
+.ly-look .ly-name.none { font: 400 var(--g-fs-head, 17px)/1.3 var(--cr-ui); }
+.ly-row + .ly-row { border-top: 0; }
+.ly.blink .ly-look .ly-name { animation: lyBlink .9s ease 1; }
+@keyframes lyBlink { 0% { color: var(--cr-gold-hi); } 100% { color: var(--cr-ivory); } }
+.ed-tag { position: absolute; left: 14px; bottom: 14px; z-index: 5; max-width: 60%; padding: 6px 12px; background: rgba(5, 5, 5, .82); border: 1px solid var(--cr-gold); color: var(--cr-ivory);
+  font: 400 var(--g-fs-small, 13.5px)/1.2 var(--cr-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ed-tag[hidden] { display: none; }
+.shot.dim .thumb { opacity: .38; }
+.shot.dim:hover .thumb { opacity: .8; }
+.bar.on { background: rgba(201, 162, 77, .16); border-width: 2px; line-height: 26px; }
+.chip.on { background: rgba(201, 162, 77, .16); }
+
+/* ---------- round 7: a quieter page. The look's name and a small counter; one row under the picture; one help line ---------- */
+.ly { padding: 14px 20px 10px; }
+.ly-mine { display: none; }
+.ly-look { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.ly-look .ly-name { cursor: pointer; }
+.ly-look .ly-name.none { cursor: default; }
+.ly-look .ly-name:not(.none):hover { color: var(--cr-gold-hi); }
+.ly-list { min-height: 0; padding: 0; }
+.ly-list[hidden] { display: none; }
+.ly-n { font: 400 var(--g-fs-small, 13.5px)/1.2 var(--cr-ui); color: var(--cr-ivory-2); text-decoration: underline; text-decoration-color: var(--cr-line-2); text-underline-offset: 4px; white-space: nowrap; }
+.ly-list:hover .ly-n, .ly-list[aria-expanded="true"] .ly-n { color: var(--cr-ivory); text-decoration-color: var(--cr-gold); }
+.ly-words { display: none; }
+.ly-pop-h .ly-cap { margin-right: auto; }
+.ly-pop-h .ly-clear { min-height: 34px; }
+
+.strip-head { margin-bottom: 6px; }
+.strip-head > .cr-cap { color: var(--cr-ivory-3); min-width: 0; }
+.strip-head > .cr-cap:empty { display: none; }
+.strip-head > .strip-note { flex: 1 1 0; }
+.strip.single .shots { display: grid; }
+.strip.single .shot { display: none; }
+.strip.single .strip-head { margin-bottom: 6px; }
+.shot.on .thumb { outline: 2px solid var(--cr-gold); outline-offset: 2px; }
+.bar.on { background: rgba(201, 162, 77, .22); color: var(--cr-ivory); }
+
+.lk-menu { position: fixed; z-index: 60; min-width: 220px; max-width: 320px; max-height: 70vh; overflow-y: auto; padding: 6px 0; background: var(--cr-ink); border: 1px solid var(--cr-line-2); box-shadow: 0 18px 40px rgba(0, 0, 0, .65); }
+.lk-mc { margin: 0; padding: 10px 16px 6px; font: 400 var(--g-fs-label, 12.5px)/1.2 var(--cr-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--cr-ivory-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-mc:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--cr-line); }
+.lk-mi { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 16px; cursor: pointer; font: 400 var(--g-fs-body, 15px)/1.25 var(--cr-ui); color: var(--cr-ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-mi:hover, .lk-mi:focus-visible { background: rgba(237, 230, 214, .08); }
+.lk-mi.on { color: var(--cr-gold-hi); box-shadow: inset 2px 0 0 var(--cr-gold); }
+.lk-mn { box-sizing: border-box; display: block; width: calc(100% - 24px); margin: 4px 12px; height: 36px; padding: 0 10px; border: 1px solid var(--cr-gold); background: transparent; color: var(--cr-ivory); font: 400 var(--g-fs-body, 15px)/34px var(--cr-ui); outline: none; }

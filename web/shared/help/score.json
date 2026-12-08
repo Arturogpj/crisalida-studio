@@ -1,0 +1,454 @@
+{
+  "tool": "score",
+  "updated": "2026-12-05",
+  "intro": "Euterpe writes the music for your picture. You cut the film into sections, say what each one should feel like, make a sketch of notes, and YuE2 records it for real.",
+  "start": [
+    {
+      "title": "Add your video",
+      "text": "Press **Add video**, or **Import videos or audio** under Assets, and pick your film. With several clips, drag them onto the Picture row to build the film. WanGP has to be running: the top bar says **WanGP connected**."
+    },
+    {
+      "title": "Cut the sections",
+      "text": "Play the video and press **M** where the music should change. Each piece between two cuts is a section. Click a section and say what you want there, any way you like."
+    },
+    {
+      "title": "Write the Style",
+      "text": "In the **Style** box say how the whole piece should feel. **Write it for me** rewrites your words the way YuE2 understands best."
+    },
+    {
+      "title": "Make the sketch",
+      "text": "On the Sketch row press **Make the sketch**. The AI writes the prompt, YuE2 writes the melody, and it is fitted to your sections. The sketch is only notes: click it to open them and change any note."
+    },
+    {
+      "title": "Record",
+      "text": "On the Final row press **Turn the sketch into music**. YuE2 records the sketch for real. The recording lands in **Your music** and on the timeline."
+    },
+    {
+      "title": "Finish",
+      "text": "Add foley, set the volumes, then press **Export** to get the video with its audio, or the sound alone."
+    }
+  ],
+  "topics": [
+    {
+      "title": "The picture", "label": "Picture",
+      "items": [
+        {
+          "title": "Add video and Assets",
+          "text": "**Assets** (left) lists everything the project uses: Melodies, Videos, Your music and the foley. **Import videos or audio** takes video and sound files, or drop them on Assets. Click a video to watch it, then drag it onto the timeline or press **Use**."
+        },
+        {
+          "title": "The Picture row",
+          "text": "Clips sit on the Picture row. Drag a clip to move it and drag its ends to trim it. Click the ruler to move the play position, or drag along it to scrub. The handle under the video makes the video taller or the timeline taller."
+        },
+        {
+          "title": "In and Out",
+          "text": "**In** and **Out** under the video mark a stretch of the film. A panel then asks what to use it for: **Foley**, or an instrument to write, hum or play there. **clear** removes the marks.",
+          "keys": [
+            "I",
+            "O",
+            "Esc"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Sections and the Style", "label": "Sections",
+      "items": [
+        {
+          "title": "Cut the sections",
+          "text": "Press **M** at the play position, or double-click the sections band on the Picture row, to cut where the music should change. Drag a cut to move it. Double-click a cut to join the two sections again.",
+          "keys": [
+            "M"
+          ]
+        },
+        {
+          "title": "The box of a section", "label": "Section box", "short": "Click a section and a small box opens. Say what you want there in your own words, and choose **Music here** or **Silent**.",
+          "text": "Click a section and a small box opens: **What do you want here? Say it any way you like.** Choose **Music here** or **Silent**. **Rewrite it for me** turns your words into a clear description of the music. **Feels like** (Calm, Build, Climax, Fade, Return, Hit) is picked by the AI unless you click one yourself. **Redo its sketch** writes a new melody for this section only. **Remove this section** joins it with the one before."
+        },
+        {
+          "title": "Style",
+          "text": "Say how the music should feel, for example \"dark, like the Succession soundtrack\". **Mood** and **Speed** can stay on Auto: the AI picks them when it makes the sketch. **Singing** takes lyrics; put [Chorus] above the chorus and it is sung at the big moment."
+        },
+        {
+          "title": "More (Style)",
+          "text": "**Key** and **Exact speed** are for musicians. **Closeness** (Loose, Close, Exact) sets how closely YuE2 sticks to the sketch when it records. **Guidance** sets how much YuE2 listens to your words instead of your notes. 1 follows your notes most closely and plays the full length."
+        },
+        {
+          "title": "The prompt",
+          "text": "On the Final row, **prompt** shows exactly what YuE2 reads when it records. The AI writes it again with each new sketch. If you change it yourself, new sketches keep your version until you press **let the AI write it**."
+        }
+      ]
+    },
+    {
+      "title": "The sketch", "label": "Sketch",
+      "items": [
+        {
+          "title": "Make the sketch",
+          "text": "The Sketch row shows the notes of your melody. **Make the sketch** needs your sections first. It takes about a minute. **new** makes a whole new sketch from your sections and your Style."
+        },
+        {
+          "title": "Play what you hear",
+          "text": "The switches **melody** and **chords** choose what Play includes. The speaker on the row leaves the whole sketch out. The slider under the row sets its volume."
+        },
+        {
+          "title": "Open the notes",
+          "text": "Click the sketch to open its notes. There you choose a tool, draw and move notes, and play or record on the number keys. **Esc** closes it. Everything can be undone with Ctrl+Z."
+        },
+        {
+          "title": "Use my notes or write a new one", "label": "My notes or new", "short": "If you already played or imported notes, **Use my notes** makes them the sketch. **Write a new one** asks YuE2 for a new melody, which replaces your notes.",
+          "text": "If you played or imported notes before making a sketch, **Use my notes** makes them the sketch (each section keeps the notes under it, with chords that fit) and **Write a new one** asks YuE2 for a new melody instead, which replaces your notes."
+        },
+        {
+          "title": "When something changes",
+          "text": "A change of speed, key or cuts never redoes the sketch by itself. The row then offers **Keep my notes where they are** or **fit my sketch to it**, and you choose."
+        }
+      ]
+    },
+    {
+      "title": "Writing and playing notes", "label": "Notes",
+      "items": [
+        {
+          "title": "The note editor",
+          "text": "**Select and move** (V) and **Draw notes** (B) are the two tools. The **In key** switch (it then reads **Any note**) keeps notes in the scale of the chord sounding. Drag the end of a note to make it longer or shorter. **Show picture** and **Hide picture** put the video in a small window while you write. The **Hear** switches choose what plays while you write: Sketch, Final, Video, Foley.",
+          "keys": [
+            "V",
+            "B"
+          ]
+        },
+        {
+          "title": "Play keys",
+          "text": "The number keys 1 to 9 play the notes of the chord sounding (the numpad works too). **0** goes to the next chord, **+** and **-** change the octave, and **S** switches between playing the scale and playing the chord. **Practice** (P) lets you hear and see the keys without writing anything. **Record** (R) writes what you play over the film.",
+          "keys": [
+            "1-9",
+            "0",
+            "+ / -",
+            "S",
+            "P",
+            "R"
+          ]
+        },
+        {
+          "title": "Hum it",
+          "text": "**Hum it** gives one bar of clicks, then you hum the melody and press again to stop. The notes land where the white line is, in the key."
+        },
+        {
+          "title": "Import audio",
+          "text": "**Import audio** picks a song or a recording of yours. WanGP listens to it and writes down its melody and chords in the part. This uses the graphics card. Ctrl+Z takes it back."
+        },
+        {
+          "title": "Melodies",
+          "text": "In Assets, **New** makes an empty melody that you play on the number keys over chords you choose, or draw. **Import** brings a MIDI file. A melody can be played, opened, saved as a MIDI file, deleted, or dragged onto the sketch wherever you want it."
+        }
+      ]
+    },
+    {
+      "title": "Recording",
+      "items": [
+        {
+          "title": "Turn the sketch into music", "label": "Sketch into music",
+          "text": "On the Final row this records the sketch with YuE2. It takes a minute or two. WanGP shows the job in its own queue. When it is done, the **Final** row holds the recording."
+        },
+        {
+          "title": "Takes",
+          "text": "Every recording is a take. They are listed in **Your music** under Assets. **Use**, or drag, puts one on the timeline. The gear next to Your music opens **Takes** with every take, **Edit this score**, **Restore song** and **Remove**. If you have more than one take, the panel of the Final lets you pick one."
+        },
+        {
+          "title": "Record again",
+          "text": "**Record again from the sketch** (or the button next to Final) makes a new take. The older ones stay in Your music."
+        },
+        {
+          "title": "Bring its melody into the sketch", "label": "Melody to sketch", "short": "Click the Final and press **Bring its melody into the sketch**. What YuE2 really played becomes the notes of your melody.",
+          "text": "Click the Final and press **Bring its melody into the sketch**. YuE2's own listener writes down what it really played, and that becomes the notes of your melody, to tweak and record again."
+        },
+        {
+          "title": "Layers",
+          "text": "Single instruments that YuE2 recorded on their own sit under the Final. The arrow next to the Final opens and folds them. Each one can be recorded again, muted or removed."
+        }
+      ]
+    },
+    {
+      "title": "Mixing and speed", "label": "Mixing",
+      "items": [
+        {
+          "title": "Click a clip",
+          "text": "Click the Final, a layer, a foley or a clip of your own audio on the timeline and its panel opens on the right. There you set **Fade in**, **Fade out**, **Volume** and the speaker (mute). Recordings also have **Speed**. Drag a clip to move it and drag its ends to cut it. Delete takes it off the timeline.",
+          "keys": [
+            "Delete"
+          ]
+        },
+        {
+          "title": "Speed",
+          "text": "Speed changes how fast a recording plays without changing its pitch. WanGP does the stretching, so a new file is made. Click the number to go back to normal speed."
+        },
+        {
+          "title": "What Play plays",
+          "text": "The speaker icons on the rows switch the Sketch, the Final and the Foley in or out of Play and of the export. The video has its own volume."
+        }
+      ]
+    },
+    {
+      "title": "Foley",
+      "items": [
+        {
+          "title": "Make foley",
+          "text": "Mark a stretch with **In** and **Out**, pick **Foley**, describe what you hear (for example \"stone cracking slowly, dry\") and press **Make the foley**. PrismAudio watches that stretch of the video and makes the sound. It appears on the Foley row when it is ready."
+        },
+        {
+          "title": "Shots",
+          "text": "**Shots** on the Foley row makes the foley of every shot at once, and a background for the whole video."
+        },
+        {
+          "title": "Make it again",
+          "text": "Click a foley, change the words and press **Make it again**. The new one sits next to the old one, and the old one is muted so you can compare."
+        },
+        {
+          "title": "Your audio",
+          "text": "Sound files you import appear as **Your audio** rows. Drag them where you want them."
+        }
+      ]
+    },
+    {
+      "title": "The AI", "label": "AI",
+      "items": [
+        {
+          "title": "Choose the AI",
+          "text": "One AI is chosen for the whole studio. The **AI** button in the top bar opens it. It writes your Style, the section words, the sketch and the prompt. You can use WanGP's own model, LM Studio, or your OpenRouter or OpenCode key. **Test** checks that it answers."
+        },
+        {
+          "title": "Activity",
+          "text": "The **Activity** button in the top bar shows what the AI, foley and YuE2 are doing now, and what just finished. You can stop a job from there."
+        }
+      ]
+    },
+    {
+      "title": "Projects and files", "label": "Projects",
+      "items": [
+        {
+          "title": "Projects menu",
+          "text": "**Save** keeps the song in WanGP. **Save as a copy** keeps it under another name. **New project** starts empty. **Your projects** lists what is saved in WanGP. The label next to Projects says whether the open song is saved.",
+          "keys": [
+            "Ctrl+S"
+          ]
+        },
+        {
+          "title": "My projects",
+          "text": "**Save to my projects** writes the song as a file named after its title, ending in .euterpe, in your Projects folder on this PC. **Open from my projects** lists those files. If a file with that name is already there, Euterpe asks before it replaces it."
+        },
+        {
+          "title": "Files on your computer",
+          "text": "**Save to a file on this computer** downloads the song as a .euterpe file. **Open a project file** opens .euterpe, .holymusic.json and .json files. The video stays in WanGP and comes back with the project."
+        },
+        {
+          "title": "Undo",
+          "text": "Ctrl+Z undoes your last change, and Ctrl+Shift+Z does it again. Most things can be undone. Deleting a melody or removing a video asks first.",
+          "keys": [
+            "Ctrl+Z",
+            "Ctrl+Shift+Z"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Export",
+      "items": [
+        {
+          "title": "Export",
+          "text": "**Video with its audio** (MP4) is the film with everything that is switched on: the Final, the layers, the foley and the video's own sound. **All the sound** (WAV) is the same without the picture. **Final music only** (WAV) is just the recording. Export is available once there is a recording or some foley."
+        }
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "title": "Anywhere",
+      "items": [
+        [
+          "Space",
+          "Play or stop"
+        ],
+        [
+          "Left / Right",
+          "Move the play position by a beat (with Shift, by a bar)"
+        ],
+        [
+          "Home",
+          "Back to the start"
+        ],
+        [
+          "M",
+          "Cut a section at the play position"
+        ],
+        [
+          "I / O",
+          "Mark In / Out at the play position"
+        ],
+        [
+          "Esc",
+          "Clear the marks and the selection"
+        ],
+        [
+          "Delete",
+          "Take the selected clip off the timeline"
+        ],
+        [
+          "Ctrl+Z",
+          "Undo"
+        ],
+        [
+          "Ctrl+Shift+Z",
+          "Redo"
+        ],
+        [
+          "Ctrl+S",
+          "Save the project"
+        ],
+        [
+          "Ctrl + wheel",
+          "Zoom the timeline"
+        ],
+        [
+          "F1",
+          "Open or close the full guide"
+        ]
+      ]
+    },
+    {
+      "title": "In the notes of a part",
+      "items": [
+        [
+          "Space",
+          "Play or stop"
+        ],
+        [
+          "R or Enter",
+          "Record what you play"
+        ],
+        [
+          "P",
+          "Practice: hear the keys without writing"
+        ],
+        [
+          "S",
+          "Play the scale or the chord"
+        ],
+        [
+          "V",
+          "Select and move"
+        ],
+        [
+          "B",
+          "Draw notes"
+        ],
+        [
+          "1 to 9",
+          "Play a note of the chord sounding"
+        ],
+        [
+          "0",
+          "Next chord"
+        ],
+        [
+          "+ / -",
+          "Octave up or down"
+        ],
+        [
+          "Up / Down",
+          "Move the selected notes by a semitone (with Shift, by an octave)"
+        ],
+        [
+          "Left / Right",
+          "Move the selected notes (with Alt, make them shorter or longer)"
+        ],
+        [
+          "Delete",
+          "Delete the selected notes, or the note before the cursor"
+        ],
+        [
+          "Ctrl+A / C / V / D",
+          "Select all, copy, paste, duplicate"
+        ],
+        [
+          "Ctrl + wheel",
+          "Wider or narrower"
+        ],
+        [
+          "Alt + wheel",
+          "Taller or shorter notes"
+        ],
+        [
+          "Esc",
+          "Clear the selection, then close"
+        ]
+      ]
+    },
+    {
+      "title": "In a melody",
+      "items": [
+        [
+          "M",
+          "Metronome on or off"
+        ]
+      ]
+    }
+  ],
+  "cli": {
+    "intro": "Euterpe from the command line. WanGP must be running. The commands read and change the song that is open, the same one the page shows.",
+    "groups": [
+      {
+        "title": "Look",
+        "items": [
+          {
+            "cmd": "crisalida score status",
+            "text": "Is the bridge up, and what WanGP says about the music model."
+          },
+          {
+            "cmd": "crisalida score song",
+            "text": "The song that is open: title, key, speed, style, tracks."
+          },
+          {
+            "cmd": "crisalida score score",
+            "text": "The open song written out as an ABC score, which is what the music model is given."
+          }
+        ]
+      },
+      {
+        "title": "Song files",
+        "items": [
+          {
+            "cmd": "crisalida score songs",
+            "text": "The song files in your `Projects/Score` folder."
+          },
+          {
+            "cmd": "crisalida score save",
+            "text": "Write the open song to a file there. Its title is the name; add a name to choose another."
+          },
+          {
+            "cmd": "crisalida score open \"name\"",
+            "text": "Make one of those files the open song. The song that was open is first saved to a file of its own, so nothing is lost. An open page shows the change within a few seconds."
+          }
+        ]
+      },
+      {
+        "title": "Jobs",
+        "items": [
+          {
+            "cmd": "crisalida score jobs",
+            "text": "Recordings and other jobs since WanGP started, newest first."
+          },
+          {
+            "cmd": "crisalida score job ID",
+            "text": "One job in full."
+          },
+          {
+            "cmd": "crisalida score cancel ID",
+            "text": "Stop a job that is running."
+          },
+          {
+            "cmd": "crisalida score get FILE",
+            "text": "Copy a result file, by the name `jobs` shows, into the folder you are in."
+          }
+        ]
+      }
+    ]
+  }
+}

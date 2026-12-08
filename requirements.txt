@@ -1,0 +1,2 @@
+# Node.js for the AI helper and the WanGP relay, for installs that do not have it
+nodejs-wheel-binaries>=22

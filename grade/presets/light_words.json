@@ -1,0 +1,101 @@
+{
+ "_about": "The word rule of the frame edit (AI-TESTS, 2026-12-07): never name a light source. With 'candle' in the words, MiniMax H3 painted a candle into the frame twice (v1 and v2), even with 'out of frame' and 'no candle appears'. So before the words go into frame_edit_prompt.txt, every named source is turned into the glow it gives ('a soft warm amber glow on the figure'). Each rule: a regular expression (case ignored, written so Python's re and the browser read it the same) and what replaces it; in the replacement, {1|default} is the words the person put before the source (group 1: warm, soft, pink...) or, when there are none, the default. Applied in order, first to last. ai.js has the same list built in and takes this one from /api/grade/status.",
+ "rules": [
+  [
+   "\\bcandle-?lit\\b",
+   "amber-lit"
+  ],
+  [
+   "\\blamp-?lit\\b",
+   "warmly lit"
+  ],
+  [
+   "\\btorch-?lit\\b",
+   "orange-lit"
+  ],
+  [
+   "\\bfire-?lit\\b",
+   "orange-lit"
+  ],
+  [
+   "\\bneon-?lit\\b",
+   "colour-lit"
+  ],
+  [
+   "\\bsun-?lit\\b",
+   "daylit"
+  ],
+  [
+   "\\bmoon-?lit\\b",
+   "lit pale blue"
+  ],
+  [
+   "\\b(?:coming\\s+)?(?:in\\s+)?(?:through|from)\\s+(?:a|an|the)\\s+(?:\\w+\\s+)?windows?\\b",
+   "from one side"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?candles?(?:\\s*-?\\s*light)?\\b",
+   "a {1|soft warm }amber glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:oil\\s+|paper\\s+)?lanterns?(?:\\s*-?\\s*light)?\\b",
+   "a {1|warm golden }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:oil\\s+|desk\\s+|table\\s+|bedside\\s+|street\\s*-?\\s*|floor\\s+)?lamps?(?:\\s*-?\\s*light)?\\b",
+   "a {1|warm }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:light\\s*)?bulbs?\\b",
+   "a {1|warm }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?torch(?:es|\\s*-?\\s*light)?\\b",
+   "a {1|flickering orange }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:camp|bon)?fire(?:s|place|\\s*-?\\s*light)?\\b",
+   "a {1|warm orange }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?flames?\\b",
+   "a {1|warm orange }glow"
+  ],
+  [
+   "\\bneon\\s+(?=(?:pink|green|blue|red|purple|yellow|orange|magenta|cyan|white)\\b)",
+   "glowing "
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?neon(?:\\s+(?:lights?|signs?|tubes?))?\\b",
+   "a {1|vivid coloured }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?sun\\s*(?:set|rise)s?\\b",
+   "a {1|low golden }light"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?(?:setting|rising)\\s+sun\\b",
+   "a low golden light"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?sun(?:\\s*-?\\s*light|beams?|rays?)?\\b",
+   "{1|warm }daylight"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:full\\s+)?moon(?:\\s*-?\\s*light|beams?)?\\b",
+   "a {1|cold pale blue }glow"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?windows?(?:\\s*-?\\s*light)?\\b",
+   "{1|soft }light from one side"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?((?:(?:warm|soft|cold|cool|dim|golden|flickering|orange|amber|yellow|bright|faint|gentle|harsh|pale|blue|red|green|pink|purple|white|magenta|cyan|low)\\s+){0,3})(?:(?:single|tall|small|big|large|lone|little|old|bare|hanging)\\s+)?(?:spot\\s*-?\\s*light|flash\\s*-?\\s*light)s?\\b",
+   "a {1|}pool of light"
+  ],
+  [
+   "\\b(?:(?:a|an|the|some|two|three|several|many|one)\\s+)?(?:tv|television|computer|phone)\\s+(?:screens?|light|glow)\\b",
+   "a cold blue glow"
+  ]
+ ]
+}

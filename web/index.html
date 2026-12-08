@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Crisálida Studio</title>
+<link rel="icon" href="shared/img/mark.svg">
+<link rel="stylesheet" href="shared/crisalida.css">
+<style>
+  /* The hub page. Everything here follows the Crisálida homepage: black, ivory, one thin line of gold.
+     Names, lines and links are read from shared/brand.json; nothing a reader sees is written twice. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--cr-black); color: var(--cr-ivory); }
+  body { font: 300 16px/1.6 var(--cr-ui); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 1px solid var(--cr-gold); outline-offset: 5px; }
+  .page { min-height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; opacity: 0; transition: opacity .9s ease; }
+  .page.is-ready { opacity: 1; }
+
+  /* top bar */
+  .bar { display: flex; align-items: center; gap: 18px; padding: 26px clamp(22px, 4vw, 64px) 0; }
+  .bar .house { display: flex; align-items: center; gap: 16px; }
+  .bar .cr-fly { width: 46px; }
+  .bar nav { margin-left: auto; display: flex; align-items: center; gap: clamp(18px, 2.6vw, 42px); }
+  .bar nav a { font: 400 12px/1 var(--cr-ui); letter-spacing: .32em; text-transform: uppercase; opacity: .78; transition: opacity .3s ease; }
+  .bar nav a:hover { opacity: 1; }
+
+  /* the name */
+  .name { text-align: center; padding: clamp(14px, 3vh, 48px) 20px clamp(18px, 3vh, 40px); }
+  .name .cr-cap { display: block; letter-spacing: .5em; margin-right: -.5em; }
+  .name h1 { margin: .16em 0 0; font: 400 clamp(84px, 15.5vw, 250px)/.8 var(--cr-display); text-transform: uppercase; letter-spacing: -.005em; padding-top: .06em; }
+  .name hr { width: 54px; margin: clamp(16px, 2.6vh, 30px) auto clamp(14px, 2.2vh, 24px); }
+  .name p { margin: 0; font: 400 12px/1 var(--cr-ui); letter-spacing: .5em; margin-right: -.5em; text-transform: uppercase; color: var(--cr-ivory-2); }
+
+  /* under the name: is WanGP connected, and which AI */
+  .status { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: clamp(14px, 2.2vh, 24px) auto 0; min-height: 40px; }
+  .name .status .why { flex-basis: 100%; margin: 0; font: 400 13px/1.4 var(--cr-serif); letter-spacing: 0; text-transform: none; color: var(--cr-ivory-2); }
+  .name .status .why:empty { display: none; }
+  .ai.is-wait i { background: var(--cr-gold); }
+  .ai.is-off i { background: var(--cr-vein); }
+  .ai { display: inline-flex; align-items: center; gap: 14px; max-width: 100%; padding: 9px 18px; cursor: pointer; background: transparent; color: var(--cr-ivory); border: 1px solid var(--cr-line-2); font: 400 11px/1.4 var(--cr-ui); letter-spacing: .3em; text-transform: uppercase; transition: border-color .3s ease; }
+  .ai:hover { border-color: var(--cr-gold); }
+  .ai i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--cr-ivory-4); }
+  .ai.is-live i { background: var(--cr-morpho); }
+  .ai b { font: 400 13px/1.4 var(--cr-mono); letter-spacing: 0; text-transform: none; color: var(--cr-ivory-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38vw; }
+  .ai[hidden] { display: none; }
+
+  /* the leaves: one per tool, no boxes, a hairline between them. Four in a row, two by two on a narrower window, one column on a small one */
+  .leaves { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--cr-line); border-bottom: 1px solid var(--cr-line); min-height: 380px; }
+  .leaf { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 380px; padding: clamp(22px, 2.6vw, 44px); overflow: hidden; isolation: isolate; }
+  .leaf + .leaf { border-left: 1px solid var(--cr-line); }
+  .leaf .pic { position: absolute; inset: 0; z-index: -2; background: center / cover no-repeat; opacity: .46; filter: grayscale(1) contrast(1.06); transform: scale(1.02); transition: opacity .9s var(--cr-ease), transform 1.6s var(--cr-ease), filter .9s ease; }
+  .leaf .veil { position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, .34); transition: background-color .9s ease; }
+  .leaf .rule { position: absolute; left: 0; top: -1px; height: 1px; width: 0; background: var(--cr-gold); transition: width .9s var(--cr-ease); }
+  .leaf:hover .pic, .leaf:focus-visible .pic { opacity: .78; transform: scale(1.06); filter: grayscale(.25) contrast(1.04); }
+  .leaf:hover .veil, .leaf:focus-visible .veil { background: rgba(0, 0, 0, .12); }
+  .leaf:hover .rule, .leaf:focus-visible .rule { width: 100%; }
+  .leaf:focus-visible { outline-offset: -6px; }
+  .leaf .num { position: absolute; left: clamp(22px, 2.6vw, 44px); top: clamp(20px, 2.4vw, 38px); font: 400 22px/1 var(--cr-display); color: var(--cr-gold); opacity: .75; }
+  .leaf .role { font: 400 11px/1 var(--cr-ui); letter-spacing: .44em; text-transform: uppercase; color: var(--cr-ivory-2); }
+  .leaf h2 { margin: .18em 0 .14em; font: 400 clamp(48px, 4.7vw, 96px)/.84 var(--cr-display); text-transform: uppercase; padding-top: .06em; text-shadow: 0 2px 30px rgba(0, 0, 0, .55); }
+  .leaf .line { margin: 0; max-width: 26em; font: 400 17px/1.45 var(--cr-serif); color: var(--cr-ivory); text-shadow: 0 1px 14px rgba(0, 0, 0, .8); }
+  .leaf .foot { display: flex; align-items: center; gap: 10px; margin-top: 22px; font: 400 10px/1.5 var(--cr-ui); letter-spacing: .3em; text-transform: uppercase; color: var(--cr-ivory-3); }
+  .leaf .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--cr-ivory-4); }
+  .leaf.is-live .dot { background: var(--cr-morpho); }
+  .leaf .go { margin-left: auto; color: var(--cr-ivory); opacity: 0; transform: translateX(-8px); transition: opacity .5s ease, transform .6s var(--cr-ease); white-space: nowrap; }
+  .leaf .go svg { width: 30px; height: 10px; margin-left: 10px; vertical-align: middle; overflow: visible; }
+  .leaf .go path { fill: none; stroke: var(--cr-gold-hi); stroke-width: 1.2; }
+  .leaf:hover .go, .leaf:focus-visible .go { opacity: 1; transform: none; }
+  .leaf.is-missing { pointer-events: none; }
+  .leaf.is-missing h2, .leaf.is-missing .line { opacity: .4; }
+
+  /* bottom */
+  .base { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 34px; padding: 22px clamp(22px, 4vw, 64px) 26px; }
+  .base a, .base button { font: 400 11px/1 var(--cr-ui); letter-spacing: .3em; text-transform: uppercase; color: var(--cr-ivory-2); transition: color .3s ease; }
+  .base a:hover, .base button:hover { color: var(--cr-ivory); }
+  .base button { all: unset; cursor: pointer; font: 400 11px/1 var(--cr-ui); letter-spacing: .3em; text-transform: uppercase; color: var(--cr-ivory-2); border-bottom: 1px solid var(--cr-gold-dim); padding-bottom: 5px; }
+  .base .where { margin-left: auto; margin-right: 74px; display: flex; align-items: center; gap: 18px; min-width: 0; }   /* the help butterfly rests in the corner */
+  .base .path { font: 400 12px/1.3 var(--cr-mono); color: var(--cr-ivory-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+  .note { margin: 0; padding: 0 clamp(22px, 4vw, 64px) 18px; font: 400 12px/1.5 var(--cr-mono); color: var(--cr-ivory-3); }
+  .note:empty { display: none; }
+
+  @media (max-width: 1280px) and (min-width: 901px) {
+    .leaves { grid-template-columns: repeat(2, 1fr); }
+    .leaf:nth-child(odd) { border-left: 0; }
+    .leaf:nth-child(n+3) { border-top: 1px solid var(--cr-line); }
+    .leaf h2 { font-size: clamp(54px, 7.4vw, 96px); }
+  }
+  @media (max-width: 900px) {
+    .bar nav a.wide { display: none; }
+    .leaves { grid-template-columns: 1fr; }
+    .leaf { min-height: 300px; }
+    .leaf + .leaf { border-left: 0; border-top: 1px solid var(--cr-line); }
+    .leaf .go { opacity: 1; transform: none; }
+    .base .where { margin-left: 0; margin-right: 0; width: 100%; padding-right: 74px; }
+    .base .path { max-width: 60vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { .page, .leaf .pic, .leaf .rule, .leaf .go { transition: none; } }
+</style>
+</head>
+<body>
+<div class="cr-grain"></div>
+<div class="page" id="page">
+  <header class="bar">
+    <a class="house" id="house" href="#" target="_blank" rel="noopener" aria-label="Crisálida Pictures">
+      <span class="cr-fly is-drifting"><i class="l"></i><i class="r"></i></span>
+      <span class="cr-cap" id="company"></span>
+    </a>
+    <nav id="nav" aria-label="Crisálida Pictures"></nav>
+  </header>
+
+  <section class="name">
+    <span class="cr-cap" id="kicker"></span>
+    <h1 id="suite"></h1>
+    <hr class="cr-hair">
+    <p id="line"></p>
+    <div class="status">
+      <button type="button" class="ai" id="wangp" aria-expanded="false"><i></i>WanGP<b id="wangp-name">Looking…</b></button>
+      <button type="button" class="ai" id="ai" hidden><i></i>AI<b id="ai-name"></b></button>
+      <p class="why" id="why" role="status"></p>
+    </div>
+  </section>
+
+  <main class="leaves" id="leaves" aria-label="Tools"></main>
+
+  <footer>
+    <div class="base">
+      <span id="links" style="display: contents"></span>
+      <span class="where">
+        <span class="path" id="path" title=""></span>
+        <button type="button" id="reveal">Show folder</button>
+      </span>
+    </div>
+    <p class="note" id="note"></p>
+  </footer>
+</div>
+
+<crisalida-help tool="hub"></crisalida-help>
+<script type="module" src="shared/help.js"></script>
+<script type="module" src="shared/ai.js"></script>
+<script type="module">
+  /* The AI every tool uses: the button says which one, and opens the menu. */
+  const button = document.getElementById('ai');
+  window.addEventListener('crisalida-ai', (e) => {
+    const ai = e.detail;
+    button.hidden = false;
+    button.classList.toggle('is-live', !!ai.ready);
+    document.getElementById('ai-name').textContent = ai.main ? ai.label : 'Choose your model';
+  });
+  button.addEventListener('click', () => window.crisalidaAI.open());
+  const look = () => window.crisalidaAI?.refresh().catch(() => {});
+  window.addEventListener('crisalida-ai-loaded', look, { once: true });
+  look();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+</script>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const json = (url, init) => fetch(url, { cache: 'no-store', ...init }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const embedded = window.self !== window.top;         // inside WanGP's tab: a tool opens in a browser tab of its own
+  const NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
+  const ARROW = '<svg viewBox="0 0 30 10" aria-hidden="true"><path d="M0 5h29M24 1l5 4-5 4"/></svg>';
+
+  const brand = await json('shared/brand.json');
+  const names = Object.fromEntries(Object.entries(brand?.tools || {}).map(([id, t]) => [id, t.name]));
+  try { if (brand) {
+    const tools = Object.entries(brand.tools || {});
+    document.title = `${brand.suite.name} · ${brand.company}`;
+    $('company').textContent = brand.company;
+    $('kicker').textContent = `${brand.company} · ${brand.suite.role}`;
+    $('suite').textContent = brand.suite.name;
+    $('line').textContent = brand.suite.line;
+    const [magazine, home, ...social] = brand.links || [];
+    if (home) $('house').href = home.url;
+    $('nav').innerHTML = [magazine, home].filter(Boolean)
+      .map((l, i) => `<a class="${i ? 'wide' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.note)}">${esc(l.label)}</a>`).join('');
+    $('links').innerHTML = social.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.note)}">${esc(l.label)}</a>`).join('');
+    $('leaves').innerHTML = tools.map(([id, t], i) => `
+      <a class="leaf" data-tool="${esc(id)}" href="${esc(t.path)}"${embedded ? ' target="_blank" rel="noopener"' : ''}>
+        <span class="pic" style="background-image:url('shared/${esc(t.image)}')"></span><span class="veil"></span><span class="rule"></span>
+        <span class="num">${NUMERALS[i] || i + 1}</span>
+        <span class="role">${esc(t.role)}</span>
+        <h2>${esc(t.name)}</h2>
+        <p class="line">${esc(t.line)}</p>
+        <span class="foot"><i class="dot"></i><span class="state">&nbsp;</span><span class="go">Open${ARROW}</span></span>
+      </a>`).join('');
+  } } finally { $('page').classList.add('is-ready'); }   // whatever happens above, the page is never left dark
+
+  /* What is running. Asked again every few seconds, so the page is right after WanGP restarts. */
+  let showDetail = false;
+  function showWangp(state) {
+    const tools = Object.entries(state?.tools || {});
+    const behind = tools.filter(([, t]) => !t.ok || /not ready|waiting|still/i.test(t.detail || ''));
+    const [look, words, why] = !state ? ['is-off', 'not connected', 'Start WanGP on this computer. This page connects by itself.']
+      : !state.wangp ? ['is-off', 'not attached', 'This is a preview without WanGP, so nothing can be rendered.']
+      : behind.length ? ['is-wait', 'connected, getting ready', behind.map(([id, t]) => `${names[id] || id}: ${t.detail}`).join('  ·  ')]
+      : ['is-live', 'connected', ''];
+    const button = $('wangp');
+    button.classList.remove('is-live', 'is-wait', 'is-off');
+    button.classList.add(look);
+    $('wangp-name').textContent = words;
+    button.setAttribute('aria-expanded', String(showDetail));
+    $('why').textContent = why || (showDetail ? `Bridged to this computer. ${tools.map(([id, t]) => `${names[id] || id} ready`).join(', ')}.` : '');
+  }
+  $('wangp').addEventListener('click', () => { showDetail = !showDetail; refresh(); });
+
+  async function refresh() {
+    const state = await json('api/hub/state');
+    showWangp(state);
+    for (const leaf of document.querySelectorAll('.leaf')) {
+      const tool = state?.tools?.[leaf.dataset.tool];
+      leaf.classList.toggle('is-live', !!tool?.ok);
+      leaf.querySelector('.state').textContent = !state ? 'The studio is not answering' : tool?.ok ? 'Ready' : (tool?.detail || 'Not running');
+      leaf.title = tool?.detail || '';
+    }
+    if (state) {
+      $('path').textContent = state.projects;
+      $('path').title = `Your projects are saved here: ${state.projects}`;
+      const notes = [];
+      if (state.wangp && !state.sidecar?.ok) notes.push(state.sidecar?.detail || '');
+      $('note').textContent = notes.filter(Boolean).join('  ');
+    }
+  }
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+  $('reveal').addEventListener('click', () => json('api/hub/reveal/all', { method: 'POST' }));
+
+  /* A tool that has not been built yet (or was removed) is shown, but cannot be opened. */
+  for (const leaf of document.querySelectorAll('.leaf')) {
+    fetch(leaf.getAttribute('href'), { method: 'HEAD', cache: 'no-store' }).then((r) => {
+      if (!r.ok) { leaf.classList.add('is-missing'); leaf.setAttribute('aria-disabled', 'true'); leaf.tabIndex = -1; }
+    }).catch(() => {});
+  }
+</script>
+</body>
+</html>
