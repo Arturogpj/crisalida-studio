@@ -6,6 +6,9 @@ import { neutral, normalize, newProject, normalizeProject, clone } from './look.
 import * as hub from './hub.js';
 import { createViewer } from './viewer.js';
 import { createTimeline } from './timeline.js';
+import { mountMyLooks } from './mylooks.js';
+import { createMattes, needsDepth } from './mattes.js';
+import { fetchMatte } from './ai.js';
 
 const $ = (id) => document.getElementById(id);
 const here = (path) => new URL(path, document.baseURI).href;
@@ -16,8 +19,11 @@ const VIDEO_EXT = /\.(mp4|mov|m4v)$/i;
 const OTHER_VIDEO = /\.(webm|mkv|avi)$/i;
 const MAX_WORK = 1920;
 
-const PANELS = [['film', 'film.js'], ['colour', 'colour.js'], ['things', 'things.js'], ['match', 'match.js'], ['looks', 'looks.js']];
-const TABS = ['film', 'colour', 'things', 'match'];   // 'looks' is the presets library: it has no tab, it opens over the picture
+// The page: LEFT the layers (things.js), MIDDLE the picture, RIGHT the settings of the chosen layer. The whole shot's settings are
+// the Colour, Film, Effects and AI panels; a part's are one panel (layer.js) that shows its Colour, Film or Effects group.
+const PANELS = [['film', 'film.js'], ['colour', 'colour.js'], ['fx', 'fx.js'], ['match', 'match.js'], ['looks', 'looks.js'], ['part', 'layer.js']];
+const TABS = ['colour', 'film', 'fx', 'match'];   // 'looks' is the presets library: it has no tab, it opens over the picture
+const PART_TABS = ['sel', 'colour', 'film', 'fx'];
 const mods = {};               // optional modules once loaded: save, shots, pairlut, explain
 let viewer, timeline;
 let projectName = '', projectModified = 0, dirty = false, pendingProject = null, shotsAbort = null, saveAbort = null;
@@ -102,10 +108,26 @@ function call(name, ...args) {
   if (!E || typeof E[name] !== 'function') return undefined;
   try { return E[name](...args); } catch (e) { console.error(`[grade] engine.${name} failed`, e); return undefined; }
 }
+// Masks from files (mattes.js): the same prepareFrame feeds the screen here and Save video (save.js prepare), so they agree.
+store.mattes = createMattes({ fetchBundle: fetchMatte });
+const usesFiles = (L) => !!(L && ((L.things || []).some((t) => t.mask && (t.mask.type === 'ai' || t.mask.type === 'depth')) || (L.air && L.air.on && (L.air.fog > 0 || L.air.haze > 0)) || needsDepth(L)));
+function syncMattes() { store.mattes.setProject(store.project, store.project && store.project.clip); }
+function syncPartLooks() { const map = {}; for (const it of store.looks()) map[it.id] = it.look; call('setPartLooks', map); }
+function syncShots() { call('setShots', (store.project && store.project.shots) || []); }   // a focus pull runs over its shot
+let drawSeq = 0;
 function draw() {
   if (!store.engine || store.busy.export) return;
   if (!store.clip) { call('render', { frame: 0, still: true }); return; }
-  call('render', { frame: store.frame, still: store.clip.kind === 'image' });
+  const L = store.shown(), opts = { frame: store.frame, still: store.clip.kind === 'image' }, depthView = store.view.show === 'depth';
+  if (!usesFiles(L) && !depthView) { call('render', opts); return; }
+  // the masks of this frame first (decoded frames are kept, so this is quick while playing), then the picture
+  const my = ++drawSeq;
+  const ready = store.mattes.prepareFrame(store.engine, L, store.frame, { playing: !!store.playing, depth: depthView }).catch((e) => console.warn('[grade] masks', e));
+  Promise.race([ready, new Promise((r) => setTimeout(r, 120))]).then(() => {
+    if (my !== drawSeq || store.busy.export) return;
+    call('render', { frame: store.frame, still: opts.still });
+    ready.then(() => { if (my === drawSeq && !store.busy.export) call('render', { frame: store.frame, still: opts.still }); store.emit('mattes', {}); });
+  });
 }
 
 // ---------- clip facts
@@ -154,6 +176,7 @@ async function openClip(input, opts = {}) {
   }
   if (!(file instanceof Blob)) return false;
   const name = file.name || 'clip';
+  if (/\.irislooks$/i.test(name)) { loading(null); return store.importLooksFile ? store.importLooksFile(file) : false; }
   if (/\.(grade|json)$/i.test(name)) return openProjectFile(file);
   if (/\.cube$/i.test(name)) return openCube(file);
   const isImage = (file.type || '').startsWith('image/') || IMAGE_EXT.test(name);
@@ -230,18 +253,20 @@ async function openClip(input, opts = {}) {
     }
     P.clip = Object.assign({}, P.clip, clipFacts);
     P.luts = src.luts;
+    P.mattes = src.mattes;   // masks of another clip stay listed (their parts then have no effect and say so)
     perShot = sameClip && !!fromFile.perShot;
     frame = sameClip ? (opts.frame | 0) : 0;
     projectName = opts.projectName != null ? opts.projectName : projectName;
     projectModified = opts.projectModified || 0;
   } else {
     P = newProject(clipFacts);
-    if (carry && !opts.fresh && carry.looks.length) { P.looks = carry.looks; P.shots.forEach((s) => { s.use = carry.current; }); }
+    if (carry && !opts.fresh && carry.looks.length) { P.looks = carry.looks; P.shots.forEach((s) => { s.use = carry.current; }); P.mattes = JSON.parse(JSON.stringify(store.project.mattes || {})); }
     projectName = ''; projectModified = 0; projectHandle = null;
   }
   store.frame = 0;
   loadLuts(P);
   store.setProject(P, { perShot });
+  syncMattes(); syncPartLooks(); syncShots();
   viewer.reset();
   document.body.classList.add('has-clip');
   notice('');
@@ -257,9 +282,15 @@ async function openClip(input, opts = {}) {
   paintClipNote();
   store.say('');   // the last words were about the old clip
   if (info.guessed) store.say('The frame count of this clip is a guess: its file could not be read in full.');
-  if (!isImage && (P.shots.length <= 1)) findShots(clip);
+  if (!isImage && (P.shots.length <= 1)) findShots(clip).finally(() => startDepth(clip)); else startDepth(clip);
   autosave();
   return true;
+}
+/** Distances are worked out on their own once the shots are known (only with WanGP running; the Depth view says so otherwise). */
+async function startDepth(clip) {
+  if (store.clip !== clip || clip.kind !== 'video') return;
+  try { const J = await import('./panels/maskjobs.js'); if (store.clip === clip) await J.autoDepth(store); }
+  catch (e) { console.warn('[grade] distances', e); }
 }
 
 /** Shots: the studio's cuts for a studio clip, else found here in the browser. */
@@ -532,19 +563,26 @@ async function saveVideo() {
     toast('Saving a video is not ready on this page yet.', 'bad'); return { ok: false, error: 'Not ready.' };
   }
   if (!VIDEO_EXT.test(clip.name)) { toast('Save video works on MP4 and MOV clips.', 'bad'); return { ok: false, error: 'Not MP4 or MOV.' }; }
+  // a part whose mask cannot be loaded (no studio, no WanGP): say so before saving, never save it quietly without
+  const used = [...new Set(store.project.shots.map((s) => s.use).filter(Boolean))].map((id) => store.looks().find((x) => x.id === id)).filter(Boolean).map((x) => x.look);
+  if (used.some(usesFiles)) {
+    const chk = await store.mattes.ensure(used);
+    if (!chk.ok && !(await askMaskGuard(chk.failed))) return { ok: false, cancelled: true, error: 'Not saved: a mask is not loaded.' };
+  }
   timeline.pause();
   saveAbort = new AbortController();
   store.setBusy('export', true, { progress: 0 });
   paintSaving(true, 0, 'Starting');
   let r;
   const hdrClip = !!(clip.info && clip.info.hdr === true), aiMod = hdrClip ? await optional('ai', './ai.js') : null;
+  const prepare = (i, look) => store.mattes.prepareFrame(store.engine, look, i);   // the masks of frame i, right before it is drawn
   const hdrWay = hdrClip && aiMod && typeof aiMod.hdrFinish === 'function' && store.hub && store.hub.ok;
   try {
     if (hdrWay) {
       // an HDR clip: the look is made on the browser's normal-colour view, then the studio puts the clip's own HDR brightness back
       const step = (from, to, word) => ({ frame, total }) => { const p = from + (to - from) * (total ? frame / total : 0); paintSaving(true, p, `${word}: frame ${frame} of ${total}`); store.emit('busy', { what: 'export', on: true, progress: p }); };
       const plain = neutral();
-      const g = await save.saveVideo({ file: clip.file, engine: store.engine, lookFor: (f) => store.lookFor(f), name: 'graded.mp4', signal: saveAbort.signal, blob: true, qp: 12, onProgress: step(0, 0.3, 'The look') });
+      const g = await save.saveVideo({ file: clip.file, engine: store.engine, lookFor: (f) => store.lookFor(f), name: 'graded.mp4', signal: saveAbort.signal, blob: true, qp: 12, prepare, onProgress: step(0, 0.3, 'The look') });
       const b = g && g.ok ? await save.saveVideo({ file: clip.file, engine: store.engine, lookFor: () => plain, name: 'base.mp4', signal: saveAbort.signal, blob: true, qp: 12, onProgress: step(0.3, 0.55, 'The clip as it is') }) : g;
       if (!b || !b.ok) r = b || { ok: false };
       else {
@@ -558,7 +596,7 @@ async function saveVideo() {
       }
     } else {
     r = await save.saveVideo({
-      file: clip.file, engine: store.engine, lookFor: (f) => store.lookFor(f), name: `${stem(clip.name)}_graded.mp4`, signal: saveAbort.signal,
+      file: clip.file, engine: store.engine, lookFor: (f) => store.lookFor(f), name: `${stem(clip.name)}_graded.mp4`, signal: saveAbort.signal, prepare,
       onProgress: ({ frame, total }) => { const p = total ? frame / total : 0; paintSaving(true, p, `Frame ${frame} of ${total}`); store.emit('busy', { what: 'export', on: true, progress: p }); },
     });
     }
@@ -576,6 +614,17 @@ async function saveVideo() {
   else toast((r && r.error) || 'The video could not be saved.', 'bad');
   return r || { ok: false };
 }
+/** "This look has a part whose mask is not loaded." -> true to save without it */
+function askMaskGuard(names) {
+  const dlg = $('maskDlg');
+  if (!dlg || typeof dlg.showModal !== 'function') return Promise.resolve(window.confirm('This look has a part whose mask is not loaded. Save without it, or start WanGP first.'));
+  $('maskDlgParts').textContent = names && names.length ? 'Not loaded: ' + names.join(', ') + '.' : '';
+  return new Promise((ok) => {
+    const done = () => { dlg.removeEventListener('close', done); ok(dlg.returnValue === 'save'); };
+    dlg.returnValue = ''; dlg.addEventListener('close', done); dlg.showModal();
+  });
+}
+store.askMaskGuard = askMaskGuard;
 function paintSaving(on, p = 0, text = '') {
   lockLook(on);
   $('saveProg').hidden = !on;
@@ -599,23 +648,85 @@ $('saveCancel').addEventListener('click', () => { if (saveAbort) { saveAbort.abo
 // ---------- panels
 function mountTabs() {
   const tabs = $('tabs');
+  const onPart = () => !!(store.layer && store.look().things.some((t) => t.id === store.layer));
   const select = (id, focus) => {
-    tabs.querySelectorAll('[role=tab]').forEach((b) => { const on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    document.querySelectorAll('.tabbody').forEach((p) => { p.hidden = p.id !== 'panel-' + id; });
+    const part = onPart();
+    if (part && !PART_TABS.includes(id)) id = 'colour';
+    if (id === 'things') id = 'colour';
+    if (!part && id === 'sel') id = 'colour';
+    tabs.querySelectorAll('[role=tab]').forEach((b) => { const on = b.dataset.tab === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.hidden = part ? !PART_TABS.includes(b.dataset.tab) : b.dataset.tab === 'sel'; if (on && focus) b.focus(); });
+    document.querySelectorAll('.tabbody').forEach((p) => { p.hidden = part ? p.id !== 'panel-part' : p.id !== 'panel-' + id; });
     store.tab = id;
-    try { localStorage.setItem('crisalida-grade-tab', id); } catch (_) { /* */ }
+    if (!part) try { localStorage.setItem('crisalida-grade-tab', id); } catch (_) { /* */ }
     store.emit('tab', { tab: id });
   };
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[role=tab]'); if (b) select(b.dataset.tab); });
   tabs.addEventListener('keydown', (e) => {
-    const ids = TABS, i = ids.indexOf(store.tab);
+    const ids = onPart() ? PART_TABS : TABS, i = Math.max(0, ids.indexOf(store.tab));
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); select(ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length], true); }
   });
   let first = 'film';
   try { const t = localStorage.getItem('crisalida-grade-tab'); if (TABS.includes(t)) first = t; } catch (_) { /* */ }
   select(first);
   store.selectTab = (id) => select(id);
+  // the chosen layer: null = the whole shot. The right side shows its settings; Selection shows what it takes.
+  store.layer = null;
+  let shotTab = first;   // the whole shot's tab, back when the whole shot is chosen again
+  let partTab = 'sel';   // the tab last used on a layer
+  store.on('tab', (d) => { if (onPart() && d && PART_TABS.includes(d.tab)) partTab = d.tab; });
+  store.chooseLayer = (id, fresh) => {
+    const T = store.look().things, ok = id && T.some((t) => t.id === id), was = store.layer;
+    if (!was && ok) shotTab = store.tab;
+    store.layer = ok ? id : null;
+    document.body.classList.toggle('on-part', !!ok);
+    $('layerHead').hidden = !ok;
+    select(ok ? (fresh ? 'sel' : was ? store.tab : partTab) : (was ? shotTab : store.tab));
+    paintShow();
+    store.emit('layer', { id: store.layer });
+  };
+  // a part that went away (undo, delete, another shot): back to the whole shot
+  store.on('look', () => { if (store.layer && !onPart()) store.chooseLayer(null); else if (store.view.show === 'selection') paintShow(); });
+  store.on('shot', () => { if (store.layer && !onPart()) store.chooseLayer(null); });
 }
+
+// ---------- View: the picture, its distances, or the chosen layer's selection
+let depthState = '';
+function paintShow() {
+  const v = store.view, T = store.look().things, i = store.layer ? T.findIndex((t) => t.id === store.layer) : -1;
+  const show = v.show === 'selection' && i < 0 ? 'picture' : (v.show || 'picture');
+  const matte = show === 'selection' ? i : -1;
+  if (show !== v.show || matte !== v.matte) store.setView({ show, matte });
+  $('showSeg').querySelectorAll('button').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset.show === show));
+    if (b.dataset.show === 'selection') { b.disabled = i < 0; b.title = i < 0 ? 'Choose a layer on the left first. The whole shot takes everything.' : 'What the chosen layer takes, the rest dimmed (S)'; }
+  });
+  $('viewSeg').classList.toggle('dim', show !== 'picture');
+  paintViewNote();
+}
+async function paintViewNote() {
+  const note = $('viewNote'), key = $('depthKey'), depth = store.view.show === 'depth' && !!store.clip;
+  key.hidden = true;
+  if (!depth) { note.hidden = true; return; }
+  let text = '';
+  try {
+    const J = await import('./panels/maskjobs.js'), job = J.jobOf('depth');
+    if (job) text = job.text;
+    else if (!J.shotHasDepth(store)) { const st = await J.status(false); text = st.depth ? 'This shot has no distances yet. They are worked out when a clip opens; press Depth again to start.' : J.NO_HUB; }
+  } catch (e) { text = ''; }
+  if (store.view.show !== 'depth') return;
+  depthState = text;
+  note.textContent = text; note.hidden = !text; key.hidden = !!text;
+}
+function setShow(show) {
+  if (show === 'depth' && store.view.show === 'depth' && depthState && !/Working out/.test(depthState)) {
+    import('./panels/maskjobs.js').then((J) => J.depth(store, { all: true })).catch(() => {});   // pressed again: work them out now
+  }
+  store.setView({ show });
+  paintShow();
+}
+store.setShow = (show) => setShow(show);
+store.on('maskjob', (d) => { if (d && d.key === 'depth') paintViewNote(); });
+store.on('project', () => { if (store.view.show === 'depth') paintViewNote(); });
 async function mountPanel(el, file, what) {
   try {
     const mod = await import('./panels/' + file);
@@ -627,7 +738,8 @@ async function mountPanel(el, file, what) {
   }
 }
 function mountPanels() {
-  return Promise.all(PANELS.map(([id, file]) => mountPanel($('panel-' + id), file, ({ looks: 'The presets', film: 'The film controls', colour: 'The colour controls', things: 'Changing one part of the picture', match: 'The AI' })[id])));
+  const words = { looks: 'The presets', film: 'The film controls', colour: 'The colour controls', fx: 'The effects', match: 'The AI', part: 'The settings of a layer' };
+  return Promise.all([...PANELS.map(([id, file]) => mountPanel($('panel-' + id), file, words[id])), mountPanel($('layersCol'), 'things.js', 'The layers')]);
 }
 let scopesMounted = false;
 /** The scopes sit beside the picture and take the room the picture does not need at its full height (200 to 440 px). */
@@ -714,7 +826,8 @@ $('resetBtn').addEventListener('click', () => {
   store.replace(neutral(), { label: 'Reset', base: neutral() });   // the look and your changes, in one undo step
   store.say('This look is back to the untouched picture. Ctrl+Z brings it back.');
 });
-$('viewSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) viewer.setMode(b.dataset.mode); });
+$('viewSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (!b) return; if (store.view.show !== 'picture') setShow('picture'); viewer.setMode(b.dataset.mode); });
+$('showSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-show]'); if (b && !b.disabled) setShow(b.dataset.show); });
 $('zoomSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-zoom]'); if (b) viewer.zoom(b.dataset.zoom === 'fit' ? 'fit' : Number(b.dataset.zoom)); });
 function paintViewButtons() {
   const v = store.view;
@@ -753,6 +866,20 @@ window.addEventListener('drop', (e) => {
 });
 
 // ---------- keyboard
+// Space plays and pauses wherever the focus is (owner, 9 Dec: "the spacebar always previews the video"), except while typing
+// words, in a dialog, or while a video is being saved. Caught first (capture), so no panel, list or slider can swallow it; the
+// keyup is caught too, so a button with the focus is not also pressed.
+let spaceTook = false;
+window.addEventListener('keydown', (e) => {
+  if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (!store.clip || store.busy.export || document.querySelector('dialog[open]')) return;
+  if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|file|color)$/i.test(t.type)))) return;
+  if (t && t.closest && t.closest('[data-modal]')) return;
+  e.preventDefault(); e.stopPropagation(); spaceTook = true;
+  if (!e.repeat) { if (t && t.tagName === 'SELECT') t.blur(); timeline.toggle(); }
+}, true);
+window.addEventListener('keyup', (e) => { if (e.key === ' ' && spaceTook) { e.preventDefault(); e.stopPropagation(); spaceTook = false; } }, true);
 function typing(t) { return t && (t.isContentEditable || /^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|file|color)$/i.test(t.type))); }
 document.addEventListener('keydown', (e) => {
   const t = e.target, ctrl = e.ctrlKey || e.metaKey, k = e.key;
@@ -775,7 +902,9 @@ document.addEventListener('keydown', (e) => {
   if (k === 'Home' && !onSlider && store.clip) { e.preventDefault(); timeline.seek(0); return; }
   if (k === 'End' && !onSlider && store.clip) { e.preventDefault(); timeline.seek(store.project.clip.frames - 1); return; }
   if (!store.clip) return;
-  if (k === 'b' || k === 'B') { e.preventDefault(); viewer.flip(); return; }
+  if (k === 'b' || k === 'B') { e.preventDefault(); if (store.view.show !== 'picture') setShow('picture'); viewer.flip(); return; }
+  if (k === 'd' || k === 'D') { e.preventDefault(); setShow(store.view.show === 'depth' ? 'picture' : 'depth'); return; }
+  if ((k === 's' || k === 'S') && store.layer) { e.preventDefault(); setShow(store.view.show === 'selection' ? 'picture' : 'selection'); return; }
   if (k === 'f' || k === 'F') { e.preventDefault(); viewer.zoom('fit'); return; }
   if (k === '1') { e.preventDefault(); viewer.zoom(1); return; }
   if (k === '2') { e.preventDefault(); viewer.zoom(2); return; }
@@ -784,6 +913,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- events -> page
 store.on('look', (d) => {
+  if (!(d && d.live)) syncPartLooks();
   call('setLook', store.shown());
   viewer.request();
   if (d && !d.live && d.label !== 'project' && !d.shot) { setDirty(true); autosave(); }
@@ -791,12 +921,12 @@ store.on('look', (d) => {
 // a look shown for a moment (the wall): on the picture only; never "not saved", never autosaved
 store.on('preview', () => { call('setLook', store.shown()); viewer.request(); });
 store.on('frame', () => { if (!store.playing) autosave(); });
-store.on('project', (d) => { if (!(d && (d.shots || d.replaced))) setDirty(true); autosave(); });
+store.on('project', (d) => { syncMattes(); syncShots(); if (d && (d.mattes || d.looks)) { syncPartLooks(); viewer.request(); } if (!(d && (d.shots || d.replaced))) setDirty(true); autosave(); });
 store.on('view', paintViewButtons);
 store.on('say', showSay);
 store.on('toast', (d) => toast(d.text, d.kind));
 store.on('undo', () => { const busy = !!store.busy.export; $('undoBtn').disabled = busy || !store.canUndo; $('redoBtn').disabled = busy || !store.canRedo; });
-store.on('source', () => { paintBottom(); paintViewButtons(); });
+store.on('source', () => { paintBottom(); paintViewButtons(); if (store.chooseLayer) store.chooseLayer(null); setShow('picture'); });
 window.addEventListener('beforeunload', (e) => { if (store.busy.export) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- boot
@@ -831,6 +961,7 @@ async function boot() {
   store.engine = await startEngine();
   if (store.engine) { viewer.pushAll(); viewer.resize(); }
   await mountPanels();
+  try { mountMyLooks($('myLooks'), store); } catch (e) { console.warn('[grade] my looks', e); }
   if (store.engine) await restoreLast().catch((e) => console.warn('[grade] last session', e));
   paintBottom();
   window.__grade = store;   // for the console and for headless checks

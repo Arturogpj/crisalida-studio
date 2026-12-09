@@ -172,11 +172,97 @@ export async function hdrFinish({ file, path, base, graded, name = "", transfer 
     peak: done.job.result.peak_nits, seconds: done.job.seconds || 0 };
 }
 
+// ---- masks, distances (the hub runs SAM, MatAnyone and Depth Anything inside WanGP; see docs/PLAN-masks.md) ----
+
+export const NO_HUB = "Needs WanGP running on this computer.";
+
+/** What the mask tools can do here. -> { ok, click, follow, depth, detail } (within about 2 s, never throws) */
+export async function maskStatus() {
+  const s = await aiStatus();
+  if (!s.reached) return { ok: false, click: false, follow: false, depth: false, detail: NO_HUB, reached: false };
+  const m = s.masks || {};
+  return { ok: !!(m.click || m.follow || m.depth), click: !!m.click, follow: !!m.follow, depth: !!m.depth, detail: String(m.detail || s.detail || ""), reached: true };
+}
+
+/** The bundle file of a mask or of distances, by its sha256. -> ArrayBuffer (rejects with a plain sentence) */
+export async function fetchMatte(digest) {
+  if (!/^[0-9a-f]{64}$/.test(String(digest))) throw Object.assign(new Error("bad digest"), { plain: "This mask has a wrong name." });
+  let r;
+  try { r = await fetch(url("../api/grade/matte/" + digest)); } catch (_) { throw Object.assign(new Error("no hub"), { plain: "The studio is not answering, so the mask cannot be loaded." }); }
+  if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { plain: r.status === 404 ? "This mask is not on this computer." : await readError(r) });
+  return r.arrayBuffer();
+}
+
+// The clip, as the hub knows it: its own path when it came from the studio, else sent once and remembered for this file.
+const sent = new WeakMap();
+export async function sourceFor(clip, signal) {
+  if (!clip) return { ok: false, error: "Open a clip first." };
+  if (clip.path) return { ok: true, path: String(clip.path) };
+  if (!(clip.file instanceof Blob)) return { ok: false, error: "Open the clip from this computer first." };
+  if (!sent.has(clip.file)) sent.set(clip.file, upload(clip.file, (clip.file.name && /\.(mp4|mov|m4v|mkv|webm)$/i.test(clip.file.name)) ? clip.file.name : "clip.mp4", signal));
+  const r = await sent.get(clip.file);
+  if (!r.ok) sent.delete(clip.file);
+  return r;
+}
+
+/** Clicks on one frame -> the selection on that frame. Answers at once when SAM is ready ({done:true, session, mask, width,
+ *  height, box}); else a job that waits for WanGP, followed here (onProgress says so). */
+export async function maskClick({ clip, session, frame, frames, clicks }, { onProgress, signal } = {}) {
+  if (aborted(signal)) return stopped();
+  const body = { frame: frame | 0, frames: frames | 0, clicks: (clicks || []).map((k) => ({ x: +k.x, y: +k.y, add: k.add !== false })) };
+  if (session) body.session = session;
+  else { const src = await sourceFor(clip, signal); if (!src.ok) return src; body.source = src.path; }
+  let go = await post("../api/grade/mask/click", body, signal);
+  if (!go.ok && session && (go.status === 404 || go.status === 410)) {   // the session was forgotten (WanGP restarted): start again from the clip
+    const src = await sourceFor(clip, signal); if (!src.ok) return src;
+    delete body.session; body.source = src.path; go = await post("../api/grade/mask/click", body, signal);
+  }
+  if (!go.ok) return go;
+  if (go.data.done) return Object.assign({ ok: true }, go.data);
+  const done = await follow(go.data.id, { onProgress, signal });
+  if (!done.ok) return done;
+  return Object.assign({ ok: true, done: true }, done.job.result || {});
+}
+
+/** The selection followed through frames start..end (end not included). -> { ok, matte (sha256), width, height, frames, covers } */
+export async function maskFollow({ session, start, end, merge }, { onProgress, signal } = {}) {
+  const body = { session, start: start | 0, end: end | 0 }; if (merge) body.merge = merge;
+  const go = await post("../api/grade/mask/follow", body, signal);
+  if (!go.ok) return go;
+  const done = await follow(go.data.id, { onProgress, signal });
+  if (!done.ok) return done;
+  return Object.assign({ ok: true, seconds: done.job.seconds || 0 }, done.job.result || {});
+}
+
+/** Distances (near to far) for the frames of these shots. -> { ok, matte (sha256), width, height, frames, covers } */
+export async function depthFor({ clip, frames, shots, merge }, { onProgress, signal } = {}) {
+  const src = await sourceFor(clip, signal); if (!src.ok) return src;
+  const body = { source: src.path, frames: frames | 0, shots: (shots || []).map((s) => [s[0] | 0, s[1] | 0]) }; if (merge) body.merge = merge;
+  const go = await post("../api/grade/depth", body, signal);
+  if (!go.ok) return go;
+  const done = await follow(go.data.id, { onProgress, signal });
+  if (!done.ok) return done;
+  return Object.assign({ ok: true, seconds: done.job.seconds || 0 }, done.job.result || {});
+}
+
+/** Lets the hub free the clicked frame (and SAM, after a while). Never fails loudly. */
+export function maskClose(session) { if (session) post("../api/grade/mask/close", { session }).catch(() => {}); }
+
+/** Stops a job by id (the Stop buttons). */
+export function stopJob(id) { if (id) post("../api/grade/stop", { id }).catch(() => {}); }
+
+/** A picture the hub made (the mask of a click) -> a Blob (rejects with a plain sentence). */
+export async function fetchFile(path, signal) {
+  const r = await fetchResult(path, signal);
+  if (!r.ok) throw Object.assign(new Error(r.error || "fetch"), { plain: r.error });
+  return r.blob;
+}
+
 // ---- the three calls ----
 
 /** What the AI can do here. Never throws; answers within about 2 seconds when there is no hub. */
 export async function aiStatus() {
-  const none = (detail) => ({ ok: false, wangp: false, frameEdit: false, regrade: false, detail });
+  const none = (detail) => ({ ok: false, wangp: false, frameEdit: false, regrade: false, detail, reached: false });
   const control = typeof AbortController === "function" ? new AbortController() : null;
   const timer = setTimeout(() => control && control.abort(), STATUS_MS);
   try {
@@ -190,7 +276,8 @@ export async function aiStatus() {
     if (typeof s.template === "string" && s.template.includes("{words}")) TEMPLATE = s.template;
     if (typeof s.reference_template === "string") REFERENCE = " " + s.reference_template.trim();
     if (Array.isArray(s.light_words) && s.light_words.every(r => Array.isArray(r) && r.length === 2)) LIGHT_RULES = s.light_words.map(r => [String(r[0]), String(r[1])]);
-    return { ok: !!s.ok, wangp: !!s.wangp, frameEdit: !!s.frame_edit, regrade: !!s.regrade, busy: !!s.busy, detail: String(s.detail || "") };
+    return { ok: !!s.ok, wangp: !!s.wangp, frameEdit: !!s.frame_edit, regrade: !!s.regrade, busy: !!s.busy, detail: String(s.detail || ""),
+      masks: s.masks && typeof s.masks === "object" ? s.masks : null, reached: true };
   } catch (_) {
     return none("The studio's AI is not reachable from here.");
   } finally {

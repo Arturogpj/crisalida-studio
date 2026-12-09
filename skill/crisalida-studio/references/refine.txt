@@ -1,0 +1,64 @@
+  status
+      What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running.
+  videos [--last N]
+      Videos Morpho can use (recent WanGP renders and the ones you added), newest first, numbered for open <n>.
+  shots
+      The shots of the open video (its cuts): number, frames, seconds, ticked or not, and which is on screen.
+  notes
+      What is set up for the shot on screen: the words of each square and every thing (its words, box, photo).
+  known
+      Things described before (in any video), by name: use one again with: thing <id> use <name>.
+  settings
+      Size, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference).
+  job [id]
+      The render that is running, or the last one: how far it is and where the result is.
+  results
+      Finished renders still on disk, newest first, numbered for: view compare <n>.
+  projects
+      Saved Morpho projects in the Refine projects folder.
+  open <n|name|path> [--shot N]
+      Put a video on screen: a number or name from videos, or a full path. Undo goes back to the video before.
+  add --file <path>
+      Bring a video (or a picture, which becomes a short still clip) from this computer into Morpho and open it. The copy stays on disk; undo only goes back to the video before.
+  shot <n>
+      Put shot n on screen (its own squares and things show). Not an edit, so nothing to undo.
+  frame <n>
+      Go to frame n of the shot on screen (0 is its first frame, as the page counts). Not an edit.
+  cut [frame]
+      Cut the shot on screen so that frame (default: the one on screen) starts a new shot, like Cut here. Undo joins them again.
+  join [n]
+      Join shot n (default: the one on screen) with the shot before it. Undo cuts it again at the same frame.
+  ticks <all|none|n…>
+      Choose exactly which shots get refined (the tick boxes under the shots), e.g. ticks 1 3. Undo puts the old ticks back.
+  mode <upscale|objects|hdr>
+      What to do (step 2): upscale = Upscale and enhance, objects = Refine objects, hdr = Convert to HDR (experimental). Each keeps its own notes.
+  size <fullhd|2k>
+      Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size.
+  how <one|apart>
+      What you get with several shots: one = One whole video, apart = Each shot its own file.
+  square <n> [words…]
+      Write what is in square n of the shot on screen (numbered left to right, top to bottom; see notes). Words or --text; no words empties it.
+  add-thing [x y] [--name …] [--text …]
+      Give a thing (a face, an object) its own box in the shot on screen. x y = its centre as shares of the picture (0.5 0.5 = middle, the default); --frame N places it on that frame.
+  thing <id> [what] [value…]
+      Change one thing: name <words>, text <words>, size <0.08-0.6>, stick <0.4-1> (stick to the original), moves on|off, place <x> <y> [--frame N], photo --file <pic> | photo off, use <known name>. Just <id> shows it.
+  remove-thing <id>
+      Remove a thing from the shot on screen (its box and words). Undo brings it back.
+  setting <tiles|phase1> <value>
+      LTX Tiled Refine settings shared with WanGP's form: tiles quality|balanced|fast, phase1 fast|tiled. Undo puts the old value back.
+  reference --file <picture> | --off
+      The face reference for WanGP's Refine Details renders (a grey frame with face crops). Undo puts the earlier one back while this page stays open.
+  view <picture|compare> [n]
+      Show the picture, or compare before and after: the last result of this video, or result n from results.
+  save [name] [--force]
+      Save the project (.morpho) in the Refine projects folder, under its name or a new one. Writes a file: undo does not take it back. --force saves over another project of that name.
+  open-project <name>
+      Open a saved project (see projects). It sets the cuts, ticks and notes of its video back to what was saved: undo does not take that back.
+  render [--wait] [--mode M] [--size S] [--each|--whole]
+      Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. Cannot be undone: stop it with stop.
+  stop
+      Press Stop on the render that is running.
+  undo
+      Take back the last change the AI made here (newest first). Renders, saved files and opened projects are not on this list.
+  history
+      The AI changes that undo can take back, newest last.

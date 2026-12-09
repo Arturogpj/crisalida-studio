@@ -1,0 +1,92 @@
+  status
+      What is open: the clip, frame, shot, the look on screen, its layers and changes, undo/redo, anything running.
+  shots
+      The shots of the clip (1-based), their frames, and which look sits on each.
+  looks
+      The looks of this project (1-based), the shots each sits on, and how many changes each has.
+  get [path] [--look L] [--shot n] [--base]
+      Read the look on screen (only what differs from untouched), or one value or group by path (camera, grade.wheels.shadows, film.stock …).
+  keys [filter] | keys layer [filter]
+      Every setting you can set, with its range, step, neutral value and value now. "keys layer" lists a layer's fields.
+  changes
+      What differs between the look on screen and the look as it was picked (each key can be put back with clear <key>).
+  layers
+      The layers of the look on screen, numbered as the list shows them (1 = top, nearest; applied last). "Whole shot" is not a layer.
+  layer <layer>
+      One layer in full (every field and its value), and chooses it on the page so its settings show on the right.
+  presets [filter]
+      The film looks and presets of the library, and your saved looks (My looks), with the id to use with preset.
+  set <path> <value> [<path> <value> …]
+      Set settings of the look on screen (paths from keys). One pair = exactly a slider move; several = one undo step.
+  reset [path …]
+      With paths: those settings back to neutral (one undo step). With none: the Reset button, the whole look back to untouched.
+  preset <id|title>
+      Put a film look / preset / saved look on the shot, like clicking its tile (your changes ride along; a look with changes is kept and a new one made).
+  clear [change-key]
+      Back to the look as it was picked (all your changes), or put back one change by its key from changes. One undo step.
+  effect-add <fog|blur|tilt|nearfar>
+      Add an effect card of the whole shot (fog and haze, lens blur, tilt-shift, near and far), as the Effects tab does. Its values are then set with set (air.*, blur.*, tilt.*, nf.*).
+  effect-remove <fog|blur|tilt|nearfar>
+      Take an effect card of the whole shot away (its values back to neutral), as its delete button does. One undo step.
+  look-new [name…]
+      A new empty look on the shot on screen (the other looks stay as they are). One undo step.
+  look-use <look>
+      Put a look of the project on the run of shots the shot on screen belongs to (like clicking its chip). One undo step.
+  look-on <shot|a-b|all> <look|none>
+      Choose which look sits on given shots (the bars over the shots). One undo step.
+  look-everywhere
+      The look on screen goes on every shot of the clip. One undo step.
+  look-copy [look]
+      A copy of a look (default: the one on screen) put on this shot, so the original stays as it is. One undo step.
+  look-rename <look> <new name…>
+      Rename a look of the project. One undo step.
+  look-remove <look>
+      Take a look out of the project; the shots it sat on have none. One undo step.
+  layer-add <kind> [--hue|--inside|--of|--name]
+      Add a layer as the + Add menu does. kind: skin, sky, greens, colour (--hue 0-360), area (an oval), distance (By distance), behind (--of <layer> the AI follows). --inside <layer> nests it; --name names it. Clicking a person needs the page.
+  layer-set <layer> <field> <value> […]
+      Change a layer (fields from keys layer: adj.*, key.*, shape.*, range.*, light.*, film.*, blur.*, name, on, invert, feather, edge, inside, behind, look). One undo step.
+  layer-remove <layer>
+      Delete a layer, with the layers inside it and any Behind layer made from it, as its delete button does. One undo step.
+  layer-move <layer> <up|down>
+      Move a layer one place up (nearer, applied later) or down among the layers of its level. One undo step.
+  layer-choose <layer|whole>
+      Choose a layer on the page (its settings show on the right), or the whole shot. Changes nothing in the look.
+  mylooks
+      Your saved looks (My looks, kept for every clip and project). Use one with preset <id>.
+  mylook-save <name…>
+      Keep the look on screen in My looks under a name (same name: replaced). Naming the look is an undo step; the saved list itself is not undone.
+  mylook-forget <id|name>
+      Forget a saved look from My looks. This one CANNOT be undone (export first if unsure).
+  mylook-export
+      All of My looks as the .irislooks file content (in --json data). Bring a file back with open --file <file.irislooks>.
+  undo [n]
+      Undo the last change (or the last n), like Ctrl+Z.
+  redo [n]
+      Redo what was undone (or n steps), like Ctrl+Shift+Z.
+  frame <n>
+      Go to a frame (1-based). The shot and the look on screen follow.
+  shot <n>
+      Go to the first frame of a shot (1-based).
+  view <mode>
+      What the picture shows, as the buttons above it do: wipe, side, after, before (compare), picture, depth (the distances), selection (the chosen layer).
+  open [studio path] [--file <path>]
+      Open a clip or picture: --file <path> from this computer, a studio path from clips, or sample:<name>. A .grade project, a .cube colour table or an .irislooks file opens the same way.
+  clips
+      The studio's recent clips (renders from WanGP), with the path to give to open.
+  save-video [--no-wait]
+      Save video, as the button does (progress shown; the Cancel button on the page, or stop, ends it). The file goes where Chrome saves downloads. The look is locked while it runs.
+  save-picture
+      Save picture, as the button does: the frame on screen, graded, full size, as a PNG (to Chrome's downloads).
+  jobs
+      Everything running now: Save video, the AI repaint, the AI redo of a shot, distances, following a part, looking for cuts.
+  stop
+      Stop everything running (Save video, AI repaint, AI redo, distances, following), through the page's own Cancel/Stop buttons.
+  ai-status
+      Can the AI run here (needs WanGP): repaint a frame, redo a shot, find people, work out distances.
+  ai-repaint [words…] [--no-wait]
+      GPU JOB in WanGP (ask the user first): the AI repaints the shot's first frame into the look on screen, or into your words; its colours then go on the clip. Same as the AI tab's button.
+  ai-redo [--size 480|720|1080] [--no-wait]
+      GPU JOB in WanGP (ask the user first): after ai-repaint, the AI redraws every frame of the shot to match (Ripple). The new shot is offered on the page; your clip is never touched.
+  ai-depth [--all] [--no-wait]
+      GPU JOB in WanGP (ask the user first): work out the distances of the shot on screen (--all: every shot without them), for fog, lens blur and By distance layers.

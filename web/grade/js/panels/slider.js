@@ -18,7 +18,8 @@ export function createSlider(o) {
   const num = h("input.pn-num", { type: "text", inputmode: "decimal", spellcheck: "false", "aria-label": (o.label || "") + " value", value: format(value) });
   const dot = h("i.pn-sl-dot", { "aria-hidden": "true" });
   const label = o.mini ? null : h("label.pn-sl-label", { for: id }, dot, h("span", { text: o.label || "" }), o.expert ? h("span.pn-exp", { text: o.expert }) : null);
-  const back = o.mini ? null : h("button.pn-rs", { type: "button", text: "Reset", title: "Put " + (o.label || "this") + " back where it started", "aria-label": "Reset " + (o.label || "") });
+  const back = o.mini ? null : h("button.pn-rs", { type: "button", text: "Reset", title: "Put " + (o.label || "this") + " back to the preset default", "aria-label": "Reset " + (o.label || "") });
+  const home = () => { const v = o.resetTo ? o.resetTo() : neutral; return Number.isFinite(v) ? clamp(v, min, max) : neutral; };   // where Reset goes: the film's own value when there is one
   const el = h("div.pn-sl" + (o.big ? ".pn-sl--big" : "") + (o.mini ? ".pn-sl--mini" : ""),
     o.mini ? null : h("div.pn-sl-head", label, back, num),
     o.showLine && o.line ? h("div.pn-sl-line", { text: o.line }) : null,
@@ -45,9 +46,9 @@ export function createSlider(o) {
   range.addEventListener("input", () => { dragging = true; value = +range.value; paint(); if (o.onInput) o.onInput(value); });
   range.addEventListener("change", () => { dragging = false; done(+range.value); });
   range.addEventListener("pointerup", () => { if (dragging) { dragging = false; } });
-  range.addEventListener("dblclick", e => { e.preventDefault(); dragging = false; done(neutral); });
-  if (back) back.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); dragging = false; done(neutral); });
-  range.addEventListener("keydown", e => { if (e.key === "Escape" && value !== before) { done(before); } if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); done(neutral); } });
+  range.addEventListener("dblclick", e => { e.preventDefault(); dragging = false; done(home()); });
+  if (back) back.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); dragging = false; done(home()); });
+  range.addEventListener("keydown", e => { if (e.key === "Escape" && value !== before) { done(before); } if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); done(home()); } });
   num.addEventListener("focus", () => num.select());
   num.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); num.blur(); }
@@ -70,6 +71,7 @@ export function bindSlider(store, path, look, opts = {}) {
     label: c.label, line: c.line, low: c.low, high: c.high, expert: opts.showExpert ? c.expert : "",
     min: r[0], max: r[1], step: r[2], neutral: r[3], value: getPath(look, path),
     onInput: v => setLive(store, path, v), onCommit: v => commit(store, path, v),
+    resetTo: () => getPath(store.base(), path),
   }, opts));
   s.path = path;
   s.refresh = L => { if (!s.dragging) { const v = getPath(L, path); if (Number.isFinite(v)) s.set(v); } };

@@ -76,10 +76,11 @@ export function createViewer(store, { stage, canvas, overlay, wipe, tagBefore, t
   }
   /** The wipe line and the Before / After tags follow the picture. */
   function place() {
-    const has = !!(store.clip && engine());
+    const has = !!(store.clip && engine()), plain = !view.show || view.show === 'picture';   // Depth and Selection fill the whole picture
     const r = rect();
     const top = Math.max(r.y, 0), bottom = Math.min(r.y + r.h, cssH);
-    if (has && view.mode === 'wipe' && bottom > top) {
+    if (!plain) { wipe.hidden = true; tagBefore.hidden = true; tagAfter.hidden = true; }
+    else if (has && view.mode === 'wipe' && bottom > top) {
       const a = Math.max(r.x, 0), b = Math.min(r.x + r.w, cssW), x = a + wipeAt * (b - a);
       wipe.hidden = false;
       wipe.style.transform = `translate(${Math.round(x * dpr()) / dpr()}px, ${top}px)`;
@@ -179,7 +180,7 @@ export function createViewer(store, { stage, canvas, overlay, wipe, tagBefore, t
     if (e.button !== 0 || !store.clip || !engine() || inModal(e)) return;
     if (picker) { e.preventDefault(); const fn = picker; cancelPick(); doPick(fn, e); return; }
     const p = local(e), r = rect();
-    if (view.mode === 'wipe') {
+    if (view.mode === 'wipe' && (!view.show || view.show === 'picture')) {
       const a = Math.max(r.x, 0), b = Math.min(r.x + r.w, cssW), x = a + wipeAt * (b - a);
       if (Math.abs(p.x - x) <= GRAB) { dragWipe(e, hit); return; }
       if (view.zoom === 'fit') {

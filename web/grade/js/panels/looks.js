@@ -466,6 +466,29 @@ export function mount(el, store) {
   store.presetIsOn = e => { try { return !!isOn(e, currentLook(store)); } catch (x) { return false; } };
   store.applyPreset = e => apply(e);
   store.forgetPreset = id => forget(id);
+  // the "My looks" strip under the picture (mylooks.js): your saved looks, always in sight
+  store.myLooks = () => my.map(m => ({ ...m, mine: true }));
+  store.saveLookNamed = n => {
+    n = String(n || "").trim(); if (!n) return null;
+    const L = currentLook(store); L.name = n;
+    const entry = { id: "my-" + Date.now().toString(36), title: n, look: diff(L), saved: Date.now() };
+    my = [entry, ...my.filter(m => m.title !== n)].slice(0, 60);
+    applied = entry.id;
+    saveMine(); renderMine(); tellPresets();
+    edit(store, Lk => { Lk.name = n; }, "Name the look");
+    if (wall) wall.redraw();
+    return entry;
+  };
+  store.addLooks = list => {   // looks from a file: kept beside yours; a look with the same name is replaced
+    const ok = (Array.isArray(list) ? list : []).filter(x => x && x.title && x.look && typeof x.look === "object")
+      .map((x, k) => ({ id: "my-" + Date.now().toString(36) + k, title: String(x.title).slice(0, 60), look: x.look, saved: Date.now() }));
+    if (!ok.length) return 0;
+    const names = new Set(ok.map(x => x.title));
+    my = [...ok, ...my.filter(m => !names.has(m.title))].slice(0, 60);
+    saveMine(); renderMine(); tellPresets(); if (wall) wall.redraw();
+    return ok.length;
+  };
+  store.previewPreset = e => { clearTimeout(pvT); if (!e) { endPreview(); return; } if (typeof store.preview !== "function") return; pvOn = e; try { store.preview(lookOf(e)); } catch (x) { /* */ } };
   const tellPresets = () => { try { store.emit("presets", {}); } catch (e) { /* */ } };
 
   (async () => {

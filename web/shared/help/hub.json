@@ -1,89 +1,221 @@
 {
   "tool": "hub",
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "intro": "Four tools for making a film with WanGP, in one place. They share one look, one help and one connection to WanGP.",
   "start": [
-    { "title": "Start WanGP", "text": "The studio starts with it. Open its tab in WanGP, or the address WanGP prints for it when it starts." },
-    { "title": "Pick a tool", "text": "**Calliope** to write, **Euterpe** to score, **Morpho** to add detail, and the fourth tile, **Grade**, to give a shot the look of a film. From inside WanGP each one opens in a browser tab of its own." },
-    { "title": "Open your older work", "text": "Calliope opens your `.holy` files and Euterpe opens your `.holymusic.json` files. The next save writes the new kind of file." },
-    { "title": "Nothing to connect", "text": "The tools talk to WanGP by themselves. There is no address to copy and no key to paste, also after WanGP restarts." }
+    {
+      "title": "Start WanGP",
+      "text": "The studio starts with it. Open its tab in WanGP, or the address WanGP prints for it when it starts."
+    },
+    {
+      "title": "Pick a tool",
+      "text": "**Calliope** to write, **Euterpe** to score, **Morpho** to add detail, and the fourth tile, **Grade**, to give a shot the look of a film. From inside WanGP each one opens in a browser tab of its own."
+    },
+    {
+      "title": "Open your older work",
+      "text": "Calliope opens your `.holy` files and Euterpe opens your `.holymusic.json` files. The next save writes the new kind of file."
+    },
+    {
+      "title": "Nothing to connect",
+      "text": "The tools talk to WanGP by themselves. There is no address to copy and no key to paste, also after WanGP restarts."
+    }
   ],
   "topics": [
     {
-      "title": "The four tools", "label": "The tools",
+      "title": "The four tools",
+      "label": "The tools",
       "items": [
-        { "title": "Calliope · Script", "text": "Write the screenplay, keep characters and places, turn lines into shots and render them in WanGP. Files end in `.calliope`." },
-        { "title": "Euterpe · Score", "text": "Write music to the picture and record it with WanGP's music model. Files end in `.euterpe`." },
-        { "title": "Morpho · Refine", "text": "Add real detail to a finished shot, tile by tile, with words for each square and for the things in it. Files end in `.morpho`." },
-        { "title": "Grade", "text": "Give a clip or a picture the look of a film, read in plain words why it looks that way, then change any part of it, down to the skin or the sky. Files end in `.grade`." }
+        {
+          "title": "Calliope · Script",
+          "text": "Write the screenplay, keep characters and places, turn lines into shots and render them in WanGP. Files end in `.calliope`."
+        },
+        {
+          "title": "Euterpe · Score",
+          "text": "Write music to the picture and record it with WanGP's music model. Files end in `.euterpe`."
+        },
+        {
+          "title": "Morpho · Refine",
+          "text": "Add real detail to a finished shot, tile by tile, with words for each square and for the things in it. Files end in `.morpho`."
+        },
+        {
+          "title": "Grade",
+          "text": "Give a clip or a picture the look of a film, read in plain words why it looks that way, then change any part of it, down to the skin or the sky. Files end in `.grade`."
+        }
       ]
     },
     {
       "title": "Your files",
       "items": [
-        { "title": "Where they are", "text": "In `Documents/Crisalida Studio/Projects`, in a folder per tool: `Script`, `Score`, `Refine` and `Grade`. The path is written at the bottom of this page; **Show folder** opens it." },
-        { "title": "Older copies", "text": "Each time a file is saved over, the copy before it is kept in `_versions` inside the same folder: one copy for every ten minutes of saving, the last twenty." },
-        { "title": "Deleted files", "text": "A file you delete from a tool is moved to `_trash` in the same folder. Nothing is erased." },
-        { "title": "Pictures and clips", "text": "The media a script points at is kept once in `Projects/_media`. Keep that folder with your projects when you back them up." },
-        { "title": "After a restart", "text": "Your work is on disk, not only in the browser. If WanGP restarts, or comes back on another port, reload the page and carry on." }
+        {
+          "title": "Where they are",
+          "text": "In `Documents/Crisalida Studio/Projects`, in a folder per tool: `Script`, `Score`, `Refine` and `Grade`. The path is written at the bottom of this page; **Show folder** opens it."
+        },
+        {
+          "title": "Older copies",
+          "text": "Each time a file is saved over, the copy before it is kept in `_versions` inside the same folder: one copy for every ten minutes of saving, the last twenty."
+        },
+        {
+          "title": "Deleted files",
+          "text": "A file you delete from a tool is moved to `_trash` in the same folder. Nothing is erased."
+        },
+        {
+          "title": "Pictures and clips",
+          "text": "The media a script points at is kept once in `Projects/_media`. Keep that folder with your projects when you back them up."
+        },
+        {
+          "title": "After a restart",
+          "text": "Your work is on disk, not only in the browser. If WanGP restarts, or comes back on another port, reload the page and carry on."
+        }
       ]
     },
     {
-      "title": "Coming from the old apps", "label": "Old apps",
+      "title": "Coming from the old apps",
+      "label": "Old apps",
       "items": [
-        { "title": "What became what", "text": "Holy Script is now Calliope. Holy Score is now Euterpe. The LTX Refine tab is now Morpho." },
-        { "title": "One at a time", "text": "A tool here stays off while the old plugin it replaces is still switched on in WanGP: two copies would fight over the same connection. Its reason is written under its name on this page." },
-        { "title": "Work saved in the old site", "label": "Old work", "short": "Work that only lived in the old site's browser does not show up here by itself. Save it to a file there, then open that file here.", "text": "A browser keeps its own storage for each address. Work that was only in the old site's browser storage does not appear here by itself: save it to a file there, then open that file here." }
+        {
+          "title": "What became what",
+          "text": "Holy Script is now Calliope. Holy Score is now Euterpe. The LTX Refine tab is now Morpho."
+        },
+        {
+          "title": "One at a time",
+          "text": "A tool here stays off while the old plugin it replaces is still switched on in WanGP: two copies would fight over the same connection. Its reason is written under its name on this page."
+        },
+        {
+          "title": "Work saved in the old site",
+          "label": "Old work",
+          "short": "Work that only lived in the old site's browser does not show up here by itself. Save it to a file there, then open that file here.",
+          "text": "A browser keeps its own storage for each address. Work that was only in the old site's browser storage does not appear here by itself: save it to a file there, then open that file here."
+        }
       ]
     },
     {
       "title": "The names",
       "items": [
-        { "title": "Helicon", "text": "Mount Helicon is where the nine Muses lived. Linnaeus named a whole family of butterflies after it, the Heliconius, and gave many butterflies the names of the Muses." },
-        { "title": "Calliope", "text": "The Muse of epic poetry, drawn with a writing tablet. The butterfly Stalachtis calliope has carried her name since 1758." },
-        { "title": "Euterpe", "text": "The Muse of music. The butterfly Stalachtis euterpe has carried her name since 1758." },
-        { "title": "Morpho", "text": "The blue butterfly whose colour is not paint but light, shaped by thousands of tiny scales laid like roof tiles. The name is an old title of Aphrodite, the shapely one." }
+        {
+          "title": "Helicon",
+          "text": "Mount Helicon is where the nine Muses lived. Linnaeus named a whole family of butterflies after it, the Heliconius, and gave many butterflies the names of the Muses."
+        },
+        {
+          "title": "Calliope",
+          "text": "The Muse of epic poetry, drawn with a writing tablet. The butterfly Stalachtis calliope has carried her name since 1758."
+        },
+        {
+          "title": "Euterpe",
+          "text": "The Muse of music. The butterfly Stalachtis euterpe has carried her name since 1758."
+        },
+        {
+          "title": "Morpho",
+          "text": "The blue butterfly whose colour is not paint but light, shaped by thousands of tiny scales laid like roof tiles. The name is an old title of Aphrodite, the shapely one."
+        }
       ]
     },
     {
       "title": "The help",
       "items": [
-        { "title": "The butterfly", "text": "Point at the butterfly on any page and its topics fan out. Click a topic, then rest on an entry: the short answer shows next to it. Move away and it closes by itself. **Esc** steps back one level at a time." },
-        { "title": "More", "text": "**More** on a short answer opens this guide on the right, at that same entry. A click on the entry does the same." },
-        { "title": "Full guide", "text": "The last dot of the fan, the gold one, opens this guide from its first page. So does **F1**. The search box looks through everything, keys and commands too.", "keys": ["F1"] },
-        { "title": "Small windows", "text": "When the window is too small for the fan, the butterfly opens this guide straight away." }
+        {
+          "title": "The butterfly",
+          "text": "Point at the butterfly on any page and its topics fan out. Click a topic, then rest on an entry: the short answer shows next to it. Move away and it closes by itself. **Esc** steps back one level at a time."
+        },
+        {
+          "title": "More",
+          "text": "**More** on a short answer opens this guide on the right, at that same entry. A click on the entry does the same."
+        },
+        {
+          "title": "Full guide",
+          "text": "The last dot of the fan, the gold one, opens this guide from its first page. So does **F1**. The search box looks through everything, keys and commands too.",
+          "keys": [
+            "F1"
+          ]
+        },
+        {
+          "title": "Small windows",
+          "text": "When the window is too small for the fan, the butterfly opens this guide straight away."
+        }
       ]
     },
     {
-      "title": "When something is off", "label": "Trouble",
+      "title": "When something is off",
+      "label": "Trouble",
       "items": [
-        { "title": "A tool is not ready", "text": "The reason is written under its name on this page. It is asked again every few seconds, so the line changes by itself when the tool comes up." },
-        { "title": "The AI does not answer", "text": "Marty in Calliope and the prompt writer in Euterpe need a key for the AI service. Keys live in the file `secrets.env` in the folder `.crisalida` of your user folder. They never reach a page." },
-        { "title": "The command line cannot reach the studio", "label": "Command line", "text": "WanGP must be running with the plugin on. The command line uses port 7868 on this PC; if another program holds it, WanGP's console says so at start." }
+        {
+          "title": "A tool is not ready",
+          "text": "The reason is written under its name on this page. It is asked again every few seconds, so the line changes by itself when the tool comes up."
+        },
+        {
+          "title": "The AI does not answer",
+          "text": "Marty in Calliope and the prompt writer in Euterpe need a key for the AI service. Keys live in the file `secrets.env` in the folder `.crisalida` of your user folder. They never reach a page."
+        },
+        {
+          "title": "The command line cannot reach the studio",
+          "label": "Command line",
+          "text": "WanGP must be running with the plugin on. The command line uses port 7868 on this PC; if another program holds it, WanGP's console says so at start."
+        }
       ]
     }
   ],
   "keys": [
-    { "title": "On every page", "items": [ ["F1", "Open or close the full guide"], ["Esc", "Step back in the help, then close it"] ] }
+    {
+      "title": "On every page",
+      "items": [
+        [
+          "F1",
+          "Open or close the full guide"
+        ],
+        [
+          "Esc",
+          "Step back in the help, then close it"
+        ]
+      ]
+    }
   ],
   "cli": {
-    "intro": "One command, `crisalida`, for all four tools. WanGP must be running with the plugin on. There is nothing to pair.",
+    "intro": "One command, `crisalida`, for all four tools. It comes with the plugin, in its `cli` folder. WanGP must be running with the plugin on. Every tool command runs inside that tool's open tab, so you see each change and can undo it. Nothing to pair.",
     "groups": [
       {
         "title": "The studio",
         "items": [
-          { "cmd": "crisalida status", "text": "What is running: each tool, the helper process, where projects are saved, and whether a Calliope tab is open." },
-          { "cmd": "crisalida open", "text": "Open this page in the browser." },
-          { "cmd": "crisalida open script", "text": "Open one tool. Also `score`, `refine` and `grade`." }
+          {
+            "cmd": "crisalida status",
+            "text": "What is running: each tool, the helper process, where projects are saved, and which tool tabs are open."
+          },
+          {
+            "cmd": "crisalida open",
+            "text": "Open this page in the browser."
+          },
+          {
+            "cmd": "crisalida open script",
+            "text": "Open one tool. Also `score`, `refine` and `grade`."
+          }
         ]
       },
       {
         "title": "Each tool",
         "items": [
-          { "cmd": "crisalida script help", "text": "Every Calliope command. They run inside the Calliope tab that is open." },
-          { "cmd": "crisalida score help", "text": "Every Euterpe command." },
-          { "cmd": "crisalida refine help", "text": "Every Morpho command." },
-          { "cmd": "crisalida grade status", "text": "Is the grade tool ready, and can it use the AI in WanGP." }
+          {
+            "cmd": "crisalida script help",
+            "text": "Every Calliope command."
+          },
+          {
+            "cmd": "crisalida score help",
+            "text": "Every Euterpe command."
+          },
+          {
+            "cmd": "crisalida refine help",
+            "text": "Every Morpho command."
+          },
+          {
+            "cmd": "crisalida grade help",
+            "text": "Every Film Lab command."
+          }
+        ]
+      },
+      {
+        "title": "Your AI",
+        "items": [
+          {
+            "cmd": "skill/crisalida-studio",
+            "text": "Give this folder from the plugin to your AI (Claude Code, Gemini, OpenCode, Antigravity…). It teaches it to work beside you in the open tool, one visible step at a time, and to ask before any render. Also on GitHub: https://github.com/Arturogpj/crisalida-studio/tree/main/skill/crisalida-studio"
+          }
         ]
       }
     ]

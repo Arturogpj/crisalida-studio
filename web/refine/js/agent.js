@@ -1,0 +1,761 @@
+// Morpho · the AI link. `crisalida refine <command…>` runs here, in the open page, through the same functions the buttons use,
+// so the user watches every change happen. Morpho has no Undo button of its own, so this link keeps its own list of what the
+// AI changed: `crisalida refine undo` takes the last change back (newest first). Changes made by hand are not on that list.
+import { linkTool } from '../../shared/agent-link.js';
+import { get, put, post, fileUrl, hubJSON } from './api.js';
+import { thingCentre } from './geometry.js';
+
+const MODES = { upscale: 'Upscale and enhance', objects: 'Refine objects', hdr: 'Convert to HDR' };
+const SIZES = { fullhd: 'Full HD', '2k': '2K' };
+const HOWS = { one: 'One whole video', apart: 'Each shot its own file' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const pct = (job) => `${Math.round((job.progress || 0) * 100)}%`;
+const oneLine = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const live = (job) => job && ['queued', 'running'].includes(job.state);
+
+export function linkAgent(app) {
+  const { state } = app;
+  const undos = [];   // { what, run }   newest last
+  const remember = (what, run) => { undos.push({ what, run }); if (undos.length > 100) undos.shift(); };
+
+  /* ── helpers ── */
+  // Run a page action; the page shows its own failures as a toast, and the same sentence becomes the command's error.
+  async function act(fn) {
+    const before = app.failures();
+    const out = await fn();
+    if (app.failures() > before) throw new Error(app.lastError());
+    return out;
+  }
+  // Notes are written to disk a moment after each change (the page waits 350 ms for more typing): wait for that.
+  // A save that fails while we wait makes the command fail with the page's own sentence.
+  async function settle() {
+    const before = app.failures();
+    await sleep(420);
+    await app.saving();
+    if (app.failures() > before) throw new Error(`Not saved: ${app.lastError()}`);
+  }
+  function needVideo() {
+    if (!state.source || !state.notes) throw new Error('No video is open. Open one with: open <n> (see: videos), or add --file <path>.');
+  }
+  function needIdle() {
+    if (live(state.job)) throw new Error('A render is running. Wait for it, or stop it with: stop');
+  }
+  const intArg = (v, what) => {
+    const n = Number(v);
+    if (!Number.isInteger(n)) throw new Error(`${what} must be a whole number.`);
+    return n;
+  };
+  const shotLabel = () => `shot ${state.shot + 1} of ${state.source.shots.length}`;
+  const where = () => `${state.source.name}, ${shotLabel()}`;
+
+  /* notes: what one shot holds, and taking it back */
+  function notesSnap() { return { clip: state.clip, mode: state.mode, notes: clone(state.notes), where: where() }; }
+  function rememberNotes(what) {
+    const snap = notesSnap();
+    remember(what, async () => {
+      if (state.clip === snap.clip && state.mode === snap.mode) {
+        state.notes = clone(snap.notes);
+        if (state.sel?.kind === 'thing' && !state.notes.things.some((t) => t.id === state.sel.id)) state.sel = null;
+        app.commitNotes();
+        app.renderDescribe();
+        app.openStep(3, { keep: true });
+        await settle();
+        return `Put back how ${snap.where} was.`;
+      }
+      // that shot is not on screen any more: write it back on disk (it shows when that shot is opened again)
+      await put('notes', { clip: snap.clip, mode: snap.mode, squares: snap.notes.squares, things: snap.notes.things });
+      return `Put back how ${snap.where} was (${MODES[snap.mode]}). It shows when you open that shot again.`;
+    });
+  }
+
+  const squareNumber = (key) => { const [c, r] = key.split(',').map(Number); return r * state.notes.cols + c + 1; };
+  function squareKey(n) {
+    const total = state.notes.cols * state.notes.rows;
+    const k = intArg(n, 'The square number');
+    if (k < 1 || k > total) throw new Error(`This shot has squares 1 to ${total} (${state.notes.cols} across, ${state.notes.rows} down, numbered left to right, top to bottom).`);
+    return { key: `${(k - 1) % state.notes.cols},${Math.floor((k - 1) / state.notes.cols)}`, col: (k - 1) % state.notes.cols, row: Math.floor((k - 1) / state.notes.cols), n: k };
+  }
+  function findThing(id) {
+    const t = state.notes.things.find((x) => x.id === String(id))
+      || state.notes.things.find((x) => x.name.toLowerCase() === String(id).toLowerCase());
+    if (!t) throw new Error(`There is no thing "${id}" in this shot. See: notes`);
+    return t;
+  }
+  function selectThing(t) {
+    app.setPick('things');
+    state.sel = { kind: 'thing', id: t.id };
+    app.stage.drawOverlay();
+    app.renderDescribe();
+    app.openStep(3, { keep: true });
+  }
+  function thingRow(t) {
+    const [x, y] = thingCentre(t, state.frame);
+    return {
+      id: t.id, name: t.name, text: t.text, photo: t.photo || '', size: t.size, trust: t.trust, moves: t.moves,
+      places: Object.keys(t.keys).length, at: { frame: state.frame, x: +(x / state.clipInfo.w).toFixed(3), y: +(y / state.clipInfo.h).toFixed(3) },
+    };
+  }
+  function share(v, what) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`${what} must be a share of the picture from 0 to 1 (0.5 is the middle).`);
+    return n;
+  }
+  const textOf = (flags, words) => (typeof flags.text === 'string' ? flags.text : words.join(' ')).trim();
+
+  /* shots */
+  async function goShot(index) {
+    if (index !== state.shot) await act(() => app.openShot(index));
+  }
+  const shotAt = (abs) => state.source.shots.find((s) => abs >= s.start && abs < s.end);
+
+  async function pickFile(files, fetchFile, what) {
+    if (!files.length) throw new Error(`Name the ${what} with --file <path>.`);
+    return fetchFile(files[0]);
+  }
+
+  function jobText(job) {
+    if (!job) return 'No render since WanGP started.';
+    return [
+      `${job.id}  ${job.state}${live(job) ? ` ${pct(job)}` : ''}  ${MODES[job.mode] || job.mode || ''}`,
+      job.source ? `  Video   ${job.source}` : '',
+      job.stage && job.state !== 'done' ? `  Now     ${job.shot && !/^shot /i.test(job.stage) ? `shot ${job.shot[0]} of ${job.shot[1]}: ` : ''}${job.stage}` : '',
+      job.error ? `  Error   ${job.error}` : '',
+      job.message ? `  Note    ${job.message}` : '',
+      ...(job.files || []).map((f) => `  Result  ${f}`),
+    ].filter(Boolean).join('\n');
+  }
+
+  /* ── the commands ── */
+  const commands = [
+    /* reading */
+    {
+      usage: 'status',
+      text: 'What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running.',
+      run: async () => {
+        const s = state.source;
+        const data = {
+          preview: state.preview, video: s ? { name: s.name, path: s.source } : null, shot: s ? state.shot + 1 : null, shots: s ? s.shots.length : 0,
+          frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, size: state.size, how: state.how,
+          project: state.project.name || null, unsaved: state.dirty, view: state.view, job: state.job, undo: undos.length,
+        };
+        const lines = [
+          `Morpho${state.preview ? ' (preview: renders are simulated)' : ''}`,
+          s ? `  Video    ${s.name}` : '  Video    none open (see: videos, open <n>, add --file <path>)',
+          s ? `  On show  shot ${state.shot + 1} of ${s.shots.length}, frame ${state.frame} of ${state.frames - 1}` : '',
+          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${s && s.shots.length > 1 && state.mode !== 'hdr' ? ` · ${HOWS[state.how]}` : ''}`,
+          `  Project  ${state.project.name || 'not saved yet'}${state.dirty ? ' (changed since saved)' : ''}`,
+          `  Render   ${live(state.job) ? `${state.job.state} ${pct(state.job)}: ${state.job.stage || ''}` : state.job ? `last one ${state.job.state}` : 'nothing running'}`,
+          `  Undo     ${undos.length ? `${undos.length} AI change${undos.length > 1 ? 's' : ''} can be taken back (last: ${undos[undos.length - 1].what})` : 'nothing to take back'}`,
+        ].filter(Boolean);
+        return { data, text: lines.join('\n') };
+      },
+    },
+    {
+      usage: 'videos [--last N]',
+      text: 'Videos Morpho can use (recent WanGP renders and the ones you added), newest first, numbered for open <n>.',
+      run: async ({ flags }) => {
+        await act(() => app.loadVideos());
+        const rows = state.videos.slice(0, Number(flags.last) || 30);
+        return {
+          data: rows.map((v, i) => ({ n: i + 1, ...v, open: state.source?.source === v.path })),
+          text: rows.map((v, i) => `  ${String(i + 1).padStart(2)}  ${state.source?.source === v.path ? '*' : ' '} ${v.name}   (${v.where}, ${new Date(v.modified).toLocaleString('sv-SE').slice(0, 16)})`).join('\n')
+            || 'No videos yet. Add one with: add --file <path>',
+        };
+      },
+    },
+    {
+      usage: 'shots',
+      text: 'The shots of the open video (its cuts): number, frames, seconds, ticked or not, and which is on screen.',
+      run: async () => {
+        needVideo();
+        const s = state.source;
+        const rows = s.shots.map((x) => ({ n: x.index + 1, start: x.start, end: x.end, frames: x.frames, seconds: x.seconds, ticked: x.ticked, onScreen: x.index === state.shot }));
+        return {
+          data: { video: s.name, how: state.how, shots: rows },
+          text: `${s.name} · ${s.info.w}x${s.info.h} · ${s.info.fps} fps · ${s.shots.length} shot${s.shots.length > 1 ? 's' : ''}${s.shots.length > 1 ? ` · ${HOWS[state.how]}` : ''}\n`
+            + rows.map((r) => `  ${r.onScreen ? '>' : ' '} ${String(r.n).padStart(2)}  ${r.ticked ? '[x]' : '[ ]'}  frames ${r.start}-${r.end - 1}  ${r.seconds} s`).join('\n')
+            + (s.shots.length > 1 ? '' : '\n  (one shot: ticks and "how" only matter with two or more)'),
+        };
+      },
+    },
+    {
+      usage: 'notes',
+      text: 'What is set up for the shot on screen: the words of each square and every thing (its words, box, photo).',
+      run: async () => {
+        needVideo();
+        const n = state.notes;
+        const squares = Object.entries(n.squares).filter(([, t]) => t.trim()).map(([key, words]) => ({ n: squareNumber(key), words }))
+          .sort((a, b) => a.n - b.n);
+        const things = n.things.map(thingRow);
+        const sqOn = state.mode !== 'objects', thOn = state.mode !== 'hdr';
+        const lines = [`${where()} · ${MODES[state.mode]} · ${n.cols} x ${n.rows} squares (1 to ${n.cols * n.rows}, left to right, top to bottom)`];
+        if (sqOn) lines.push(...(squares.length ? squares.map((s) => `  square ${s.n}  ${oneLine(s.words)}`) : ['  No square has words yet.']));
+        else lines.push('  (Refine objects does not use the squares.)');
+        if (thOn) {
+          lines.push(...(things.length ? things.map((t) => `  thing ${t.id}  ${t.name}${t.text ? `: ${oneLine(t.text)}` : ''}\n           box ${t.size} at x ${t.at.x}, y ${t.at.y} · stick ${t.trust}${t.moves ? ` · moves (${t.places} place${t.places === 1 ? '' : 's'})` : ''}${t.photo ? ' · has a photo' : ''}`)
+            : ['  No things marked in this shot yet.']));
+        } else lines.push('  (Convert to HDR does not use things.)');
+        return { data: { video: state.source.name, shot: state.shot + 1, mode: state.mode, frame: state.frame, cols: n.cols, rows: n.rows, squares, things }, text: lines.join('\n') };
+      },
+    },
+    {
+      usage: 'known',
+      text: 'Things described before (in any video), by name: use one again with: thing <id> use <name>.',
+      run: async () => {
+        const d = await get('known').catch(() => null);
+        if (d) state.known = d.things || [];
+        return { data: state.known, text: state.known.map((k) => `  ${k.name}${k.text ? `: ${oneLine(k.text)}` : ''}${k.photo ? '  (has a photo)' : ''}`).join('\n') || 'No things described before.' };
+      },
+    },
+    {
+      usage: 'settings',
+      text: 'Size, what you get, and the LTX Tiled Refine settings shared with WanGP\'s form (tiles, phase 1, face reference).',
+      run: async () => {
+        const s = state.settings || {};
+        return {
+          data: { mode: state.mode, size: state.size, how: state.how, tiles: s.tiles, phase1: s.phase1, reference: s.reference || null, render: state.layout?.render || null },
+          text: [`  Do         ${state.mode} (${MODES[state.mode]})`, `  Size       ${state.size} (${SIZES[state.size]})${state.layout?.render ? `, this shot renders at ${state.layout.render.w} x ${state.layout.render.h}` : ''}`,
+            `  You get    ${state.how} (${HOWS[state.how]})`, `  Tiles      ${s.tiles || '?'}   (WanGP's form)`, `  Phase 1    ${s.phase1 || '?'}   (WanGP's form)`,
+            `  Face ref.  ${s.reference || 'none'}   (WanGP's form)`].join('\n'),
+        };
+      },
+    },
+    {
+      usage: 'job [id]',
+      text: 'The render that is running, or the last one: how far it is and where the result is.',
+      run: async ({ args }) => {
+        const d = await get(args[0] ? `job/${encodeURIComponent(args[0])}` : 'job');
+        return { data: d.job, text: jobText(d.job) };
+      },
+    },
+    {
+      usage: 'results',
+      text: 'Finished renders still on disk, newest first, numbered for: view compare <n>.',
+      run: async () => {
+        await app.loadResults();
+        return {
+          data: state.results.map((r, i) => ({ n: i + 1, ...r })),
+          text: state.results.map((r, i) => `  ${String(i + 1).padStart(2)}  ${new Date(r.created * 1000).toLocaleString('sv-SE').slice(0, 16)}  ${r.file}`).join('\n') || 'No results yet.',
+        };
+      },
+    },
+    {
+      usage: 'projects',
+      text: 'Saved Morpho projects in the Refine projects folder.',
+      run: async () => {
+        const d = await hubJSON('GET', 'files/refine');
+        const files = (d.files || []).filter((f) => /\.(morpho|json)$/i.test(f.name));
+        return { data: { dir: d.dir, files }, text: files.map((f) => `  ${f.name}   ${new Date(f.modified).toLocaleString('sv-SE').slice(0, 16)}`).join('\n') || `No saved projects yet${d.dir ? ` in ${d.dir}` : ''}.` };
+      },
+    },
+
+    /* the video */
+    {
+      usage: 'open <n|name|path> [--shot N]',
+      text: 'Put a video on screen: a number or name from videos, or a full path. Undo goes back to the video before.',
+      run: async ({ args, flags, need }) => {
+        need(1);
+        await act(() => app.loadVideos());
+        const want = args.join(' ');
+        const low = want.toLowerCase().replace(/\\/g, '/');
+        let path = null;
+        if (/^\d+$/.test(want)) {
+          const v = state.videos[Number(want) - 1];
+          if (!v) throw new Error(`There is no video ${want}. See: videos (${state.videos.length} listed).`);
+          path = v.path;
+        } else {
+          const hit = state.videos.find((v) => v.path.toLowerCase() === low) || state.videos.find((v) => v.name.toLowerCase() === low)
+            || state.videos.find((v) => v.name.toLowerCase().startsWith(low));
+          path = hit ? hit.path : (/[\\/]/.test(want) ? want.replace(/\\/g, '/') : null);
+        }
+        if (!path) throw new Error(`No video called "${want}". See: videos (or add one with: add --file <path>)`);
+        const before = state.source ? { path: state.source.source, shot: state.shot, frame: state.frame, name: state.source.name } : null;
+        await act(() => app.chooseSource(path, { shot: flags.shot ? intArg(flags.shot, '--shot') - 1 : 0 }));
+        if (!state.source || state.source.source !== path) throw new Error(`Could not open ${want}.`);
+        remember(`open ${state.source.name}`, async () => {
+          if (!before) throw new Error('There was no video open before, so there is nothing to go back to.');
+          await act(() => app.chooseSource(before.path, { shot: before.shot, frame: before.frame }));
+          return `Back to ${before.name}, shot ${before.shot + 1}.`;
+        });
+        return { data: { video: state.source.name, path: state.source.source, shot: state.shot + 1, shots: state.source.shots.length }, text: `Opened ${state.source.name}: ${shotLabel()}.` };
+      },
+    },
+    {
+      usage: 'add --file <path>',
+      text: 'Bring a video (or a picture, which becomes a short still clip) from this computer into Morpho and open it. The copy stays on disk; undo only goes back to the video before.',
+      run: async ({ files, fetchFile, progress }) => {
+        const file = await pickFile(files, fetchFile, 'video or picture');
+        if (/\.(morpho|json)$/i.test(file.name)) throw new Error('That is a project file. Open it with: open-project <name>');
+        const before = state.source ? { path: state.source.source, shot: state.shot, frame: state.frame, name: state.source.name } : null;
+        progress(`bringing in ${file.name}`);
+        await act(() => app.uploadSource(file));
+        if (!state.source) throw new Error(`Could not open ${file.name}.`);
+        remember(`add ${file.name}`, async () => {
+          if (!before) throw new Error('There was no video open before. The added video stays on disk either way.');
+          await act(() => app.chooseSource(before.path, { shot: before.shot, frame: before.frame }));
+          return `Back to ${before.name}. (${file.name} stays in Morpho's videos.)`;
+        });
+        return { data: { video: state.source.name, path: state.source.source, shots: state.source.shots.length }, text: `Added and opened ${state.source.name} (${state.source.shots.length} shot${state.source.shots.length > 1 ? 's' : ''}).\n  ${state.source.source}` };
+      },
+    },
+    {
+      usage: 'shot <n>',
+      text: 'Put shot n on screen (its own squares and things show). Not an edit, so nothing to undo.',
+      run: async ({ args, need }) => {
+        need(1);
+        needVideo();
+        const n = intArg(args[0], 'The shot');
+        if (n < 1 || n > state.source.shots.length) throw new Error(`This video has shots 1 to ${state.source.shots.length}.`);
+        await goShot(n - 1);
+        return { data: { shot: state.shot + 1, frames: state.frames }, text: `On screen: ${shotLabel()} (${state.frames} frames).` };
+      },
+    },
+    {
+      usage: 'frame <n>',
+      text: 'Go to frame n of the shot on screen (0 is its first frame, as the page counts). Not an edit.',
+      run: async ({ args, need }) => {
+        need(1);
+        needVideo();
+        const n = intArg(args[0], 'The frame');
+        if (n < 0 || n > state.frames - 1) throw new Error(`This shot has frames 0 to ${state.frames - 1}.`);
+        app.stage.pause();
+        app.stage.setFrame(n);
+        return { data: { frame: state.frame }, text: `Frame ${state.frame} of ${state.frames - 1}.` };
+      },
+    },
+
+    /* shots */
+    {
+      usage: 'cut [frame]',
+      text: 'Cut the shot on screen so that frame (default: the one on screen) starts a new shot, like Cut here. Undo joins them again.',
+      run: async ({ args }) => {
+        needVideo(); needIdle();
+        if (args[0] !== undefined) {
+          const f = intArg(args[0], 'The frame');
+          if (f < 0 || f > state.frames - 1) throw new Error(`This shot has frames 0 to ${state.frames - 1}.`);
+          app.stage.setFrame(f);
+        }
+        await act(() => app.cutHere());
+        const abs = state.source.shots[state.shot].start;
+        remember(`cut at frame ${abs} of the video`, async () => {
+          const s = state.source.shots.find((x) => x.start === abs);
+          if (!s || s.index === 0) throw new Error('The shots changed since that cut, so it cannot be joined back here.');
+          await goShot(s.index);
+          await act(() => app.joinBefore());
+          return `Joined shots ${s.index} and ${s.index + 1} again.`;
+        });
+        return { data: { shot: state.shot + 1, shots: state.source.shots.length, startsAt: abs }, text: `Cut. Shot ${state.shot + 1} (of ${state.source.shots.length}) now starts at frame ${abs} of the video.` };
+      },
+    },
+    {
+      usage: 'join [n]',
+      text: 'Join shot n (default: the one on screen) with the shot before it. Undo cuts it again at the same frame.',
+      run: async ({ args }) => {
+        needVideo(); needIdle();
+        const n = args[0] !== undefined ? intArg(args[0], 'The shot') : state.shot + 1;
+        if (n < 2 || n > state.source.shots.length) throw new Error(n === 1 ? 'Shot 1 has no shot before it.' : `This video has shots 1 to ${state.source.shots.length}.`);
+        const abs = state.source.shots[n - 1].start;
+        await goShot(n - 1);
+        await act(() => app.joinBefore());
+        remember(`join shots ${n - 1} and ${n}`, async () => {
+          const s = shotAt(abs);
+          if (!s || s.start === abs) throw new Error('The shots changed since that join, so it cannot be cut back here.');
+          await goShot(s.index);
+          app.stage.setFrame(abs - s.start);
+          await act(() => app.cutHere());
+          return `Cut again at frame ${abs} of the video.`;
+        });
+        return { data: { shot: state.shot + 1, shots: state.source.shots.length }, text: `Joined. Shots ${n - 1} and ${n} are one shot now (${state.source.shots.length} in all).` };
+      },
+    },
+    {
+      usage: 'ticks <all|none|n…>',
+      text: 'Choose exactly which shots get refined (the tick boxes under the shots), e.g. ticks 1 3. Undo puts the old ticks back.',
+      run: async ({ args, need }) => {
+        need(1);
+        needVideo();
+        const shots = state.source.shots;
+        if (shots.length < 2) throw new Error('This video has one shot: there is nothing to tick. Cut it first if it has several.');
+        let want;
+        if (args[0] === 'all') want = shots.map((s) => s.index);
+        else if (args[0] === 'none') want = [];
+        else want = args.flatMap((a) => a.split(',')).filter(Boolean).map((a) => {
+          const n = intArg(a, 'Each shot');
+          if (n < 1 || n > shots.length) throw new Error(`This video has shots 1 to ${shots.length}.`);
+          return n - 1;
+        });
+        const before = shots.filter((s) => s.ticked).map((s) => s.index);
+        const source = state.source.source;
+        await act(() => app.setTicks([...new Set(want)].sort((a, b) => a - b)));
+        remember('ticks', async () => {
+          if (state.source?.source !== source) throw new Error('A different video is open now. Open the earlier one first, then undo.');
+          await act(() => app.setTicks(before));
+          return `Ticks back to: ${before.map((i) => i + 1).join(', ') || 'none'}.`;
+        });
+        const now = state.source.shots.filter((s) => s.ticked).map((s) => s.index + 1);
+        return { data: { ticked: now }, text: `Ticked shots: ${now.join(', ') || 'none'} (the video has ${shots.length}).` };
+      },
+    },
+
+    /* what to do */
+    {
+      usage: 'mode <upscale|objects|hdr>',
+      text: 'What to do (step 2): upscale = Upscale and enhance, objects = Refine objects, hdr = Convert to HDR (experimental). Each keeps its own notes.',
+      run: async ({ args, need }) => {
+        need(1);
+        const m = String(args[0]).toLowerCase();
+        if (!MODES[m]) throw new Error('The mode must be upscale, objects or hdr.');
+        const before = state.mode;
+        if (m === before) return { data: { mode: m }, text: `Already ${MODES[m]}.` };
+        await act(() => app.setMode(m));
+        app.openStep(2, { keep: true });
+        remember(`mode ${m}`, async () => { await act(() => app.setMode(before)); return `Back to ${MODES[before]}.`; });
+        return { data: { mode: m }, text: `${MODES[m]}.` };
+      },
+    },
+    {
+      usage: 'size <fullhd|2k>',
+      text: 'Render size (step 4): Full HD or 2K. Refine objects keeps the video\'s own size.',
+      run: async ({ args, need }) => {
+        need(1);
+        const s = String(args[0]).toLowerCase();
+        if (!SIZES[s]) throw new Error('The size must be fullhd or 2k.');
+        const before = state.size;
+        await act(() => app.setSize(s));
+        app.openStep(4, { keep: true });
+        remember(`size ${s}`, async () => { await act(() => app.setSize(before)); return `Size back to ${SIZES[before]}.`; });
+        return { data: { size: s, render: state.layout?.render || null }, text: `${SIZES[s]}${state.layout?.render ? `: this shot renders at ${state.layout.render.w} x ${state.layout.render.h}` : ''}${state.mode === 'objects' ? ' (Refine objects keeps its own size, so this only counts for the other modes)' : ''}.` };
+      },
+    },
+    {
+      usage: 'how <one|apart>',
+      text: 'What you get with several shots: one = One whole video, apart = Each shot its own file.',
+      run: async ({ args, need }) => {
+        need(1);
+        const h = String(args[0]).toLowerCase();
+        if (!HOWS[h]) throw new Error('It must be one (one whole video) or apart (each shot its own file).');
+        const before = state.how;
+        app.setHow(h);
+        remember(`how ${h}`, async () => { app.setHow(before); return `Back to: ${HOWS[before]}.`; });
+        return { data: { how: h }, text: `${HOWS[h]}${state.source && state.source.shots.length < 2 ? ' (only matters with two or more shots)' : ''}.` };
+      },
+    },
+
+    /* squares */
+    {
+      usage: 'square <n> [words…]',
+      text: 'Write what is in square n of the shot on screen (numbered left to right, top to bottom; see notes). Words or --text; no words empties it.',
+      run: async ({ args, flags, need }) => {
+        need(1);
+        needVideo();
+        if (state.mode === 'objects') throw new Error('Refine objects does not use the squares. Switch with: mode upscale');
+        const { key, col, row, n } = squareKey(args[0]);
+        const words = textOf(flags, args.slice(1));
+        rememberNotes(`square ${n}`);
+        app.setPick('squares');
+        state.sel = { kind: 'square', col, row };
+        if (words) state.notes.squares[key] = words; else delete state.notes.squares[key];
+        app.commitNotes();
+        app.renderDescribe();
+        app.openStep(3, { keep: true });
+        await settle();
+        return { data: { square: n, words }, text: words ? `Square ${n} of ${shotLabel()}: ${oneLine(words)}` : `Square ${n} of ${shotLabel()} is empty now.` };
+      },
+    },
+
+    /* things */
+    {
+      usage: 'add-thing [x y] [--name …] [--text …]',
+      text: 'Give a thing (a face, an object) its own box in the shot on screen. x y = its centre as shares of the picture (0.5 0.5 = middle, the default); --frame N places it on that frame.',
+      run: async ({ args, flags }) => {
+        needVideo();
+        if (state.mode === 'hdr') throw new Error('Convert to HDR uses the squares only. Switch with: mode upscale');
+        if (flags.frame !== undefined) {
+          const f = intArg(flags.frame, '--frame');
+          if (f < 0 || f > state.frames - 1) throw new Error(`This shot has frames 0 to ${state.frames - 1}.`);
+          app.stage.setFrame(f);
+        }
+        const x = args[0] !== undefined ? share(args[0], 'x') : 0.5;
+        const y = args[1] !== undefined ? share(args[1], 'y') : 0.5;
+        rememberNotes('add-thing');
+        const count = state.notes.things.length;
+        app.addThing();   // the page's own "Add another thing": a box in the middle, selected
+        const t = state.notes.things[state.notes.things.length - 1];
+        if (state.notes.things.length === count || !t) { undos.pop(); throw new Error('Could not add a thing.'); }
+        app.setPlace(t, [x * state.clipInfo.w, y * state.clipInfo.h]);
+        if (typeof flags.name === 'string' && flags.name.trim()) t.name = flags.name.trim().slice(0, 60);
+        if (typeof flags.text === 'string') t.text = flags.text;
+        app.commitNotes();
+        selectThing(t);
+        await settle();
+        return { data: thingRow(t), text: `Added thing ${t.id} (${t.name}) at x ${x}, y ${y} on frame ${state.frame} of ${shotLabel()}.` };
+      },
+    },
+    {
+      usage: 'thing <id> [what] [value…]',
+      text: 'Change one thing: name <words>, text <words>, size <0.08-0.6>, stick <0.4-1> (stick to the original), moves on|off, place <x> <y> [--frame N], photo --file <pic> | photo off, use <known name>. Just <id> shows it.',
+      run: async ({ args, flags, files, fetchFile, need }) => {
+        need(1);
+        needVideo();
+        if (state.mode === 'hdr') throw new Error('Convert to HDR does not use things. Switch with: mode upscale');
+        const t = findThing(args[0]);
+        const field = String(args[1] || '').toLowerCase();
+        const rest = args.slice(2);
+        if (!field) { selectThing(t); const r = thingRow(t); return { data: r, text: `thing ${r.id}  ${r.name}\n  text   ${oneLine(r.text) || '(none)'}\n  box    ${r.size} at x ${r.at.x}, y ${r.at.y} (frame ${r.at.frame})\n  stick  ${r.trust}\n  moves  ${r.moves ? `yes, ${r.places} places` : 'no'}\n  photo  ${r.photo || 'none'}` }; }
+        selectThing(t);
+        let said;
+        if (field === 'name') {
+          const v = textOf(flags, rest);
+          if (!v) throw new Error('Give the name: thing <id> name <words>');
+          rememberNotes(`thing ${t.id} name`);
+          t.name = v.slice(0, 60);
+          said = `Thing ${t.id} is called ${t.name}.`;
+        } else if (field === 'text' || field === 'words') {
+          const v = textOf(flags, rest);
+          rememberNotes(`thing ${t.id} text`);
+          t.text = v;
+          said = v ? `Thing ${t.id} (${t.name}): ${oneLine(v)}` : `Thing ${t.id} has no words now.`;
+        } else if (field === 'size') {
+          const v = Number(rest[0]);
+          if (!(v >= 0.08 && v <= 0.6)) throw new Error('The box size goes from 0.08 to 0.6 (its width as a share of the picture).');
+          rememberNotes(`thing ${t.id} size`);
+          t.size = Math.round(v * 100) / 100;
+          said = `Thing ${t.id} box size ${t.size}.`;
+        } else if (field === 'stick' || field === 'trust') {
+          const v = Number(rest[0]);
+          if (!(v >= 0.4 && v <= 1)) throw new Error('Stick to the original goes from 0.4 to 1 (1 = keep the original most).');
+          rememberNotes(`thing ${t.id} stick`);
+          t.trust = Math.round(v * 100) / 100;
+          said = `Thing ${t.id} sticks to the original at ${t.trust}.`;
+        } else if (field === 'moves') {
+          const v = String(rest[0] || '').toLowerCase();
+          if (!['on', 'off', 'yes', 'no'].includes(v)) throw new Error('Use: thing <id> moves on|off');
+          rememberNotes(`thing ${t.id} moves ${v}`);
+          app.setMoves(t, v === 'on' || v === 'yes');   // on: like the tick box, it jumps to the last frame so the box can be placed there
+          said = t.moves ? `Thing ${t.id} moves now. On screen: the last frame (${state.frame}); place its box there with: thing ${t.id} place <x> <y>` : `Thing ${t.id} stays still now, where it is on frame ${state.frame}.`;
+        } else if (field === 'place') {
+          if (flags.frame !== undefined) {
+            const f = intArg(flags.frame, '--frame');
+            if (f < 0 || f > state.frames - 1) throw new Error(`This shot has frames 0 to ${state.frames - 1}.`);
+            app.stage.setFrame(f);
+          }
+          const x = share(rest[0], 'x'), y = share(rest[1], 'y');
+          rememberNotes(`thing ${t.id} place`);
+          app.setPlace(t, [x * state.clipInfo.w, y * state.clipInfo.h]);
+          said = `Thing ${t.id} box at x ${x}, y ${y} on frame ${state.frame}${t.moves ? ` (${Object.keys(t.keys).length} places now)` : ''}.`;
+        } else if (field === 'photo') {
+          if (String(rest[0] || '').toLowerCase() === 'off' || flags.off) {
+            rememberNotes(`thing ${t.id} photo off`);
+            t.photo = '';
+            said = `Thing ${t.id} has no photo now.`;
+          } else {
+            const file = await pickFile(files, fetchFile, 'photo');
+            const kept = await post('photo', file, { name: file.name });
+            rememberNotes(`thing ${t.id} photo`);
+            t.photo = kept.photo;
+            said = `Thing ${t.id} has the photo ${file.name}.`;
+          }
+        } else if (field === 'use') {
+          const name = textOf(flags, rest).toLowerCase();
+          const k = state.known.find((x) => x.name.toLowerCase() === name) || state.known.find((x) => x.name.toLowerCase().startsWith(name));
+          if (!name || !k) throw new Error(`No thing called "${name}" was described before. See: known`);
+          rememberNotes(`thing ${t.id} use ${k.name}`);
+          Object.assign(t, { name: k.name, text: k.text, photo: k.photo || '' });
+          said = `Thing ${t.id} is now ${k.name}, with its words${k.photo ? ' and photo' : ''}.`;
+        } else throw new Error('What to change: name, text, size, stick, moves, place, photo or use.');
+        app.commitNotes();
+        selectThing(t);
+        await settle();
+        return { data: thingRow(t), text: said };
+      },
+    },
+    {
+      usage: 'remove-thing <id>',
+      text: 'Remove a thing from the shot on screen (its box and words). Undo brings it back.',
+      run: async ({ args, need }) => {
+        need(1);
+        needVideo();
+        const t = findThing(args[0]);
+        rememberNotes(`remove-thing ${t.id}`);
+        app.removeThing(t);
+        await settle();
+        return { data: { removed: t.id }, text: `${t.name} (thing ${t.id}) removed from ${shotLabel()}.` };
+      },
+    },
+
+    /* WanGP's form settings */
+    {
+      usage: 'setting <tiles|phase1> <value>',
+      text: 'LTX Tiled Refine settings shared with WanGP\'s form: tiles quality|balanced|fast, phase1 fast|tiled. Undo puts the old value back.',
+      run: async ({ args, need }) => {
+        need(2);
+        const key = String(args[0]).toLowerCase(), v = String(args[1]).toLowerCase();
+        const ok = { tiles: ['quality', 'balanced', 'fast'], phase1: ['fast', 'tiled'] };
+        if (!ok[key]) throw new Error('The setting must be tiles or phase1.');
+        if (!ok[key].includes(v)) throw new Error(`${key} must be ${ok[key].join(', ')}.`);
+        const before = state.settings?.[key];
+        await act(() => app.saveSettings({ [key]: v }));
+        app.renderQuality();
+        app.openStep(4, { keep: true });
+        if (before && before !== v) remember(`setting ${key}`, async () => { await act(() => app.saveSettings({ [key]: before })); app.renderQuality(); return `${key} back to ${before}.`; });
+        return { data: state.settings, text: `${key}: ${v}. Used from the next render that starts.` };
+      },
+    },
+    {
+      usage: 'reference --file <picture> | --off',
+      text: 'The face reference for WanGP\'s Refine Details renders (a grey frame with face crops). Undo puts the earlier one back while this page stays open.',
+      run: async ({ flags, files, fetchFile }) => {
+        const old = state.settings?.reference || null;
+        // keep the earlier picture in memory, so undo can bring it back (the new one may overwrite its file)
+        const oldBlob = old ? await fetch(fileUrl(old)).then((r) => (r.ok ? r.blob() : null)).catch(() => null) : null;
+        const oldName = old ? old.split('/').pop() : '';
+        if (flags.off) {
+          if (!old) return { data: state.settings, text: 'There is no face reference.' };
+          await act(() => app.removeReference());
+          remember('reference off', async () => {
+            if (!oldBlob) throw new Error('The earlier face reference could not be kept, so it cannot come back.');
+            await act(() => app.setReference(new File([oldBlob], oldName, { type: oldBlob.type })));
+            return 'The face reference is back.';
+          });
+          app.openStep(4, { keep: true });
+          return { data: state.settings, text: 'Face reference removed.' };
+        }
+        const file = await pickFile(files, fetchFile, 'face reference picture');
+        await act(() => app.setReference(file));
+        remember('reference', async () => {
+          if (!old) { await act(() => app.removeReference()); return 'No face reference again.'; }
+          if (!oldBlob) throw new Error('The earlier face reference could not be kept, so it cannot come back.');
+          await act(() => app.setReference(new File([oldBlob], oldName, { type: oldBlob.type })));
+          return 'The earlier face reference is back.';
+        });
+        app.openStep(4, { keep: true });
+        return { data: state.settings, text: `Face reference set from ${file.name}.` };
+      },
+    },
+
+    /* looking */
+    {
+      usage: 'view <picture|compare> [n]',
+      text: 'Show the picture, or compare before and after: the last result of this video, or result n from results.',
+      run: async ({ args, need }) => {
+        need(1);
+        const v = String(args[0]).toLowerCase();
+        if (v === 'picture') { app.setView('picture'); return { data: { view: 'picture' }, text: 'Showing the picture.' }; }
+        if (v !== 'compare') throw new Error('Use: view picture, or view compare [n]');
+        if (args[1] !== undefined) {
+          await app.loadResults();
+          const r = state.results[intArg(args[1], 'The result') - 1];
+          if (!r) throw new Error(`There is no result ${args[1]}. See: results`);
+          state.result = { file: r.file, before: r.before, spots: r.spots || [] };
+        }
+        if (!state.result) throw new Error('There is no result for this video yet. See: results, then view compare <n>.');
+        app.showCompare();
+        return { data: { view: 'compare', result: state.result }, text: `Comparing before and after: ${state.result.file}` };
+      },
+    },
+
+    /* projects */
+    {
+      usage: 'save [name] [--force]',
+      text: 'Save the project (.morpho) in the Refine projects folder, under its name or a new one. Writes a file: undo does not take it back. --force saves over another project of that name.',
+      run: async ({ args, flags }) => {
+        needVideo();
+        const name = args.join(' ').trim().replace(/[\\/:*?"<>|]+/g, '_').replace(/\.morpho$/i, '');
+        if (!name && !state.project.name) throw new Error('This project has no name yet: save <name>');
+        if (name && name !== state.project.name) {
+          const d = await hubJSON('GET', 'files/refine').catch(() => ({ files: [] }));
+          const ext = state.brand?.tools?.refine?.ext || '.morpho';
+          if ((d.files || []).some((f) => f.name.toLowerCase() === (name + ext).toLowerCase()) && !flags.force) {
+            throw new Error(`There is already a project called ${name}. Pick another name, or add --force to save over it.`);
+          }
+          app.setProjectName(name);
+          state.project.modified = null;
+        }
+        await act(() => app.save());
+        if (state.dirty) throw new Error(app.lastError() || 'It was not saved.');
+        return { data: { project: state.project.name }, text: `Saved as ${state.project.name}${state.brand?.tools?.refine?.ext || '.morpho'}.` };
+      },
+    },
+    {
+      usage: 'open-project <name>',
+      text: 'Open a saved project (see projects). It sets the cuts, ticks and notes of its video back to what was saved: undo does not take that back.',
+      run: async ({ args, need }) => {
+        need(1);
+        needIdle();
+        const d = await hubJSON('GET', 'files/refine');
+        const want = args.join(' ').toLowerCase();
+        const f = (d.files || []).find((x) => x.name.toLowerCase() === want) || (d.files || []).find((x) => x.name.toLowerCase().replace(/\.(morpho|json)$/, '') === want)
+          || (d.files || []).find((x) => x.name.toLowerCase().startsWith(want));
+        if (!f) throw new Error(`No project called "${args.join(' ')}". See: projects`);
+        const text = await hubJSON('GET', 'files/refine/' + encodeURIComponent(f.name));
+        await act(() => app.openProjectText(typeof text === 'string' ? text : JSON.stringify(text), f.name, true));
+        if (!state.source) throw new Error(`Could not open ${f.name}.`);
+        return { data: { project: state.project.name, video: state.source.name }, text: `Opened ${f.name}: ${state.source.name}, ${shotLabel()}.` };
+      },
+    },
+
+    /* running */
+    {
+      usage: 'render [--wait] [--mode M] [--size S] [--each|--whole]',
+      text: 'Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. Cannot be undone: stop it with stop.',
+      run: async ({ flags, progress }) => {
+        needVideo(); needIdle();
+        if (flags.mode !== undefined) await commands.find((c) => c.usage.startsWith('mode ')).run({ args: [String(flags.mode)], need: () => {} });
+        if (flags.size !== undefined) await commands.find((c) => c.usage.startsWith('size ')).run({ args: [String(flags.size)], need: () => {} });
+        if (flags.each || flags.whole) await commands.find((c) => c.usage.startsWith('how ')).run({ args: [flags.each ? 'apart' : 'one'], need: () => {} });
+        let job = await act(() => app.startRender());
+        if (!job) throw new Error(app.lastError() || 'The render did not start.');
+        if (!flags.wait) return { data: job, text: `Started ${job.id}: ${MODES[job.mode] || state.mode}. Follow it with: job   Stop it with: stop` };
+        let last = '';
+        while (live(state.job)) {
+          const j = state.job;
+          const line = j ? `${pct(j)}  ${j.shot && !/^shot /i.test(j.stage || '') ? `shot ${j.shot[0]} of ${j.shot[1]}: ` : ''}${j.stage || ''}` : '';
+          if (line && line !== last) { progress(line); last = line; }
+          await sleep(700);
+        }
+        job = state.job;
+        if (job.state === 'error') throw new Error(job.error || 'The render failed.');
+        return { data: job, text: jobText(job) };
+      },
+    },
+    {
+      usage: 'stop',
+      text: 'Press Stop on the render that is running.',
+      run: async () => {
+        if (!live(state.job)) {
+          const d = await get('job').catch(() => null);
+          if (!live(d?.job)) return { data: { stopping: false }, text: 'Nothing is rendering.' };
+          state.job = d.job;
+        }
+        await act(() => app.stopRender());
+        return { data: { stopping: true, job: state.job }, text: 'Stopping it.' };
+      },
+    },
+
+    /* the safety net */
+    {
+      usage: 'undo',
+      text: 'Take back the last change the AI made here (newest first). Renders, saved files and opened projects are not on this list.',
+      run: async () => {
+        const last = undos.pop();
+        if (!last) throw new Error('There is nothing the AI changed here to take back.');
+        try {
+          const said = await last.run();
+          return { data: { undone: last.what, left: undos.length }, text: `Undone: ${last.what}. ${said || ''}`.trim() };
+        } catch (e) {
+          throw new Error(`Could not undo ${last.what}: ${e.message}`);
+        }
+      },
+    },
+    {
+      usage: 'history',
+      text: 'The AI changes that undo can take back, newest last.',
+      run: async () => ({ data: undos.map((u, i) => ({ n: i + 1, what: u.what })), text: undos.map((u, i) => `  ${i + 1}  ${u.what}`).join('\n') || 'Nothing to take back.' }),
+    },
+  ];
+
+  return linkTool('refine', commands, {
+    describe: () => (state.source ? `${state.source.name} · shot ${state.shot + 1} of ${state.source.shots.length}` : ''),
+  });
+}

@@ -6,7 +6,8 @@ The grading itself runs in the browser (web/grade/); this package only does what
 Contract with the hub (see the suite README):
     start(host)                   hub setup_ui: remembers WanGP's settings (where its outputs are)
     session(host, api_session)    hub tab constructor: WanGP's live session, used by the runner
-    status()                      {"ok", "detail", "version", "port", "wangp", "frame_edit", "regrade"}
+    status()                      {"ok", "detail", "version", "port", "wangp", "frame_edit", "regrade",
+                                   "masks": {"click", "follow", "depth", "detail"}}
     router                        FastAPI APIRouter, mounted at /api/grade
 
 Importing this package needs no WanGP, torch, cv2, numpy or gradio."""
@@ -29,7 +30,13 @@ def session(host, api_session) -> None:
 
 def status() -> dict:
     """What the AI half can do here, in one plain sentence. Never raises, never touches a GPU."""
-    base = {"version": VERSION, "port": None, "wangp": paths.INSIDE_WANGP, "frame_edit": False, "regrade": False}
+    base = {"version": VERSION, "port": None, "wangp": paths.INSIDE_WANGP, "frame_edit": False, "regrade": False,
+            "masks": {"click": False, "follow": False, "depth": False, "detail": ""}}
+    try:
+        from . import masks
+        base["masks"] = masks.availability()
+    except Exception as error:  # a broken preset must not take the page down
+        base["masks"] = {"click": False, "follow": False, "depth": False, "detail": f"The mask tools could not read their settings: {error}"}
     try:
         from . import runner, store
         if not paths.INSIDE_WANGP:

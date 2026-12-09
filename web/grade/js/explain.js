@@ -12,6 +12,7 @@ export const STAGES = {
   things: { title: "Parts of the picture", line: "The same kind of changes, but only inside one selected part: skin, sky, greens, a colour you pick, or an oval." },
   lut: { title: "Colour table", line: "A colour table laid on the picture: one made from a frame you edited, or a table file (.cube) from another program." },
   frame: { title: "Frame", line: "Black bars for a wider or narrower picture. The size of the video does not change." },
+  air: { title: "Fog and haze", line: "Fog and haze in the air of the shot: thicker far away when the shot has distances, even when it does not." },
 };
 
 // [label, line, low, high, expert]
@@ -65,6 +66,10 @@ export const CONTROLS = {
   "grade.monoB": C("Blue things", "How bright blue things (sky, water) come out in black and white.", "darker", "brighter", "channel mix, blue"),
   "grade.wheelBalance": C("Tint border", "Moves where the shadow tint stops and the bright tint starts.", "more shadow", "more bright", "wheel balance / pivot"),
   "grade.twoStrip": C("Two-colour film", "Rebuilds the picture from red and green only, like the first colour films: no true blue, purple or yellow; skies and grass turn turquoise.", "none", "full", "two-strip Technicolor"),
+  "detail.mid": C("Detail", "Brings out texture like skin, fabric and stone. Turn it down to smooth skin. Edges stay clean, with no halos.", "smoother", "crisper", "mid detail, local contrast"),
+  "detail.fine": C("Sharpness", "Crisps the finest detail, about one pixel wide. Noise and blocks are left alone.", "as shot", "crisp", "sharpening"),
+  "things.adj.detail": C("Detail", "Brings out texture, only in this part. Turn it down to smooth skin.", "smoother", "crisper", "mid detail"),
+  "things.adj.sharp": C("Sharpness", "Crisps the finest detail, only in this part.", "as shot", "crisp", "sharpening"),
   "grade.noise": C("Video noise", "Fine moving noise, like an early digital camera at night, more in the dark parts.", "clean", "noisy", "sensor noise"),
 
   "lut.id": C("Colour table", "Which colour table is used.", "", "", "LUT"),
@@ -108,6 +113,75 @@ export const CONTROLS = {
   "things.shape.soft": C("Oval edge", "How gently the oval fades at its edge.", "hard", "soft"),
   "things.feather": C("Smooth the edge", "Blurs the selection so the change blends in.", "sharp", "smooth", "feather"),
   "things.invert": C("Everything else", "Changes everything except the selection.", "", "", "invert matte"),
+  "things.edge": C("Edge", "Pulls the edge of the selection in a little, or lets it out.", "tighter", "looser", "matte choke and spread"),
+  "things.light.on": C("Light on this part", "Lays a soft light on this part only, from the side you choose. No shadows are cast.", "", "", "relight"),
+  "things.light.dir": C("Light from", "The side the light comes from. Drag the dot around the circle.", "", "", "key light direction"),
+  "things.film.grain": C("Grain", "More or less film grain in this layer. It follows the brightness like the film's own grain: most in the mid-tones.", "less", "more", "grain amount"),
+  "things.film.hal": C("Halation", "More or less of the red glow film gives round bright lights, in this layer.", "less", "more", "halation"),
+  "things.film.hi": C("Highlight recovery", "How much of the detail in very bright parts of this layer the film brings back.", "less", "more", "highlight recovery, in stops"),
+  "things.film.glow": C("Glow", "Soft light spilling round the bright parts of this layer.", "none", "strong", "bloom"),
+  "things.film.mist": C("Mist", "A soft haze over this layer, like a diffusion filter, gentler contrast.", "none", "strong", "diffusion"),
+  "things.film.streak": C("Streak", "Blue horizontal streaks from the bright lights of this layer.", "none", "strong", "anamorphic streak"),
+  "things.light.amount": C("Strength", "How much brighter the side facing the light gets.", "none", "bright", "key light level"),
+  "things.light.dark": C("Dark side", "How much darker the side away from the light gets.", "none", "dark", "fill ratio"),
+  "things.light.soft": C("Softness", "How gently the light turns from the lit side to the dark side.", "sharp turn", "gentle", "light wrap"),
+  "things.light.warm": C("Warmth", "The colour of the light: cooler or warmer.", "cooler", "warmer", "light colour"),
+  "things.range.near": C("From", "How near the selection starts: 0 is right in front of the camera, 1 is the far distance.", "near", "far", "depth key low"),
+  "things.range.far": C("To", "How far the selection reaches.", "near", "far", "depth key high"),
+  "things.range.soft": C("Soft edge", "How gently the selection fades between near and far.", "hard", "soft", "depth key softness"),
+  "things.look": C("Look inside this part", "Another look of this video, used only inside this part. The shot's look stays everywhere else.", "", "", "a grade per matte"),
+  "air.on": C("Fog and haze", "Shows or hides the fog and haze. Nothing is lost.", "", ""),
+  "air.fog": C("Fog", "A grey fog that gets thicker with distance. Without distances it covers everything evenly.", "clear", "thick fog", "atmospheric fog"),
+  "air.fogStart": C("Where it starts", "How far away the fog begins.", "near", "far", "fog start distance"),
+  "air.fogWarm": C("Fog colour", "Makes the fog cooler or warmer.", "cooler", "warmer", "fog colour"),
+  "air.haze": C("Haze", "A pale veil that grows gently with distance and softens far contrast.", "clear", "hazy", "aerial haze"),
+  "air.height": C("Low fog", "Fog that sits low: thicker at the bottom of the frame, thinner above the horizon.", "even", "low and thick", "height fog"),
+  "air.horizon": C("Horizon", "Where the low fog thins out, top to bottom of the frame.", "top", "bottom"),
+  "air.patch": C("Patches", "Thicker and thinner patches of fog that drift slowly.", "even", "patchy", "density noise"),
+  "air.toLight": C("Toward the light", "The fog gets brighter and warmer toward the light, as when the sun or a lamp is in it.", "even", "bright near the light", "in-scattering"),
+  "air.glow": C("Glow round lights", "Bright lights glow in the fog, more where it is thick.", "none", "strong", "fog glow"),
+  "air.shafts": C("Light rays", "Rays of light from the light through the fog.", "none", "strong", "light shafts, god rays"),
+  "air.rim": C("Backlight", "A warm rim of light round a layer, as when a light behind it shines through the fog.", "none", "strong", "rim light"),
+  "air.lx": C("Light across", "Where the light is, left to right.", "left", "right"),
+  "air.ly": C("Light up and down", "Where the light is, top to bottom.", "top", "bottom"),
+  "nf.on": C("Near and far", "Shows or hides the near and far grade. Nothing is lost.", "", ""),
+  "nf.split": C("Where far begins", "The distance where near things end and far things begin.", "near", "far", "depth split"),
+  "nf.soft": C("Blend", "How softly near changes into far.", "sharp", "soft"),
+  "nf.near.exposure": C("Brightness", "Brighter or darker near things.", "darker", "brighter", "exposure (stops)"),
+  "nf.near.contrast": C("Contrast", "More or less contrast in near things.", "flatter", "punchier"),
+  "nf.near.sat": C("Colour", "More or less colour in near things.", "grey", "rich"),
+  "nf.near.temp": C("Warmth", "Near things cooler or warmer.", "cooler", "warmer", "colour temperature"),
+  "nf.near.tint": C("Green or pink", "Near things greener or pinker.", "green", "pink", "tint"),
+  "nf.far.exposure": C("Brightness", "Brighter or darker far things.", "darker", "brighter", "exposure (stops)"),
+  "nf.far.contrast": C("Contrast", "More or less contrast in far things.", "flatter", "punchier"),
+  "nf.far.sat": C("Colour", "More or less colour in far things.", "grey", "rich"),
+  "nf.far.temp": C("Warmth", "Far things cooler or warmer.", "cooler", "warmer", "colour temperature"),
+  "nf.far.tint": C("Green or pink", "Far things greener or pinker.", "green", "pink", "tint"),
+  "blur.on": C("Lens blur", "Shows or hides the lens blur. Nothing is lost.", "", ""),
+  "blur.amount": C("Blur", "How soft things away from the focus get. Needs the distances of the shot.", "sharp", "very soft", "depth of field"),
+  "blur.focus": C("Focus", "The distance that stays sharp: 0 is right in front of the camera, 1 is the far distance.", "near", "far", "focus distance"),
+  "blur.range": C("Sharp zone", "How deep the sharp zone around the focus is.", "thin", "deep", "depth of field"),
+  "blur.shape": C("Shape", "The shape lights out of focus take, as different lenses make them.", "", "", "bokeh shape"),
+  "blur.blades": C("Blades", "How many sides the lights have, like the blades of a lens.", "3", "9", "aperture blades"),
+  "blur.round": C("Rounder", "Rounds the corners of the lights.", "sharp corners", "round", "blade curvature"),
+  "blur.rot": C("Turn", "Turns the shape of the lights.", "", "", "aperture rotation"),
+  "blur.squeeze": C("Tall ovals", "How tall the ovals are, like an anamorphic lens.", "round", "tall", "anamorphic squeeze"),
+  "blur.swirl": C("Swirl", "Lights stretch round the centre toward the edges of the frame, like old portrait lenses.", "none", "strong", "swirly bokeh"),
+  "blur.cat": C("Cat eye", "Lights toward the edges are cut into lemon shapes, like fast lenses wide open.", "none", "strong", "optical vignetting"),
+  "blur.boost": C("Bright points", "Small bright points, like lamps or sparkles, become clear discs of light. Big bright areas stay as they are.", "none", "strong", "bokeh boost"),
+  "blur.thresh": C("How bright", "How bright a point must be to become a disc.", "dimmer points too", "only the brightest", "bokeh threshold"),
+  "blur.pull": C("Move the focus during the shot", "The focus moves during the shot, from Focus to End focus.", "", "", "rack focus"),
+  "blur.focusEnd": C("End focus", "Where the focus ends up at the end of the pull.", "near", "far", "rack focus target"),
+  "blur.pullStart": C("Pull starts", "When the focus starts to move, as a share of the shot.", "at the start", "at the end"),
+  "blur.pullEnd": C("Pull ends", "When the focus arrives, as a share of the shot.", "at the start", "at the end"),
+  "blur.breathe": C("Breathing", "The picture zooms a little as the focus moves, as real lenses do.", "out", "in", "focus breathing"),
+  "blur.distort": C("Lens bend", "Straight lines bow out (barrel) or in (pincushion), as with wide or long lenses.", "pincushion", "barrel", "lens distortion"),
+  "tilt.on": C("Tilt-shift", "Shows or hides the tilt-shift blur. Nothing is lost.", "", ""),
+  "tilt.amount": C("Blur", "How soft the picture gets above and below the sharp band.", "sharp", "very soft", "tilt-shift blur"),
+  "tilt.pos": C("Sharp band", "Where the sharp band sits, top to bottom.", "top", "bottom", "focal plane position"),
+  "tilt.width": C("Band height", "How tall the sharp band is.", "thin", "tall", "focal band width"),
+  "tilt.angle": C("Band angle", "Turns the sharp band.", "", "", "tilt angle"),
+  "grade.skinKeep": C("Keep skin natural", "Whatever the look does to colour, skin keeps its own colour. Its brightness still follows the look.", "as the look", "natural skin", "skin protection"),
 };
 
 // names of the parts, for labels and sentences
@@ -133,7 +207,7 @@ for (const [b] of BANDS) {
 for (const c of CURVES) CONTROLS["grade.curves." + c] = C(CURVE[c][0], `Drag points to change how each brightness of ${CURVE[c][1]} comes out: up is brighter${c === "m" ? "" : " (more of that colour)"}, down darker.`, "", "", "curve");
 
 /** The short list of the simple Tweak tab, in order. */
-export const SIMPLE = ["camera.exposure", "camera.temp", "camera.tint", "grade.contrast", "grade.blacks", "grade.sat", "grade.vibrance", "lens.glow", "lens.vignette", "amount"];
+export const SIMPLE = ["camera.exposure", "camera.temp", "camera.tint", "grade.contrast", "grade.blacks", "grade.sat", "grade.vibrance", "detail.mid", "lens.glow", "lens.vignette", "amount"];
 
 // ---------------------------------------------------------------------------------------------- narrate
 const num = v => (typeof v === "number" && Number.isFinite(v) ? v : Number(v));
@@ -170,6 +244,8 @@ const SIMPLE_SENTENCES = {
   "grade.whites": ["The whitest parts are dimmer.", "The whitest parts are brighter."],
   "grade.sat": ["Less colour everywhere.", "Stronger colour everywhere."],
   "grade.vibrance": ["Weak colours are calmer; strong colours and skin hardly change.", "Weak colours come alive; strong colours and skin hardly change."],
+  "detail.mid": ["Smoother: fine texture is calmed, edges stay.", "Crisper: texture like skin and fabric stands out more."],
+  "detail.fine": ["Less sharpening.", "The finest detail is crisper."],
   "grade.noise": ["Less video noise.", "More fine video noise, mostly in the dark parts, moving every frame."],
   "grade.wheelBalance": ["The shadow tint now reaches less far up.", "The shadow tint now reaches further up."],
   "film.grain": ["Less grain.", "More grain."],
@@ -249,6 +325,24 @@ export function narrate(path, from, to, look) {
     case "things.invert": return to ? "Now everything except the selection is changed." : "Now only the selection is changed.";
     case "things.feather": return d > 0 ? "The edge of the selection is smoother, so the change blends in." : d < 0 ? "The edge of the selection is sharper." : "";
     case "things.shape": return to ? "The selection is now limited to an oval." : "The oval is gone: the whole picture can be selected.";
+    case "things.edge": return d > 0 ? "The selection reaches a little further out." : d < 0 ? "The selection is pulled in a little." : "";
+    case "things.light.amount": return d > 0 ? "More light on this part, from the side you chose." : d < 0 ? "Less light on this part." : "";
+    case "things.light.dark": return d > 0 ? "The side away from the light is darker." : d < 0 ? "The side away from the light is lighter." : "";
+    case "things.light.dir": return "The light on this part comes from another side now.";
+    case "air.fog": return v <= 0 ? "No fog." : d > 0 ? (look && look.air && look.air.fog > 0 ? "Thicker fog." : "") : d < 0 ? "Thinner fog." : "";
+    case "air.haze": return v <= 0 ? "No haze." : d > 0 ? "More haze: far things are paler and softer." : d < 0 ? "Less haze." : "";
+    case "air.fogStart": return d > 0 ? "The fog starts further away." : d < 0 ? "The fog starts nearer." : "";
+    case "air.fogWarm": return d > 0 ? "Warmer fog." : d < 0 ? "Cooler fog." : "";
+    case "air.height": return v <= 0 ? "The fog is even again." : d > 0 ? "The fog sits lower." : "";
+    case "air.patch": return v <= 0 ? "The fog is even again." : d > 0 ? "Patchier fog." : "";
+    case "air.shafts": return v <= 0 ? "No light rays." : d > 0 ? "Stronger light rays." : "";
+    case "nf.far.exposure": return d > 0 ? "Far things brighter." : d < 0 ? "Far things darker." : "";
+    case "nf.near.exposure": return d > 0 ? "Near things brighter." : d < 0 ? "Near things darker." : "";
+    case "blur.amount": return v <= 0 ? "No lens blur." : d > 0 ? "Softer away from the focus." : d < 0 ? "Less lens blur." : "";
+    case "blur.focus": return d > 0 ? "The focus moves farther away." : d < 0 ? "The focus moves nearer." : "";
+    case "blur.range": return d > 0 ? "A deeper sharp zone." : d < 0 ? "A thinner sharp zone." : "";
+    case "tilt.amount": return v <= 0 ? "No tilt-shift blur." : d > 0 ? "Softer above and below the sharp band." : d < 0 ? "Less tilt-shift blur." : "";
+    case "grade.skinKeep": return v <= 0 ? "Skin follows the look again." : d > 0 ? "Skin keeps more of its own colour." : d < 0 ? "Skin follows the look more." : "";
   }
 
   if (SIMPLE_SENTENCES[path]) {

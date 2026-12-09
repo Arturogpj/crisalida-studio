@@ -1,6 +1,6 @@
 {
   "tool": "refine",
-  "updated": "2026-12-05",
+  "updated": "2026-12-10",
   "intro": "Morpho adds real detail to a finished video. It renders the picture again square by square with the LTX Refine Details LoRA, and gives faces and objects you mark their own words, photo and box.",
   "start": [
     {
@@ -26,7 +26,8 @@
   ],
   "topics": [
     {
-      "title": "The picture", "label": "Picture",
+      "title": "The picture",
+      "label": "Picture",
       "items": [
         {
           "title": "Frame and timecode",
@@ -64,7 +65,8 @@
           ]
         },
         {
-          "title": "Join with the shot before", "label": "Join shots",
+          "title": "Join with the shot before",
+          "label": "Join shots",
           "text": "Click the second of two shots that are really one, then press **Join with the shot before**."
         },
         {
@@ -72,7 +74,8 @@
           "text": "Only ticked shots are refined. The others are left as they are."
         },
         {
-          "title": "One whole video or each shot its own file", "label": "One file or many",
+          "title": "One whole video or each shot its own file",
+          "label": "One file or many",
           "text": "**One whole video** joins every shot back together with the original sound. **Each shot its own file** saves only the ticked shots, one file each."
         }
       ]
@@ -89,7 +92,8 @@
           "text": "Leaves your video as it is, at its own size, and only refines the things in their boxes."
         },
         {
-          "title": "Convert to HDR", "short": "Experimental. Refines the whole picture and converts it to HDR10. It has not been tested from this page yet.",
+          "title": "Convert to HDR",
+          "short": "Experimental. Refines the whole picture and converts it to HDR10. It has not been tested from this page yet.",
           "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases. It has not been tested from this page yet, it uses the squares only, and it renders the whole video in one go."
         }
       ]
@@ -113,7 +117,8 @@
           "text": "Tick it when the thing moves. Morpho jumps to the last frame: drag the box onto the thing there. Wherever the box is off on another frame, drag it again. The box glides in a straight line between those places."
         },
         {
-          "title": "Stick to the original video", "label": "Stick to original",
+          "title": "Stick to the original video",
+          "label": "Stick to original",
           "text": "Leave it at 1 unless the result keeps something you do not want from the original. Try 0.8, then 0.6. Lower also lets a face drift further from the original."
         },
         {
@@ -140,7 +145,8 @@
       ]
     },
     {
-      "title": "Render and compare", "label": "Render",
+      "title": "Render and compare",
+      "label": "Render",
       "items": [
         {
           "title": "Render",
@@ -304,73 +310,138 @@
     }
   ],
   "cli": {
-    "intro": "Morpho from the command line. WanGP must be running. **video** is a name from `crisalida refine videos` (the start of it is enough) or a full path.",
+    "intro": "Morpho from the command line, for you or your AI. Open Morpho first. Each command runs inside the open page, so you see every change, and Undo takes it back. Morpho has no Undo button: `crisalida refine undo` takes back what a command did.",
     "groups": [
       {
-        "title": "Look",
+        "title": "Commands",
         "items": [
           {
             "cmd": "crisalida refine status",
-            "text": "Is Morpho ready, and is a render running."
+            "text": "What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running."
           },
           {
-            "cmd": "crisalida refine videos",
-            "text": "Videos Morpho can use: recent WanGP renders and the ones you added, newest first."
+            "cmd": "crisalida refine videos [--last N]",
+            "text": "Videos Morpho can use (recent WanGP renders and the ones you added), newest first, numbered for open <n>."
           },
           {
-            "cmd": "crisalida refine shots <video>",
-            "text": "The shots Morpho found in a video, and which are ticked to be refined."
+            "cmd": "crisalida refine shots",
+            "text": "The shots of the open video (its cuts): number, frames, seconds, ticked or not, and which is on screen."
           },
           {
-            "cmd": "crisalida refine notes <video> [--shot N]",
-            "text": "What is written for one shot: the words of each square and the things marked in it. Add `--mode objects` for the notes of Refine objects."
-          }
-        ]
-      },
-      {
-        "title": "Set up",
-        "items": [
-          {
-            "cmd": "crisalida refine add <file>",
-            "text": "Give Morpho a video from this computer. A picture works too: it becomes a short still clip."
+            "cmd": "crisalida refine notes",
+            "text": "What is set up for the shot on screen: the words of each square and every thing (its words, box, photo)."
           },
           {
-            "cmd": "crisalida refine square <video> <n> <words> [--shot N]",
-            "text": "Write what is in one square of a shot. Squares count left to right, top to bottom. No words clears it."
+            "cmd": "crisalida refine known",
+            "text": "Things described before (in any video), by name: use one again with: thing <id> use <name>."
           },
           {
-            "cmd": "crisalida refine settings [--tiles quality|balanced|fast] [--phase1 fast|tiled]",
-            "text": "The settings shared with WanGP's own form. With a flag it changes one, from the next render on."
-          }
-        ]
-      },
-      {
-        "title": "Render",
-        "items": [
-          {
-            "cmd": "crisalida refine render <video> [--mode upscale|objects|hdr] [--size fullhd|2k] [--each] [--wait]",
-            "text": "Start a render on WanGP. It uses the graphics card. `--each` gives every shot its own file; `--wait` follows it to the end."
+            "cmd": "crisalida refine settings",
+            "text": "Size, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference)."
           },
           {
-            "cmd": "crisalida refine job",
+            "cmd": "crisalida refine job [id]",
             "text": "The render that is running, or the last one: how far it is and where the result is."
           },
           {
-            "cmd": "crisalida refine stop",
-            "text": "Stop the render that is running."
+            "cmd": "crisalida refine results",
+            "text": "Finished renders still on disk, newest first, numbered for: view compare <n>."
           },
           {
-            "cmd": "crisalida refine results",
-            "text": "Finished renders that are still on disk, newest first, with the full path of each file."
-          }
-        ]
-      },
-      {
-        "title": "Not from here",
-        "items": [
+            "cmd": "crisalida refine projects",
+            "text": "Saved Morpho projects in the Refine projects folder."
+          },
           {
-            "cmd": "crisalida open refine",
-            "text": "Marking a thing needs a click on the picture, and cutting a shot needs you to see the frame: do those on the page."
+            "cmd": "crisalida refine open <n|name|path> [--shot N]",
+            "text": "Put a video on screen: a number or name from videos, or a full path. Undo goes back to the video before."
+          },
+          {
+            "cmd": "crisalida refine add --file <path>",
+            "text": "Bring a video (or a picture, which becomes a short still clip) from this computer into Morpho and open it. The copy stays on disk; undo only goes back to the video before."
+          },
+          {
+            "cmd": "crisalida refine shot <n>",
+            "text": "Put shot n on screen (its own squares and things show). Not an edit, so nothing to undo."
+          },
+          {
+            "cmd": "crisalida refine frame <n>",
+            "text": "Go to frame n of the shot on screen (0 is its first frame, as the page counts). Not an edit."
+          },
+          {
+            "cmd": "crisalida refine cut [frame]",
+            "text": "Cut the shot on screen so that frame (default: the one on screen) starts a new shot, like Cut here. Undo joins them again."
+          },
+          {
+            "cmd": "crisalida refine join [n]",
+            "text": "Join shot n (default: the one on screen) with the shot before it. Undo cuts it again at the same frame."
+          },
+          {
+            "cmd": "crisalida refine ticks <all|none|n…>",
+            "text": "Choose exactly which shots get refined (the tick boxes under the shots), e.g. ticks 1 3. Undo puts the old ticks back."
+          },
+          {
+            "cmd": "crisalida refine mode <upscale|objects|hdr>",
+            "text": "What to do (step 2): upscale = Upscale and enhance, objects = Refine objects, hdr = Convert to HDR (experimental). Each keeps its own notes."
+          },
+          {
+            "cmd": "crisalida refine size <fullhd|2k>",
+            "text": "Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size."
+          },
+          {
+            "cmd": "crisalida refine how <one|apart>",
+            "text": "What you get with several shots: one = One whole video, apart = Each shot its own file."
+          },
+          {
+            "cmd": "crisalida refine square <n> [words…]",
+            "text": "Write what is in square n of the shot on screen (numbered left to right, top to bottom; see notes). Words or --text; no words empties it."
+          },
+          {
+            "cmd": "crisalida refine add-thing [x y] [--name …] [--text …]",
+            "text": "Give a thing (a face, an object) its own box in the shot on screen. x y = its centre as shares of the picture (0.5 0.5 = middle, the default); --frame N places it on that frame."
+          },
+          {
+            "cmd": "crisalida refine thing <id> [what] [value…]",
+            "text": "Change one thing: name <words>, text <words>, size <0.08-0.6>, stick <0.4-1> (stick to the original), moves on|off, place <x> <y> [--frame N], photo --file <pic> | photo off, use <known name>. Just <id> shows it."
+          },
+          {
+            "cmd": "crisalida refine remove-thing <id>",
+            "text": "Remove a thing from the shot on screen (its box and words). Undo brings it back."
+          },
+          {
+            "cmd": "crisalida refine setting <tiles|phase1> <value>",
+            "text": "LTX Tiled Refine settings shared with WanGP's form: tiles quality|balanced|fast, phase1 fast|tiled. Undo puts the old value back."
+          },
+          {
+            "cmd": "crisalida refine reference --file <picture> | --off",
+            "text": "The face reference for WanGP's Refine Details renders (a grey frame with face crops). Undo puts the earlier one back while this page stays open."
+          },
+          {
+            "cmd": "crisalida refine view <picture|compare> [n]",
+            "text": "Show the picture, or compare before and after: the last result of this video, or result n from results."
+          },
+          {
+            "cmd": "crisalida refine save [name] [--force]",
+            "text": "Save the project (.morpho) in the Refine projects folder, under its name or a new one. Writes a file: undo does not take it back. --force saves over another project of that name."
+          },
+          {
+            "cmd": "crisalida refine open-project <name>",
+            "text": "Open a saved project (see projects). It sets the cuts, ticks and notes of its video back to what was saved: undo does not take that back."
+          },
+          {
+            "cmd": "crisalida refine render [--wait] [--mode M] [--size S] [--each|--whole]",
+            "text": "Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. Cannot be undone: stop it with stop."
+          },
+          {
+            "cmd": "crisalida refine stop",
+            "text": "Press Stop on the render that is running."
+          },
+          {
+            "cmd": "crisalida refine undo",
+            "text": "Take back the last change the AI made here (newest first). Renders, saved files and opened projects are not on this list."
+          },
+          {
+            "cmd": "crisalida refine history",
+            "text": "The AI changes that undo can take back, newest last."
           }
         ]
       }

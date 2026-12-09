@@ -2,7 +2,9 @@
 // and encoded to H.264 (or HEVC) in an MP4 at the clip's own size and frame times. The clip's sound is copied as it is.
 // A port of the old film page's saveVideo (encoder choice, quantizer controller, warm-up, audio copy, MP4 writer: mp4.js).
 //
-//   saveVideo({ file, engine, lookFor: frame => look, name, handle, onProgress: ({frame, total}) => {}, signal, blob })
+//   saveVideo({ file, engine, lookFor: frame => look, name, handle, onProgress: ({frame, total}) => {}, signal, blob, prepare })
+//   prepare: async (frame, look) => {} is awaited right before each frame goes through the engine (masks from files are fed
+//   to the engine there, by the same mattes.js call the screen uses).
 //     -> { ok, name, bytes, width, height, frames, fps, codec, mode, qp, sound, seconds, blob? } | { ok:false, error, cancelled? }
 //   blob: true keeps the file in memory and returns it (no "Save as" window, no download). For tests.
 //   clipInfo(file) -> { frames, fps, width, height, seconds, audio, codec, hdr, transfer, turned }
@@ -132,7 +134,7 @@ function frameSource(vt, read, cfg, us) {
   };
 }
 
-export async function saveVideo({ file, engine, lookFor, name, handle, onProgress, signal, blob: keepBlob, qp: fixedQp, mode: onlyMode, bpp } = {}) {
+export async function saveVideo({ file, engine, lookFor, name, handle, onProgress, signal, blob: keepBlob, qp: fixedQp, mode: onlyMode, bpp, prepare } = {}) {
   if (typeof VideoEncoder === "undefined" || typeof VideoDecoder === "undefined") return { ok: false, error: "This browser cannot save video. Use a current Chrome or Edge." };
   if (!engine || typeof engine.exportFrame !== "function") return { ok: false, error: "The picture engine is not ready yet." };
   if (!file) return { ok: false, error: "Open a video clip first." };
@@ -232,6 +234,7 @@ export async function saveVideo({ file, engine, lookFor, name, handle, onProgres
       }
       const v0 = vf; vf = await relabel(vf, cs); if (vf !== v0) relabelled++;
       const L = look(i);
+      if (typeof prepare === "function") { await prepare(i, L); if (stopped()) throw new Error("STOP"); }
       if (i === 0 && encMode === "constant") { // warm the encoder's bitrate control up on the first picture (fresh grain each time); not kept
         const du = us(s.d) || 41667; warm = WARM * du;
         for (let j = 0; j < WARM && !encErr; j++) { const y = engine.exportFrame(vf, L, 100000 + j, { turn }); const wf = yuvToFrame(y, j * du, du); enc.encode(wf, { keyFrame: j === 0 }); wf.close(); while (enc.encodeQueueSize > 3 && !encErr) await tick(); }

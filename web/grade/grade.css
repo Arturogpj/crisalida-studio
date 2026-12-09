@@ -1,7 +1,7 @@
 /* Grade. Morpho's sibling: black, ivory, hairlines; gold only for the current choice, the wipe line, progress and focus.
    Works from 1180 px wide. The right panel's insides are styled by panels.css. */
 /* sizes shared by every grade stylesheet (grade.css, panels.css, layers.css, ai.css) */
-:root { --g-fs-body: 15px; --g-fs-small: 13.5px; --g-fs-label: 12.5px; --g-fs-title: 22px; --g-fs-head: 17px; --g-ctl-h: 40px; --g-side-w: clamp(440px, 36vw, 600px);
+:root { --g-fs-body: 15px; --g-fs-small: 13.5px; --g-fs-label: 12.5px; --g-fs-title: 22px; --g-fs-head: 17px; --g-ctl-h: 40px; --g-side-w: clamp(400px, 30vw, 560px); --g-lay-w: clamp(210px, 14vw, 260px);
   /* lighter greys than the shared ones: grey words on black must stay easy to read */
   --cr-ivory-2: rgba(237, 230, 214, .84); --cr-ivory-3: rgba(237, 230, 214, .68); --cr-ivory-4: rgba(237, 230, 214, .52); }
 /* big screens (1920 x 1080 and up): one step larger, so the words keep their size next to the bigger picture */
@@ -56,7 +56,8 @@ button { cursor: pointer; }
 .seg button[disabled] { opacity: .2; cursor: default; }
 
 /* ---------- layout ---------- */
-.work { display: grid; grid-template-columns: minmax(0, 1fr) var(--g-side-w); height: calc(100% - 72px); }
+.work { display: grid; grid-template-columns: var(--g-lay-w) minmax(0, 1fr) var(--g-side-w); height: calc(100% - 72px); }
+.lay { position: relative; border-right: 1px solid var(--cr-line); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .stagecol { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 24px 16px; gap: 12px; }
 .side { border-left: 1px solid var(--cr-line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 
@@ -330,3 +331,22 @@ body.bar-drag, body.bar-drag * { cursor: ew-resize !important; }
 .scopes-host.sc-float { position: absolute; right: 12px; bottom: 12px; z-index: 6; width: min(400px, 46%); height: min(300px, 62%); flex: none; padding: 12px; background: rgba(5, 5, 5, .9); border: 1px solid var(--cr-line-2); }
 .picrow.scopes-below { flex-direction: column; }
 .scopes-host.sc-below { flex: 0 0 220px; width: auto; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--cr-line); }
+
+/* ---------- layers (docs/PLAN-layers.md): the View choice, the Depth view's words and key ---------- */
+#viewSeg, #zoomSeg { padding-left: 20px; border-left: 1px solid var(--cr-line); }
+#viewSeg.dim button { opacity: .4; }
+#viewSeg.dim button[aria-checked="true"]::after { opacity: .35; }
+.viewnote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; max-width: min(460px, 80%); margin: 0; padding: 14px 18px; background: rgba(5, 5, 5, .9); border: 1px solid var(--cr-line-2); font: 400 var(--g-fs-body)/1.5 var(--cr-ui); color: var(--cr-ivory); text-align: center; pointer-events: none; }
+.depthkey { position: absolute; right: 14px; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: rgba(5, 5, 5, .82); border: 1px solid var(--cr-line); font: 400 var(--g-fs-label)/1 var(--cr-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--cr-ivory-2); pointer-events: none; }
+.depthkey i { display: block; width: 96px; height: 8px; background: linear-gradient(90deg, #ededed, #0a0a0a); outline: 1px solid var(--cr-line-2); }
+/* the top bar holds Undo and Redo now: the bar over the picture has the View choice */
+.actions #undoBtn, .actions #redoBtn { padding: 0 14px; }
+@media (max-width: 1700px) {
+  .viewbar { gap: 16px; }
+  .viewbar .seg { gap: 14px; }
+  .viewbar .seg button { letter-spacing: .1em; }
+  #viewSeg, #zoomSeg { padding-left: 16px; }
+  .zoom { display: none; }
+}
+@media (max-width: 1500px) { #zoomSeg [data-zoom="2"] { display: none; } }
+@media (max-width: 1380px) { #zoomSeg { display: none; } .top .project { max-width: 220px; } }

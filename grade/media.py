@@ -45,7 +45,7 @@ def _run(command, *, stdin=None, timeout=600, keep=None):
 def probe(path) -> dict:
     """{width, height, frames, fps (float), rate ('24/1'), seconds, audio (bool), matrix ('' = not tagged)}. Frames are COUNTED."""
     out = _run([store.ffmpeg("ffprobe"), "-v", "error", "-count_frames", "-show_entries",
-                "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,nb_read_frames,color_space:format=duration",
+                "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,nb_read_frames,color_space,color_transfer:format=duration",
                 "-of", "json", str(path)], timeout=300)
     data = json.loads(out.decode("utf-8", "replace") or "{}")
     video = next((s for s in data.get("streams", []) if s.get("codec_type") == "video"), None)
@@ -62,7 +62,65 @@ def probe(path) -> dict:
     return {"width": int(video["width"]), "height": int(video["height"]), "frames": frames, "fps": fps, "rate": rate,
             "seconds": round(frames / fps, 3) if frames else float((data.get("format") or {}).get("duration") or 0),
             "audio": any(s.get("codec_type") == "audio" for s in data.get("streams", [])),
-            "matrix": _MATRICES.get(str(video.get("color_space") or ""), "")}
+            "matrix": _MATRICES.get(str(video.get("color_space") or ""), ""),
+            "transfer": str(video.get("color_transfer") or "")}
+
+
+HDR_TRANSFERS = ("smpte2084", "arib-std-b67")   # PQ, HLG
+# HDR to normal colour for the mask and depth models only (the person's picture is never changed by this): linear light,
+# BT.709 colours, Hable tone curve, then BT.709 again. Needs ffmpeg's zscale (WanGP's ffmpeg has it).
+_TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+
+
+def read_frames_for_ai(path, start: int, count: int, width: int, height: int, info=None, keep=None):
+    """Frames start .. start+count-1, one at a time, as BGR uint8 (height, width, 3) at width x height, for the mask and depth
+    models. An HDR clip (PQ or HLG) is tone-mapped to 8 bits first, so the models see a normal picture. A generator: frames are
+    decoded as they are asked for (a long shot is never held whole); stopping early stops ffmpeg.
+    keep: a job record; its "_stop" ends the reading with MediaError("Stopped.")."""
+    import numpy as np
+    info = info or probe(path)
+    start, count = int(start), int(count)
+    if count < 1:
+        return
+    chain = [f"select=between(n\\,{start}\\,{start + count - 1})"]
+    if info.get("transfer") in HDR_TRANSFERS:
+        chain.append(_TONEMAP)
+    if (info["width"], info["height"]) != (width, height) or info.get("transfer") in HDR_TRANSFERS:
+        chain.append(f"scale={width}:{height}:flags=area" + (f":in_color_matrix={info['matrix']}" if info.get("matrix") else ""))
+    command = [store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0", "-vf", ",".join(chain), "-fps_mode", "passthrough",
+               "-frames:v", str(count), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    if keep is not None and keep.get("_stop"):
+        raise MediaError("Stopped.")
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=_NO_WINDOW)
+    if keep is not None:
+        keep["_proc"] = process
+    size = width * height * 3
+    got = 0
+    try:
+        while got < count:
+            if keep is not None and keep.get("_stop"):
+                raise MediaError("Stopped.")
+            raw = _read_exact(process.stdout, size)
+            if raw is None:
+                break
+            got += 1
+            yield np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3)
+    finally:
+        try:
+            process.kill()
+        except Exception:
+            pass
+        err = b""
+        try:
+            err = process.stderr.read() or b""
+        except Exception:
+            pass
+        process.wait()
+        if keep is not None and keep.get("_proc") is process:
+            keep["_proc"] = None
+    if got == 0:
+        why = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["no frame came out"]
+        raise MediaError(f"No frame could be read from that part of the clip ({why[0]}).")
 
 
 def read_frames(path, start: int, count: int, width: int, height: int, info=None, keep=None):

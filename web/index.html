@@ -228,6 +228,20 @@
 
   $('reveal').addEventListener('click', () => json('api/hub/reveal/all', { method: 'POST' }));
 
+  /* On this computer, a tool opens at its own address (calliope.crisalida.pictures) when that site answers; offline it opens the copy
+     inside the plugin, so nothing ever fails to open. The hosted start page needs none of this: its links already go to the domain. */
+  const HERE = ['127.0.0.1', 'localhost'].includes(location.hostname) || embedded;
+  const DOMAIN = { script: 'calliope', score: 'euterpe', refine: 'morpho', grade: 'iris' };
+  if (HERE) document.addEventListener('click', async (event) => {
+    const leaf = event.target.closest?.('.leaf');
+    const sub = leaf && DOMAIN[leaf.dataset.tool];
+    if (!sub || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || leaf.classList.contains('is-missing')) return;
+    event.preventDefault();
+    const online = await fetch(`https://${sub}.crisalida.pictures/shared/brand.json`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(2500) }).then(() => true, () => false);
+    const target = online ? `https://${sub}.crisalida.pictures/` : leaf.href;
+    if (embedded) window.open(target, '_blank', 'noopener'); else location.href = target;
+  });
+
   /* A tool that has not been built yet (or was removed) is shown, but cannot be opened. */
   for (const leaf of document.querySelectorAll('.leaf')) {
     fetch(leaf.getAttribute('href'), { method: 'HEAD', cache: 'no-store' }).then((r) => {

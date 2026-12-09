@@ -1,0 +1,114 @@
+  status
+      The open song in a few lines: speed, key, length, style, moments, sketch, music, what is working, Undo steps.
+  song
+      The whole song document as it is now (JSON; the same thing a project file holds).
+  moments
+      The moments of the video in time order (1, 2, 3…): where, the feel, your words for it, its own tune.
+  tracks
+      The Notes rows: each track (1, 2…) with its parts (2.1 = track 2, first part): times, notes, what was asked.
+  notes <part>
+      The notes of one part, as pitch@beat:length (beats from the part's start), the same form notes-set takes.
+  clips
+      What is on the timeline: the music (YuE2's song), layers, foley, your audio and the video clips, with their ids.
+  assets
+      Assets: your videos, your audio files and melodies, with the ids place takes.
+  takes
+      This project's recordings, newest first (t1, t2…): done or running, how far, which is on the timeline.
+  settings
+      How YuE2 records: Closeness, Guidance, quality steps, seed, creativity.
+  score
+      The open song written out as an ABC score (the notes and chords YuE2 is given), from WanGP's own writer.
+  title <text…>
+      Rename the song.
+  style <text…>  (or --text / --text-file)
+      The Style box: how the music should feel, in your words. "style --text ''" empties it.
+  music-style <text…|auto>
+      The Music Style: exactly what YuE2 reads. Yours stays (Make it keeps it); "auto" lets the AI write it again.
+  mood <auto|dark|bright>
+      Dark (minor) or Bright (major). A key you set yourself moves to its relative key, as the Mood buttons do.
+  speed <auto|slow|medium|fast|BPM>
+      The speed, as the Speed buttons (slow 72, medium 100, fast 128) or an exact BPM (40-220). The song keeps its length in seconds.
+  key <auto|C|Am|F#m…>
+      The key. One of: C G D A E B F# F Bb Eb Ab Db Am Em Bm F#m C#m G#m Dm Gm Cm Fm Bbm Ebm. Setting it also sets the mood (minor = dark).
+  meter <4/4|3/4|6/8…>
+      Beats per bar. One of: 4/4 3/4 6/8 2/4 5/4 7/8 12/8. The song keeps its length in seconds.
+  length <seconds|m:ss>
+      How long the song is (2:30, or 150 for seconds). It grows by itself if notes run past it.
+  lyrics <text…|none>  (or --text-file path)
+      Singing: the lyrics YuE2 sings ([Chorus] above the chorus). "none" = instrumental.
+  group <sketch|chords|music|foley|audio> <on|off>
+      Leave a group in or out of Play, like the speaker buttons on the rows.
+  moment-add <from> <to> [feel] [--words "…"]
+      A new moment from..to (it makes room: moments it covers go, ones it overlaps get shorter). Feel: calm, build, climax, fade, return, hit, silent.
+  moment-cut <time>
+      Cut where the music changes, like pressing M at that time: the moment there splits in two.
+  moment-set <n> [--feel calm|build|…] [--words "…"] [--from t] [--to t] [--returns m]
+      Change a moment: its feel (then the AI never changes it), your words for it, where it starts or ends, what a Return brings back.
+  moment-remove <n> [--yes]
+      Remove a moment: it joins the one before it, as the Remove button. With a sketch, the sketch is fitted again (--yes: even if notes are left out).
+  moment-change <n> <higher|more|clear|fuller|fit-chords|new-chords>
+      Change one section of the sketch, as its buttons: an octave higher, more notes, clear its notes, fuller chords, chords fitted to your notes, or chords laid again.
+  fit [--yes]
+      Fit the sketch to your speed, key and moments as they are now (each section keeps its notes). --yes: even if some notes are left out.
+  track-add <name> [--from t --to t]
+      A new instrument with one empty part (the whole song, or from..to). A second "piano" becomes "piano 2".
+  track-set <track> [--name "…"] [--main] [--mute on|off] [--solo on|off] [--volume 0-1]
+      Change a track: rename it, make it the main one (★, the melody YuE2 plays note for note), mute, solo, its preview volume.
+  track-remove <track>
+      Delete a track and all its parts.
+  part-add <track> <from> <to>
+      A new empty part on a track, from..to (rounded out to whole beats; it cannot overlap another part of that track).
+  part-set <part> [--asked "…"] [--words "…"] [--lock on|off] [--from t] [--to t]
+      Change a part: what you asked of it, its sung words (voice tracks), lock it from the producer, where it starts or ends.
+  part-remove <part>
+      Delete one part (and its notes).
+  notes-set <part> <pitch@beat:length…> | --clear
+      Replace a part's notes, written like A4@0:1 C5@1:0.5 (beats from the part's start; /90 after a note sets its loudness). --clear empties it.
+  write-part <part> <what to play…>
+      The AI note writer writes (or rewrites) a part from your words, as "Write" in the part's panel. It uses the AI set in the page.
+  clip-remove <music|clip id>
+      Take a clip off the timeline, like selecting it and pressing Delete (the file stays in Assets).
+  clip-set <music|clip id> [--volume 0-2] [--at t] [--on|--off]
+      Change a clip on the timeline: its volume, where it starts, in or out of Play.
+  take-use <take>
+      Put a finished take on the timeline (it replaces the music there), as Use in Assets.
+  take-remove <take>
+      Delete a take from the list (and from the timeline). Undo puts it back on the timeline, but NOT back in the list; the file stays in WanGP.
+  import --file <path>
+      Bring a video or an audio file into Assets (it is copied into WanGP). Undo takes it out of Assets.
+  place <asset id|take> <time>
+      Put an asset (a video, your audio, a melody) or a take on the timeline at a time, as dragging it there.
+  songs
+      The project files in your Projects/Score folder (.euterpe).
+  save [name] [--force]
+      Save the open song to your projects folder (its title is the file name unless you give one). --force replaces a file this page did not open (the old one stays in _versions).
+  open <name>
+      Open a project from your projects folder (a name from songs, or the start of one). Undo brings back the song that was open.
+  new [title…]
+      Start a new, empty project (same speed, meter and key). Undo brings back the song that was open.
+  undo [steps]
+      Undo, as Ctrl+Z (song edits; render settings and the takes list are not in Undo).
+  redo [steps]
+      Redo, as Ctrl+Shift+Z.
+  make [--style "…"] [--plan "…"] [--dry] [--wait]
+      Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what YuE2 reads is filled (--style/--plan change it) and sent; --dry only shows it.
+  record [--style "…"] [--plan "…"] [--fit] [--dry] [--wait]
+      Record: YuE2 turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first.
+  moment-redo <n> [--style "…"] [--plan "…"] [--dry] [--wait]
+      Redo one moment: YuE2 writes a new tune for it (a WanGP job), and only that section of the sketch changes. A silent moment just goes quiet.
+  foley <from> <to> <what you hear…> [--dry] [--wait]
+      Foley for a stretch of the video (a WanGP job, PrismAudio): it lands in Assets and on the foley row when it is done.
+  jobs [--all]
+      What is working now (Make it, the AI, YuE2 recordings, foley). --all: every WanGP job since it started.
+  job <id>
+      One WanGP job in full (its settings, progress, files, errors).
+  wait [--timeout seconds]
+      Wait until nothing is working (Make it, recordings, foley, the AI), showing progress.
+  stop [job id]
+      Stop: everything that is working (Make it, recordings, foley, the AI), or one WanGP job. Same as the Stop buttons.
+  play
+      Play from the play position (or the marked stretch), as the Play button.
+  pause
+      Pause playback (the next play carries on from there).
+  settings-set [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]
+      Change how YuE2 records. NOT in Undo (as in the page, these are settings, not the song): set them back by hand.

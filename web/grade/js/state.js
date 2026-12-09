@@ -512,7 +512,7 @@ export const store = {
   fromPicture: () => null,
   /** Merge into the view (mode, split, zoom, cx, cy, matte, bg) and redraw. */
   setView: () => {},
-  view: { mode: 'wipe', split: 0.5, zoom: 'fit', cx: 0.5, cy: 0.5, matte: -1 },
+  view: { mode: 'wipe', split: 0.5, zoom: 'fit', cx: 0.5, cy: 0.5, matte: -1, show: 'picture' },
   /** Ask for one redraw on the next animation frame. */
   requestRender: () => {},
   /** Same as requestRender (the name some panels use). */

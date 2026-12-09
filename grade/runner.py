@@ -15,10 +15,10 @@ import threading
 import time
 import uuid
 
-from ..hub import paths
-from . import media, store
+from ..hub import gpu, paths
+from . import masks, mattes, media, store
 
-KINDS = ("frame-edit", "regrade", "hdr-finish")
+KINDS = ("frame-edit", "regrade", "hdr-finish", "mask-click", "mask-follow", "depth")
 _lock = threading.RLock()
 _jobs: dict[str, dict] = {}
 _live = {"api_session": None}   # WanGP's own session, handed over by grade.session(host, api_session)
@@ -84,13 +84,20 @@ def start(kind: str, request: dict) -> dict:
     if kind not in KINDS:
         raise GradeError("Unknown kind of job.")
     with _lock:
-        if current() is not None:
+        running = current()
+        if kind == "mask-click" and running is not None and running["kind"] == "mask-click"                 and running["_request"].get("session") == request.get("session"):
+            if running.get("_taking", True):   # a newer click on the same selection: the waiting job answers it instead
+                running["_request"].update(frame=request["frame"], clicks=request["clicks"])
+                running["_version"] = running.get("_version", 0) + 1
+                return _public(running)
+            running = None                     # that one is just finishing: this click gets its own job, which waits its turn
+        if running is not None:
             raise GradeError("The AI is already working on one job for this page. Wait for it to finish, or stop it.")
         if morpho_busy():
             raise GradeError("Morpho is rendering right now, and the graphics card does one thing at a time. Try again when it has finished.")
         record = {"id": uuid.uuid4().hex[:10], "kind": kind, "state": "queued", "stage": "Waiting", "progress": 0.0, "message": "",
                   "note": "", "result": None, "error": None, "started": time.time(), "finished": None, "seconds": None,
-                  "_stop": False, "_job": None, "_proc": None, "_request": request}
+                  "_stop": False, "_job": None, "_proc": None, "_request": request, "_version": 0, "_taking": True}
         _jobs[record["id"]] = record
         while len(_jobs) > 30:
             _jobs.pop(next(iter(_jobs)))
@@ -103,13 +110,16 @@ def _run(record):
     folder = store.JOBS / record["id"]
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        work = {"frame-edit": _frame_edit, "regrade": _regrade, "hdr-finish": _hdr_finish}[record["kind"]]
+        work = {"frame-edit": _frame_edit, "regrade": _regrade, "hdr-finish": _hdr_finish,
+                "mask-click": _mask_click, "mask-follow": _mask_follow, "depth": _depth}[record["kind"]]
         result = work(record, record["_request"], folder)
         if result is None:
             record.update(state="cancelled", stage="Stopped", message="Stopped. Nothing was changed.")
         else:
             record.update(state="done", stage="Done", progress=1.0, result=result)
-    except (GradeError, media.MediaError, ValueError, FileNotFoundError, PermissionError) as error:
+    except gpu.Stopped:
+        record.update(state="cancelled", stage="Stopped", message="Stopped. Nothing was changed.")
+    except (GradeError, media.MediaError, masks.MaskError, mattes.BundleError, gpu.GpuError, ValueError, FileNotFoundError, PermissionError) as error:
         if record["_stop"]:
             record.update(state="cancelled", stage="Stopped", message="Stopped. Nothing was changed.")
         else:
@@ -333,3 +343,17 @@ def _regrade(record, request, folder):
     return {"file": fixed["file"].replace("\\", "/"), "width": fixed["width"], "height": fixed["height"], "frames": fixed["frames"],
             "seconds": fixed["seconds"], "rendered": str(answer).replace("\\", "/"), "render_size": list(size),
             "rendered_frames": fixed["rendered_frames"], "held": fixed["held"], "audio": fixed["audio"], "colour_hold": fixed.get("colour_hold")}
+
+
+# ---- 4. masks and depth (grade/masks.py does the work; stand-ins in the test sandbox) ----
+
+def _mask_click(record, request, folder):
+    return masks.click_job(record, request)
+
+
+def _mask_follow(record, request, folder):
+    return masks.follow_job(record, request)
+
+
+def _depth(record, request, folder):
+    return masks.depth_job(record, request)

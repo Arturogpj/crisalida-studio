@@ -13,7 +13,7 @@ export function mount(el, store) {
   el.classList.add("pn", "pn-colour");
   fill(el, h("p.pn-quiet", { text: "Loading." }));
   const offs = [];
-  let sliders = [], rows = [], moreOpen = false, moreBuilt = false;
+  let sliders = [], rows = [], skin = null, moreOpen = false, moreBuilt = false;
   try { moreOpen = localStorage.getItem("grade-colour-more") === "1"; } catch (e) { /* */ }
 
   (async () => {
@@ -21,6 +21,9 @@ export function mount(el, store) {
     const L = currentLook(store), ok = p => Number.isFinite(getPath(neutral(), p));
     sliders = FIRST.filter(ok).map(p => bindSlider(store, p, L, { big: true }));
     rows = LISTS.filter(x => x.tab === "colour").map(x => listRow(store, x, L));
+    // Keep skin natural sits at the head of Skin (the first list): whatever the look does, skin keeps its own colour
+    skin = ok("grade.skinKeep") ? bindSlider(store, "grade.skinKeep", L) : null;
+    if (skin) skin.el.classList.add("pn-skinkeep");
     const moreHost = h("div.pn-more-host", { hidden: !moreOpen });
     const moreBtn = h("button.pn-tb.pn-more", { type: "button", "aria-expanded": String(moreOpen), text: moreOpen ? "Fewer controls" : "More controls" });
     const buildMore = () => { if (moreBuilt) return; moreBuilt = true; mountStages(moreHost, store, { inside: true, amount: true, stages: ["grade", "lut"], key: "colour" }); };
@@ -36,12 +39,13 @@ export function mount(el, store) {
     fill(el,
       ...sliders.map(s => s.el),
       h("div.pn-row", { style: { margin: "4px 0 6px" } }, reset),
+      skin ? skin.el : null,
       h("div.rc", rows.map(r => r.el)),
       moreBtn, moreHost,
       helpBar(el, { lines: 2, idle: "Point at anything to see what it does." }));
     if (moreOpen) buildMore();
   })();
 
-  if (store.on) offs.push(store.on("look", () => { const L = currentLook(store); for (const s of sliders) s.refresh(L); for (const r of rows) r.refresh(L); }));
+  if (store.on) offs.push(store.on("look", () => { const L = currentLook(store); for (const s of sliders) s.refresh(L); if (skin) skin.refresh(L); for (const r of rows) r.refresh(L); }));
   return { destroy() { offs.forEach(f => typeof f === "function" && f()); } };
 }

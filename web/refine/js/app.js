@@ -3,6 +3,7 @@ import { get, post, put, del, api, fileUrl, frameUrl, hubJSON, shared } from './
 import { initStage } from './stage.js';
 import { initCompare } from './compare.js';
 import { thingCentre, ago, esc } from './geometry.js';
+import { linkAgent } from './agent.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,8 +31,13 @@ function toast(text, bad = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, bad ? 7000 : 4200);
 }
+// (failures + lastError let the AI link tell the command line what went wrong, in the same words as the toast)
+let failures = 0, lastError = '';
 async function attempt(job, quietOk = true) {
-  try { return await job(); } catch (error) { toast(error.message || String(error), true); if (!quietOk) throw error; return null; }
+  try { return await job(); } catch (error) {
+    failures += 1; lastError = error.message || String(error);
+    toast(lastError, true); if (!quietOk) throw error; return null;
+  }
 }
 const debounce = (fn, ms) => { let t = 0; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const selectedThing = () => (state.sel?.kind === 'thing' ? state.notes?.things.find((t) => t.id === state.sel.id) : null);
@@ -121,7 +127,7 @@ const pushNotes = debounce(() => {
         if (mine) { mine.size = thing.size; mine.trust = thing.trust; mine.name = mine.name.trim() ? mine.name : thing.name; }
       }
     }
-  }).catch((error) => toast(error.message, true));
+  }).catch((error) => { failures += 1; lastError = error.message || String(error); toast(lastError, true); });
 }, 350);
 function commitNotes() {
   pushNotes();
@@ -280,16 +286,21 @@ $('shots').addEventListener('click', (event) => {
 $('shots').addEventListener('change', async (event) => {
   const box = event.target.closest('[data-tick]');
   if (!box) return;
-  const ticked = [...document.querySelectorAll('[data-tick]')].filter((b) => b.checked).map((b) => Number(b.dataset.tick));
+  setTicks([...document.querySelectorAll('[data-tick]')].filter((b) => b.checked).map((b) => Number(b.dataset.tick)));
+});
+async function setTicks(ticked) {
   const data = await attempt(() => put('shots/ticks', { source: state.source.source, ticked }));
   if (data) { state.source = { ...state.source, shots: data.shots }; renderStrip(); renderRender(); markDirty(); }
-});
+  else renderStrip();
+}
 $('howSeg').addEventListener('click', (event) => {
   const b = event.target.closest('[data-how]');
-  if (!b) return;
-  state.how = b.dataset.how;
-  renderStrip(); renderRender(); markDirty();
+  if (b) setHow(b.dataset.how);
 });
+function setHow(how) {
+  state.how = how;
+  renderStrip(); renderRender(); markDirty();
+}
 async function cutHere() {
   if (!state.source) return;
   const data = await attempt(() => post('shots/cut', { source: state.source.source, shot: state.shot, frame: state.frame }));
@@ -484,13 +495,14 @@ function bindDescribe() {
   $('tTrust').addEventListener('input', (event) => { thing.trust = Number(event.target.value); $('tTrustOut').textContent = thing.trust.toFixed(2); });
   $('tTrust').addEventListener('change', () => commitNotes());
   $('tMoves').addEventListener('change', (event) => setMoves(thing, event.target.checked));
-  $('tRemove').addEventListener('click', () => {
-    state.notes.things = state.notes.things.filter((t) => t.id !== thing.id);
-    state.sel = null;
-    commitNotes();
-    renderDescribe();
-    toast(`${thing.name} removed from this shot.`);
-  });
+  $('tRemove').addEventListener('click', () => removeThing(thing));
+}
+function removeThing(thing) {
+  state.notes.things = state.notes.things.filter((t) => t.id !== thing.id);
+  state.sel = null;
+  commitNotes();
+  renderDescribe();
+  toast(`${thing.name} removed from this shot.`);
 }
 const renderDescribeSoon = debounce(() => {
   const active = document.activeElement;
@@ -539,30 +551,35 @@ function renderQuality() {
     '<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Refine a still</span></div>' +
     '<p class="p small">To refine a picture instead of a video, drop it in step 1 or choose it here. It becomes a short still clip; the refined picture is also saved as a PNG in WanGP\'s outputs folder.</p>' +
     '<label class="tb" tabindex="0" id="qStillPick">Choose a picture<input type="file" id="qStill" accept="image/*" hidden></label></div>';
-  $('sizeSeg')?.addEventListener('click', async (event) => {
+  $('sizeSeg')?.addEventListener('click', (event) => {
     const b = event.target.closest('[data-size]');
-    if (!b) return;
-    state.size = b.dataset.size;
-    await loadLayout();
-    stage.drawOverlay();
-    renderQuality(); renderRender(); renderSums(); markDirty();
+    if (b) setSize(b.dataset.size);
   });
   $('qTiles').addEventListener('change', (e) => saveSettings({ tiles: e.target.value }));
   $('qPhase1').addEventListener('change', (e) => saveSettings({ phase1: e.target.value }));
   const keyOpen = (label, input) => $(label).addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $(input).click(); } });
   keyOpen('qRefPick', 'qRef');
   keyOpen('qStillPick', 'qStill');
-  $('qRef').addEventListener('change', async (event) => {
+  $('qRef').addEventListener('change', (event) => {
     const file = event.target.files[0];
-    if (!file) return;
-    const s2 = await attempt(() => post('settings/reference', file, { name: file.name }));
-    if (s2) { state.settings = s2; renderQuality(); toast('Face reference set. It is used on every Refine Details render from WanGP\'s form until you remove it.'); }
+    if (file) setReference(file);
   });
-  $('qRefOff')?.addEventListener('click', async () => {
-    const s2 = await attempt(() => del('settings/reference'));
-    if (s2) { state.settings = s2; renderQuality(); toast('Face reference removed.'); }
-  });
+  $('qRefOff')?.addEventListener('click', removeReference);
   $('qStill').addEventListener('change', (event) => { const f = event.target.files[0]; if (f) uploadSource(f); });
+}
+async function setSize(size) {
+  state.size = size;
+  await loadLayout();
+  stage.drawOverlay();
+  renderQuality(); renderRender(); renderSums(); markDirty();
+}
+async function setReference(file) {
+  const s2 = await attempt(() => post('settings/reference', file, { name: file.name }));
+  if (s2) { state.settings = s2; renderQuality(); toast('Face reference set. It is used on every Refine Details render from WanGP\'s form until you remove it.'); }
+}
+async function removeReference() {
+  const s2 = await attempt(() => del('settings/reference'));
+  if (s2) { state.settings = s2; renderQuality(); toast('Face reference removed.'); }
 }
 async function saveSettings(change) {
   const s = await attempt(() => put('settings', change));
@@ -625,11 +642,12 @@ async function startRender() {
   if (!state.source) { toast('Put your video in step 1 first.'); return; }
   await saving;
   const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how }));
-  if (!data) return;
+  if (!data) return null;
   state.job = data;
   openStep(5);
   renderRender(); renderSums();
   poll();
+  return data;
 }
 async function stopRender() {
   await attempt(() => post('stop', { id: state.job?.id }));
@@ -891,3 +909,12 @@ async function boot() {
   }
 }
 boot();
+
+// ---------- the AI link: `crisalida refine <command>` runs here, through the same functions as the buttons ----------
+linkAgent({
+  state, stage, toast, openStep, renderDescribe, renderSums, renderStrip, renderRender, renderQuality, commitNotes, markDirty,
+  loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setHow, setTicks, cutHere, joinBefore,
+  addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
+  setView, showCompare, setProjectName, save, openProjectText,
+  saving: () => saving, failures: () => failures, lastError: () => lastError,
+});

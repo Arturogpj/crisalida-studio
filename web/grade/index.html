@@ -13,6 +13,7 @@
 <script src="./js/mp4.js"></script>
 <script type="module" src="../shared/help.js"></script>
 <script type="module" src="./js/app.js"></script>
+<script type="module" src="./js/agent.js"></script>
 </head>
 <body>
 <div class="cr-grain" aria-hidden="true"></div>
@@ -27,6 +28,9 @@
   <span class="project" id="projectName" title="Project">Untitled</span>
   <span class="dirty" id="dirty" hidden>not saved</span>
   <nav class="actions" aria-label="Project">
+    <button class="tb" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button class="tb" type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+    <span class="rule" aria-hidden="true"></span>
     <button class="tb" type="button" id="openBtn" title="Open a project, a clip or a picture (Ctrl+O)">Open</button>
     <button class="tb" type="button" id="saveBtn" title="Save the project (Ctrl+S)">Save project</button>
     <crisalida-help tool="grade" inline size="36"></crisalida-help>
@@ -34,8 +38,14 @@
 </header>
 
 <main class="work">
+  <aside class="lay" id="layersCol" aria-label="Layers"></aside>
   <section class="stagecol" aria-label="Picture">
     <div class="viewbar">
+      <div class="seg" id="showSeg" role="radiogroup" aria-label="What the picture shows">
+        <button type="button" role="radio" data-show="picture" aria-checked="true" title="The graded picture">Picture</button>
+        <button type="button" role="radio" data-show="depth" aria-checked="false" title="How far away everything is: near is white, far is black (D)">Depth</button>
+        <button type="button" role="radio" data-show="selection" aria-checked="false" title="What the chosen layer takes, the rest dimmed (S)">Selection</button>
+      </div>
       <div class="seg" id="viewSeg" role="radiogroup" aria-label="How to compare">
         <button type="button" role="radio" data-mode="wipe" aria-checked="true" title="Before on the left, after on the right. Drag the gold line.">Wipe</button>
         <button type="button" role="radio" data-mode="side" aria-checked="false">Side by side</button>
@@ -49,10 +59,6 @@
         <span class="zoom" id="zoomLabel" aria-live="off"></span>
       </div>
       <p class="say" id="sayLine" aria-live="polite"></p>
-      <div class="undo">
-        <button class="tb" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
-        <button class="tb" type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
-      </div>
     </div>
 
     <div class="picrow">
@@ -63,6 +69,8 @@
       <div class="wipe" id="wipe" role="slider" tabindex="0" aria-label="Wipe: drag, or Left and Right" aria-valuemin="0" aria-valuemax="100" hidden></div>
       <span class="ptag" id="tagBefore" hidden>Before</span>
       <span class="ptag" id="tagAfter" hidden>After</span>
+      <p class="viewnote" id="viewNote" hidden></p>
+      <div class="depthkey" id="depthKey" hidden aria-hidden="true"><span>Near</span><i></i><span>Far</span></div>
 
       <div class="empty" id="empty">
         <div class="empty-txt">
@@ -109,6 +117,8 @@
       <span class="fr" id="frameLabel">frame 1 of 1</span>
     </div>
 
+    <div class="mylooks" id="myLooks" hidden></div>
+
     <div class="strip" id="strip" hidden>
       <div class="strip-head">
         <span class="cr-cap" id="shotCount">1 shot</span>
@@ -140,16 +150,19 @@
 
   <aside class="side" id="side" aria-label="The look">
     <p class="locked" id="lockLine" hidden>The look is locked while the video is being saved, so the video gets exactly the look you chose.</p>
-    <div class="tabs seg" role="tablist" aria-label="Ways to change the look" id="tabs">
-      <button type="button" role="tab" id="tab-film" data-tab="film" aria-selected="true" aria-controls="panel-film" title="What kind of film it is: camera, film, lens, grain">Film</button>
-      <button type="button" role="tab" id="tab-colour" data-tab="colour" aria-selected="false" aria-controls="panel-colour" title="Brightness, contrast, warmth, colour wheels, curves">Colour</button>
-      <button type="button" role="tab" id="tab-things" data-tab="things" aria-selected="false" aria-controls="panel-things" title="Change only one part of the picture: skin, sky, greens, a colour, an area">Masks</button>
+    <div class="lhead" id="layerHead" hidden></div>
+    <div class="tabs seg" role="tablist" aria-label="Settings of the chosen layer" id="tabs">
+      <button type="button" role="tab" id="tab-sel" data-tab="sel" aria-selected="false" aria-controls="panel-part" title="What this layer takes: pick it again, its edge, its distances" hidden>Selection</button>
+      <button type="button" role="tab" id="tab-colour" data-tab="colour" aria-selected="true" aria-controls="panel-colour" title="Brightness, contrast, warmth, colour">Colour</button>
+      <button type="button" role="tab" id="tab-film" data-tab="film" aria-selected="false" aria-controls="panel-film" title="What kind of film it is: presets, camera, film, lens, grain">Film</button>
+      <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-selected="false" aria-controls="panel-fx" title="Effects: fog, lens blur and more, as cards">Effects</button>
       <button type="button" role="tab" id="tab-match" data-tab="match" aria-selected="false" aria-controls="panel-match" title="Redo the shot with the AI">AI</button>
     </div>
-    <div class="tabbody" role="tabpanel" id="panel-film" aria-labelledby="tab-film"></div>
-    <div class="tabbody" role="tabpanel" id="panel-colour" aria-labelledby="tab-colour" hidden></div>
-    <div class="tabbody" role="tabpanel" id="panel-things" aria-labelledby="tab-things" hidden></div>
+    <div class="tabbody" role="tabpanel" id="panel-colour" aria-labelledby="tab-colour"></div>
+    <div class="tabbody" role="tabpanel" id="panel-film" aria-labelledby="tab-film" hidden></div>
+    <div class="tabbody" role="tabpanel" id="panel-fx" aria-labelledby="tab-fx" hidden></div>
     <div class="tabbody" role="tabpanel" id="panel-match" aria-labelledby="tab-match" hidden></div>
+    <div class="tabbody" role="tabpanel" id="panel-part" hidden></div>
     <div id="panel-looks" hidden></div>
   </aside>
 </main>
@@ -185,6 +198,18 @@
     <div class="dlg-row">
       <button class="cr-btn" value="save" id="saveGo">Save</button>
       <button class="tb" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="maskDlg" aria-label="A mask is not loaded">
+  <form method="dialog">
+    <p class="cr-cap dlg-title">A mask is not loaded</p>
+    <p class="dlg-note">This look has a part whose mask is not loaded. Save without it, or start WanGP first.</p>
+    <p class="dlg-note" id="maskDlgParts"></p>
+    <div class="dlg-row">
+      <button class="cr-btn" value="save" id="maskDlgSave">Save without it</button>
+      <button class="tb" value="cancel">Cancel</button>
     </div>
   </form>
 </dialog>

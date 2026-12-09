@@ -1,0 +1,162 @@
+LOOK
+  crisalida script status
+      What is open: script, unsaved changes, prompts, the open prompt, WanGP, anything running.
+  crisalida script scenes
+      Every scene with its line range and how many prompts it has.
+  crisalida script lines [12-40] [--scene N]
+      The script, line by line, with numbers and line types.
+  crisalida script find <words>
+      Script lines that contain the words.
+  crisalida script prompts [--scene N]
+      Every prompt: handle, name, scene, versions, takes, linked lines.
+  crisalida script prompt show <P>
+      One prompt in full: its lines, notes, versions, cards, wires and takes.
+  crisalida script prompt text <P> [v2]
+      The prompt text of a version (the active one unless you name another).
+  crisalida script cards <P>
+      The cards on a prompt's canvas and what each is plugged into.
+  crisalida script canvas <P>
+      The canvas exactly as Marty reads it, with the reference numbers WanGP will use.
+  crisalida script takes [P]
+      Takes of one prompt (or every prompt): state, version, preset, length, seed, file.
+  crisalida script thread <P> [v2] [--last 6]
+      Marty's conversation on a version: what you asked, what he did, check results.
+
+SCRIPT
+  crisalida script line add <after-line|0|end> <type> <text…>
+      Add one script line after a line number (0 = at the top, end = at the bottom).
+  crisalida script line set <n> <text…> --yes
+      Replace the words of one script line (Ctrl+Z in the script undoes it).
+  crisalida script line type <n> <type>
+      Change what a line is (scene, action, character, dialogue, parenthetical, transition).
+  crisalida script line remove <n|a-b> --yes
+      Remove script lines (Ctrl+Z in the script undoes it).
+
+PROMPTS
+  crisalida script open <P> [v2]
+      Open a prompt in the studio (and switch to a version).
+  crisalida script close
+      Leave the studio and go back to the screenplay.
+  crisalida script prompt new [--lines 12-18] [--name "…"] [--notes "…"] [--duration 8] [--open]
+      Make a prompt: linked to script lines, or loose when no lines are given.
+  crisalida script prompt set <P> [--name "…"] [--notes "…"] [--dialogue "…"] [--duration 8|auto]
+      Rename a prompt, or set its notes, dialogue or wanted duration.
+  crisalida script prompt relink <P> --lines 12-18
+      Point a prompt at other script lines (inside one scene).
+  crisalida script prompt duplicate <P> [--name "…"]
+      A full copy: cards, wires, versions and notes (takes stay with the original).
+  crisalida script prompt remix <P> [--cards "Mara,#3"|all] [--text-from v2|--text "…"] [--name "…"] [--notes "…"] [--loose|--lines 12-18] [--open]
+      A NEW prompt that takes only what you name from another: chosen cards (with what is plugged into them and their wires), optionally a version's text. Everything else stays behind.
+  crisalida script prompt delete <P> --yes
+      Delete a prompt with its canvas and versions. Its takes stay on your WanGP box.
+
+VERSIONS
+  crisalida script version add <P> --text "…" | --text-file path | --text -
+      Add a new version with your own text and switch to it.
+  crisalida script version set <P> [v2] --text "…" --yes
+      Replace a version's text. The old wording is kept on the version (`version undo`).
+  crisalida script version use <P> <v2>
+      Make a version the active one (what Generate and Refine work on).
+  crisalida script version rate <P> [v2] <0-5>
+      Give a version stars.
+  crisalida script version note <P> [v2] <note…>
+      Write the note on a version.
+  crisalida script version undo <P> [v2]
+      Put a version's previous wording back (run it again to redo).
+  crisalida script version delete <P> <v2> --yes
+      Delete a version. Its takes stay listed.
+
+CARDS
+  crisalida script card add <P> <image|video|audio|note|character|environment> [--file path] [--name "…"] [--note "…"] [--wire scene:composition | --wire "Mara:look"]
+      Add a card. Media cards take --file; character / environment take --name and bring their bible pictures and voices, already wired.
+  crisalida script card set <P> <card> [--name "…"] [--note "…"] [--voice-note "…"]
+      Rename a card or write what it is. On a character / environment the note is the bible description.
+  crisalida script card on <P> <card>
+      Switch a card back on.
+  crisalida script card off <P> <card>
+      Switch a card off: it stays on the canvas, but Marty and WanGP ignore it.
+  crisalida script card wire <P> <card> <scene|other card> [socket]
+      Plug a card into the scene card (characters, environment, composition, camera, score, guided, continue, notes) or into another card (look, voice).
+  crisalida script card unwire <P> <card> [scene|other card] [socket]
+      Cut a card's wires (all of them, or only the one you name).
+  crisalida script card copy <P> <card> <to P>
+      Copy one card into another prompt (unwired).
+  crisalida script card remove <P> <card>
+      Take a card off the canvas (`undo` brings it back).
+  crisalida script tidy <P>
+      Line the cards up in a row above the scene card (same as the Tidy button).
+  crisalida script undo <P>
+      Undo the last canvas change on a prompt.
+  crisalida script redo <P>
+      Redo the canvas change you just undid.
+
+MARTY
+  crisalida script craft <P> [direction…] [--quiet]
+      Marty writes a new version from the scene and the canvas (the Craft Prompt button).
+  crisalida script refine <P> <what to change…> [--new | --yes] [--version v2] [--quiet]
+      Marty rewrites the prompt with your note. --new lands in a new version; without it he overwrites the version (no undo), which needs --yes.
+  crisalida script fix <P> <the one thing to fix…> [--new | --yes] [--version v2] [--quiet]
+      A surgical pass: Marty changes only what you name and leaves every other word alone.
+  crisalida script check <P> [v2]
+      Marty reads the prompt against the scene and the canvas and lists real problems. Nothing is rewritten.
+  crisalida script ask <P> <question…>
+      Ask Marty about a prompt (he sees the scene, the canvas and the prompt). Nothing is rewritten.
+
+RENDERS
+  crisalida script generate <P> [--version v2] [--preset "name"] [--seed 123] [--length 121|5s] [--force] --yes
+      Render a take on your WanGP. Without --yes it only says what it would render (it uses your GPU).
+  crisalida script wait [P] [--timeout 1800]
+      Wait until Marty and the renders are done (for one prompt, or everything), reporting progress.
+  crisalida script take show <P> <t3>
+      One take in full: settings, seed, the exact prompt it was rendered from, file link.
+  crisalida script take rate <P> <t3> <0-5>
+      Give a take stars.
+  crisalida script take note <P> <t3> <note…>
+      Write the note on a take.
+  crisalida script take cancel <P> <t3>
+      Stop a take that is waiting or rendering (it stays in the list as cancelled).
+  crisalida script take delete <P> <t3> --yes
+      Remove a take from the list (a live one is stopped first). The file stays in WanGP's outputs.
+  crisalida script take to-canvas <P> <t3> [--wire scene:continue]
+      Put a finished take on the canvas as a video card (e.g. to continue from it).
+
+PRESETS
+  crisalida script presets
+      Your render presets (▸ = the one Generate uses).
+  crisalida script preset show <name>
+      Every setting of one preset.
+  crisalida script preset use <name>
+      Choose the preset Generate uses.
+  crisalida script preset copy <name> --name "new name"
+      Copy a preset under a new name (change the copy with `preset set`).
+  crisalida script preset set <name> key=value [key=value…]
+      Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720).
+  crisalida script preset lora <name> --lora "<part of its file name>" --strength 0.25
+      Change the strength of one LoRA a preset already has (WanGP strength text, e.g. 0.25 or 0.7;0.4).
+
+BIBLE
+  crisalida script bible [name]
+      The production bible: characters and places, their description, pictures and voices.
+  crisalida script bible describe <character|place> <name> --text "…" [--yes]
+      Write a character's or a place's description (replacing an existing one needs --yes).
+
+APP
+  crisalida script scripts
+      Your projects in the Projects folder on this computer (▸ = the one open here).
+  crisalida script script open <name> [--save | --discard]
+      Switch to another project from the Projects folder. With unsaved changes you must say --save or --discard.
+  crisalida script save
+      Save to the project file (same as Ctrl+S). A new project is named from its title page.
+  crisalida script wangp
+      Is your WanGP reachable right now?
+  crisalida script model [chat <id> | craft <id|same>]
+      Show which AI models Marty uses, or change one (keys are never touched from here).
+  crisalida script theme <dark|light>
+      Switch the app between dark and light.
+
+HANDLES
+  Prompt   P05 · or P01@3 when two scenes both have a Prompt 01 (3 = scene number, 0 = no scene) · or its name · or `here` (the open one)
+  Version  v2 (left out = the active one)
+  Card     its name, or #3 from `crisalida script cards P05`
+  Take     t4 from `crisalida script takes P05`
+  Anything that deletes or overwrites needs --yes. `generate` without --yes only shows the plan.

@@ -1,0 +1,45 @@
+{
+  "about": "Numbers of the mask and depth jobs (grade/masks.py). Model files are relative to WanGP's ckpts folder; they are checked before any model is built, because the builders can download.",
+  "mask_long_side": 960,
+  "depth_long_side": 512,
+  "piece_frames": 240,
+  "box_threshold": 8,
+  "max_sessions": 8,
+  "process_id": "crisalida_masks",
+  "process_name": "Crisalida masks",
+  "sam": {
+    "files": ["mask/sam_vit_h_4b8939_fp16.safetensors"],
+    "model_type": "vit_h",
+    "multimask": true,
+    "need_gb": 4.0,
+    "idle_seconds": 300,
+    "work_long_side": 1280
+  },
+  "matanyone": {
+    "files": ["mask/config.json", "mask/matanyone.safetensors"],
+    "config": "mask/config.json",
+    "weights": "mask/matanyone.safetensors",
+    "need_gb": 4.0,
+    "warmup": 10
+  },
+  "depth": {
+    "files": ["depth/depth_anything_v2_vitl.pth"],
+    "weights": "depth/depth_anything_v2_vitl.pth",
+    "variant": "vitl",
+    "input_size": 518,
+    "need_gb": 3.0,
+    "low_percent": 2,
+    "high_percent": 98,
+    "sample_every": 4,
+    "ema": 0.5
+  },
+  "standin": {
+    "disc_share": 0.12,
+    "move_px": 2,
+    "seconds_per_frame": 0.02,
+    "ellipse_y": 0.55,
+    "ellipse_w": 0.18,
+    "ellipse_h": 0.3,
+    "ellipse_near": 10.0
+  }
+}

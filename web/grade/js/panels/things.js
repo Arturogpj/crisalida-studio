@@ -1,96 +1,313 @@
-// panels/things.js: "Change only one part of the picture". Add skin, sky, greens, a colour picked on the picture, or an oval
-// area; each thing has its own six changes, a switch, "Show what is selected" (the engine's matte view), and a folded
-// "Fine tune the selection" (colour range, edge, everything else, the oval). Picking and the oval happen on the picture,
-// in an overlay over the engine's canvas (store.overlay, or our own layer when the page has none).
-import { h, fill, currentLook, explainReady, setLive, commit, edit, pictureLayer, rgbToOklch, oklchToRgb, rgbCss, clamp, visible, ctl, helpBar } from "./ui.js";
-import { bindSlider } from "./slider.js";
-import { newThing, newShape, THING_ADJ, THING_KEY, THING_SHAPE, MAX_THINGS, THING_PRESETS } from "../look.js";
+// panels/things.js: the LEFT column, the layers of the shot (docs/PLAN-layers.md). Like adjustment layers: the list goes from
+// near (top) to far (bottom), "Whole shot" (the shot's look) is always at the bottom. Each row: an eye, the name (click to change
+// the layer on the right, double-click to rename, drag to change the order), and delete. A part picked inside another part sits
+// indented under it. "+ Add" opens the ways to make a layer: with the AI (click a person or thing, Behind this, By distance) or
+// by colour and shape (skin, sky, greens, a picked colour, an oval area).
+// The tools that work on the picture live here too and are shared with the right side (layer.js) as store.layerTools:
+// picking a colour, the oval, and click mode (click a person, the AI finds it on this frame; Done follows it through the shot).
+// Data: look.things in the order they are applied (things[0] first, right after the whole shot); see look.js.
+import { h, fill, currentLook, explainReady, setLive, commit, edit, pictureLayer, rgbToOklch, clamp, helpBar, mod } from "./ui.js";
+import { newThing, newRange, BEHIND_RANGE, THING_SHAPE, MAX_THINGS, THING_PRESETS, AI_FEATHER, AI_EDGE, depthIn, partOn, groupOf, moveGroup, reorderSiblings, siblings, removeGroup } from "../look.js";
+import * as JOBS from "./maskjobs.js";
 
-const ADDS = [["skin", "Skin"], ["sky", "Sky"], ["greens", "Greens"], ["key", "Pick a colour"], ["area", "An area"]];
-const KEYED = ["skin", "sky", "greens", "key"];
+const ADD_AI = [
+  ["ai", "Click a person or thing", "Click a person or a thing on the picture. The AI finds its outline and follows it through the shot. Click inside a part to make a part inside it."],
+  ["behind", "Behind this", "A new layer with everything farther away than the chosen part, without the part itself."],
+  ["depth", "By distance", "The far part of the shot, or the near part, from the distances the AI works out."],
+];
+const ADD_PLAIN = [
+  ["skin", "Skin", "Finds the skin in the picture, so you can change faces and hands only."],
+  ["sky", "Sky", "Finds the sky, so you can change it without touching the rest."],
+  ["greens", "Greens", "Finds grass, leaves and trees."],
+  ["key", "Pick a colour", "Click a colour on the picture: every part with that colour is selected."],
+  ["area", "An area", "An oval you place and size on the picture. Only what is inside changes."],
+];
+const KIND_WORD = { skin: "by its colour", sky: "by its colour", greens: "by their colour", key: "by its colour", area: "an oval area", mask: "found by the AI", depth: "by distance" };
+const FULL = `Up to ${MAX_THINGS} layers. Delete one to add another.`;
 
 export function mount(el, store) {
-  el.classList.add("pn", "pn-things");
+  el.classList.add("pn", "lc");
   const offs = [];
-  let sig = null, bindings = [], matte = -1, ovalFor = -1, pick = null, oval = null;
-  let cur;   // the id of the part being edited: its card is open, every other card is folded to its name
+  let sig = "", pick = null, oval = null, ovalFor = null, renaming = null, drag = null, aiState = null;
 
-  const ADD_HELP = { skin: "Finds the skin in the picture, so you can change faces and hands only.", sky: "Finds the sky, so you can change it without touching the rest.", greens: "Finds grass, leaves and trees.", key: "Click a colour on the picture: every part with that colour is selected.", area: "An oval you place and size on the picture. Only what is inside changes." };
-  const addBtns = ADDS.map(([k, t]) => h("button.pn-add", { type: "button", text: t, "data-k": k, "data-help": ADD_HELP[k] || "", "data-help-label": "Add: " + t, on: { click: () => add(k) } }));
-  const ai = h("button.pn-add.ai", { type: "button", disabled: true, text: "A part found by the AI", title: "Needs a model that is not on this PC yet" });
-  const listHost = h("div");
-  const note = h("p.pn-quiet", { hidden: true });
-  fill(el, 
-    helpBar(el, { lines: 2 }),
-    h("p.pn-intro", { text: "Change only one part of the picture: the skin, the sky, the greens, one colour, or an area you draw." }),
-    h("div.pn-adds", addBtns, ai),
-    h("p.pn-note", { style: { margin: "-2px 0 4px" }, text: "Finding a part with the AI needs a model that is not on this PC yet." }),
-    h("p.pn-note", { text: "To light only a face: add Skin, then in Fine tune the selection, keep it inside an oval around the face." }),
-    note, listHost);
+  // ---- the column: head with + Add, the add menu, a note, the list, the help line
+  const addBtn = h("button.lc-addbtn", { type: "button", "aria-expanded": "false", "aria-haspopup": "true", text: "Add",
+    "data-help": "Adds a layer: a person or thing the AI finds, what is behind it, the far part of the shot, skin, sky, greens, a colour or an area.", "data-help-label": "Add a layer",
+    on: { click: e => { e.stopPropagation(); menuOpen(!menuShown()); } } });
+  const menu = h("div.lc-menu", { hidden: true, role: "menu" });
+  const note = h("p.lc-note", { hidden: true });
+  const list = h("ul.lc-list", { "aria-label": "Layers, near on top" });
+  const empty = h("p.lc-empty", { text: "Open a clip or a picture first." });
+  const help = helpBar(el, { lines: 2, idle: "Point at a layer to see what you can do with it." });
+  fill(el, h("div.lc-head", h("span.cr-cap.lc-title", { text: "Layers" }), addBtn), menu, note, empty, list, help);
 
   function say(t) { note.textContent = t || ""; note.hidden = !t; }
-  function things() { return currentLook(store).things; }
+  const things = () => currentLook(store).things;
+  const nameOf = (t, i) => (t && t.name) || "Part " + ((i | 0) + 1);
+  const chosen = () => { const T = things(); return T.find(t => t.id === store.layer) || null; };
+  /** The chosen layer when it is a person or thing the AI follows: Skin, Sky, a colour or an area added now go inside it. */
+  const partChosen = () => { const t = chosen(); return t && t.mask && t.mask.type === "ai" ? t : null; };
+  const choose = (id, fresh) => { if (store.chooseLayer) store.chooseLayer(id || null, !!fresh); };
 
-  // ---- adding ----
+  // ---- the add menu
+  function menuShown() { return !menu.hidden; }
+  function menuOpen(on) {
+    if (on) buildMenu();
+    menu.hidden = !on; addBtn.setAttribute("aria-expanded", String(on));
+    if (on) { const b = menu.querySelector("button:not([disabled])"); if (b) b.focus(); }
+  }
+  function buildMenu() {
+    const T = things(), full = T.length >= MAX_THINGS, s = aiState || {}, cur = chosen();
+    const canBehind = !!(cur && cur.mask && cur.mask.type === "ai" && cur.mask.ref);
+    // why a choice is off: said once for the group (no WanGP, the list is full), else under the one choice
+    const item = ([k, text, line], dis, why) => h("button.lc-item", { type: "button", role: "menuitem", disabled: dis, title: dis && why ? why : "", "data-k": k, "data-help": line, "data-help-label": "Add: " + text,
+      on: { click: () => { menuOpen(false); add(k); } } }, h("span", { text }), dis && why ? h("span.lc-why", { text: why }) : null);
+    const noHub = !s.click && !s.depth;
+    const ai = ADD_AI.map(a => {
+      if (a[0] === "ai") return item(a, full || !s.click, full || noHub ? "" : !s.click ? JOBS.why(s) : "");
+      if (a[0] === "depth") return item(a, full || !s.depth, full || noHub ? "" : !s.depth ? JOBS.why(s) : "");
+      return item(a, full || !canBehind || !s.depth, full || noHub ? "" : !canBehind ? "Choose a part you clicked first." : !s.depth ? JOBS.why(s) : "");
+    });
+    const plain = ADD_PLAIN.map(a => item(a, full, ""));
+    fill(menu, full ? h("p.lc-mnote", { text: FULL }) : null, h("p.lc-mcap", { text: "With the AI" }), !full && noHub ? h("p.lc-mnote", { text: JOBS.why(s) }) : null, ai,
+      h("p.lc-mcap", { text: "By colour or shape" }), partChosen() && !full ? h("p.lc-mnote", { text: `These go inside ${partChosen().name || "the chosen layer"}. Choose Whole shot for the whole picture.` }) : null, plain);
+  }
+  document.addEventListener("pointerdown", e => { if (menuShown() && !menu.contains(e.target) && e.target !== addBtn) menuOpen(false); }, true);
+  menu.addEventListener("keydown", e => {
+    const bs = [...menu.querySelectorAll("button:not([disabled])")], i = bs.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); menuOpen(false); addBtn.focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length]; if (n) n.focus(); }
+  });
+  async function refreshAi(fresh) { aiState = await JOBS.status(fresh); if (menuShown()) buildMenu(); render(false); }
+
+  // ---- adding
   function add(kind) {
-    if (things().length >= MAX_THINGS) { say(`Up to ${MAX_THINGS} parts at once. Remove one to add another.`); return; }
+    if (things().length >= MAX_THINGS) { say(FULL); return; }
+    if (kind === "ai") { startClick(null); return; }
+    if (kind === "behind") { addBehind(); return; }
+    if (kind === "depth") { addDepth(); return; }
     if (kind === "key") { startPick(null); return; }
     const T = newThing(kind, kind + "-" + Date.now().toString(36));
     if (kind === "area") T.name = "Area";
-    edit(store, L => { L.things.push(T); }, "Add " + (THING_PRESETS[kind] ? THING_PRESETS[kind].name : kind));
-    cur = T.id;
-    say("");
-    render(true);
-    showCur();
-    if (kind === "area") setOval(things().length - 1);
+    // with a person or thing chosen, the new one sits inside it (owner, 9 Dec: Skin on the chosen man is his skin only). Not inside a
+    // colour layer (a new layer is chosen as it is made: Skin then Sky would nest). "Whole shot" chosen: the whole picture.
+    const cur = partChosen(); if (cur) T.parent = cur.id;
+    edit(store, L => { L.things.push(T); if (T.parent) L.things = moveGroup(L.things, T.id, null); }, "Add " + (THING_PRESETS[kind] ? THING_PRESETS[kind].name : kind));
+    say(cur ? `It sits inside ${cur.name || "the chosen layer"}: only what is inside it changes.` : ""); choose(T.id, true);
+    if (kind === "area") setOval(T.id);
   }
-  function remove(i) {
-    if (matte === i) setMatte(-1);
-    if (ovalFor === i) setOval(-1);
-    edit(store, L => { L.things.splice(i, 1); }, "Remove a part");
-    if (matte > i) matte--; if (ovalFor > i) ovalFor--;
-    render(true);
+  function addDepth() {
+    const T = newThing("depth", "depth-" + Date.now().toString(36));
+    T.name = "Background"; T.mask = { type: "depth", ref: "m-depth" }; T.range = newRange(); T.feather = 0.2;
+    // far things are applied first: a far layer goes under the layers of their own
+    edit(store, L => { L.things.unshift(T); }, "Add By distance");
+    say(JOBS.shotHasDepth(store) ? "" : "This shot has no distances yet. They are worked out when WanGP is running.");
+    choose(T.id, true);
+  }
+  function addBehind() {
+    const cur = chosen(); if (!cur || !cur.mask || cur.mask.type !== "ai") { say("Choose a part you clicked first, then add Behind this."); return; }
+    const T = newThing("depth", "behind-" + Date.now().toString(36));
+    T.name = "Behind " + (cur.name || "it"); T.mask = { type: "depth", ref: "m-depth" }; T.behind = cur.id; T.feather = 0;
+    T.range = Object.assign(newRange(), BEHIND_RANGE);
+    // under the part it is behind (applied before it): a layer of its own, even when the part sits inside another one
+    edit(store, L => {
+      let top = L.things.find(t => t.id === cur.id); while (top && top.parent) top = L.things.find(t => t.id === top.parent);
+      const at = Math.max(0, L.things.findIndex(t => t.id === (top ? top.id : cur.id)));
+      L.things.splice(at, 0, T);
+    }, "Add Behind this");
+    say(JOBS.shotHasDepth(store) ? "" : "This shot has no distances yet. They are worked out when WanGP is running.");
+    choose(T.id, true);
+  }
+  /** A new top layer moves down among the other layers of their own by how far it is (far ones under near ones). */
+  async function placeByDistance(id) {
+    if (!store.mattes || !store.mattes.depth()) return;
+    const f = store.frame | 0, L0 = store.look(), me = L0.things.find(t => t.id === id); if (!me || me.parent) return;
+    const mine = await store.mattes.farnessOf(L0, id, f); if (mine == null) return;
+    const tops = L0.things.filter(t => !t.parent && t.id !== id);
+    let before = null;
+    for (const t of tops) {   // in the order they are applied: far first
+      let d = null;
+      if (t.mask && t.mask.type === "ai") d = await store.mattes.farnessOf(L0, t.id, f);
+      else if (t.mask && t.mask.type === "depth" && !t.behind && t.range) d = t.range.near;
+      if (d != null && d < mine) { before = t.id; break; }   // the first layer nearer than this one: go under it
+    }
+    if (!before) return;
+    edit(store, L => { L.things = moveGroup(L.things, id, before); }, "Put the layer in order of distance");
   }
 
-  // ---- the matte view ----
-  function setMatte(i) {
-    matte = i;
-    try {
-      if (typeof store.setView === "function" && store.overlay) store.setView({ matte: i });      // the page's viewer: merges and redraws
-      else if (store.engine && store.engine.setView) { store.engine.setView({ matte: i }); if (!store.playing && store.engine.render) store.engine.render({ frame: store.frame | 0, still: true }); }
-    } catch (e) { console.warn(e); }
-    for (const b of el.querySelectorAll("[data-matte]")) b.setAttribute("aria-pressed", String(+b.dataset.matte === matte));
+  // ---- removing, hiding, renaming, order
+  function remove(id) {
+    const T = things(), i = T.findIndex(t => t.id === id); if (i < 0) return;
+    const after = removeGroup(T, id), gone = T.filter(t => !after.some(a => a.id === t.id));
+    for (const g of gone) {
+      if (clk && clk.id === g.id) stopClick(true);
+      JOBS.stop("follow:" + g.id); if (store.mattes) store.mattes.setPending(g.id, null);
+      if (ovalFor === g.id) setOval(null);
+    }
+    edit(store, L => { L.things = removeGroup(L.things, id); }, gone.length > 1 ? "Delete layers" : "Delete a layer");
+    if (gone.length > 1) say(`Deleted ${nameOf(T[i], i)} and ${gone.length - 1} layer${gone.length > 2 ? "s" : ""} that went with it. Ctrl+Z brings them back.`);
+    else say("");
+  }
+  function toggle(id) {
+    const t = things().find(x => x.id === id); if (!t) return;
+    edit(store, L => { const x = L.things.find(z => z.id === id); if (x) x.on = !x.on; }, t.on ? "Hide a layer" : "Show a layer");
+  }
+  function rename(id, name) {
+    const v = String(name || "").trim().slice(0, 60); if (!v) return;
+    edit(store, L => { const x = L.things.find(z => z.id === id); if (x) x.name = v; }, "Rename a layer");
+  }
+  /** Move a layer one place up (+1, nearer) or down (-1) among the layers of its level. */
+  function nudge(id, dir) {
+    const T = things(), t = T.find(x => x.id === id); if (!t) return;
+    const ids = siblings(T, t.parent || null), i = ids.indexOf(id), j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    edit(store, L => { L.things = reorderSiblings(L.things, t.parent || null, ids); }, "Change the order of the layers");
+  }
+  function startRename(li, id) {
+    const t = things().find(x => x.id === id); if (!t) return;
+    renaming = id;
+    const inp = h("input.lc-edit", { type: "text", value: t.name || "", "aria-label": "Name of the layer", maxlength: 60, spellcheck: "false" });
+    const nm = li.querySelector(".lc-name"); nm.hidden = true; nm.after(inp); inp.focus(); inp.select();
+    let done = false;
+    const end = ok => { if (done) return; done = true; renaming = null; if (ok) rename(id, inp.value); render(true); };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); end(true); } else if (e.key === "Escape") { e.preventDefault(); end(false); } });
+    inp.addEventListener("blur", () => end(true));
   }
 
-  // ---- picking a colour on the picture ----
-  function startPick(forIdx) {
-    stopPick(); setOval(-1);
+  // ---- the list
+  /** Rows in the order they are shown: [index, depth], near on top, a part's inner parts right under it. */
+  function rowsOrder(T) {
+    const out = [], kids = p => T.map((t, i) => [t, i]).filter(([t]) => (t.parent || null) === p).reverse();
+    const walk = (p, d) => { for (const [t, i] of kids(p)) { out.push([i, d]); walk(t.id, d + 1); } };
+    walk(null, 0);
+    return out;
+  }
+  function subOf(t, L) {
+    if (JOBS.jobOf("follow:" + t.id)) return "following it";
+    if (clk && clk.id === t.id) return "clicking";
+    const st = store.mattes ? store.mattes.partState(t) : "none";
+    if (t.mask && t.mask.type === "ai") { if (st === "missing") return t.mask.ref ? "mask not here" : "not followed yet"; if (st === "other-clip") return "made on another clip"; if (st === "failed") return "mask not loaded"; }
+    if (t.mask && t.mask.type === "depth" && !JOBS.shotHasDepth(store)) return JOBS.jobOf("depth") ? "distances coming" : "no distances yet";
+    if (t.behind) { const b = L.things.find(x => x.id === t.behind); return "behind " + (b ? b.name || "a part" : "a part"); }
+    const own = t.look ? ((store.looks ? store.looks() : []).find(x => x.id === t.look) || {}).name : "";
+    return (KIND_WORD[t.kind] || "") + (own ? ", own look" : "");
+  }
+  function row(t, i, d, L) {
+    const name = nameOf(t, i), on = partOn(L.things, i), cur = t.id === store.layer;
+    const eye = h("button.pn-eye", { type: "button", "aria-pressed": String(!!t.on), "aria-label": (t.on ? "Hide " : "Show ") + name, title: t.on ? "Hide it" : "Show it",
+      "data-help": "Shows or hides this layer to compare. Nothing is lost.", "data-help-label": "Show or hide", on: { click: e => { e.stopPropagation(); toggle(t.id); } } }, h("i"));
+    const nm = h("button.lc-name", { type: "button", title: name, "aria-current": cur ? "true" : null,
+      "data-help": "Click to change it on the right. Drag it up or down to change the order. Double-click to rename it.", "data-help-label": name },
+      h("span.lc-n", { text: name }), h("span.lc-s", { text: subOf(t, L) }));
+    const x = h("button.lc-x", { type: "button", "aria-label": "Delete " + name, title: "Delete " + name,
+      "data-help": "Deletes this layer, with the layers inside it. Ctrl+Z brings it back.", "data-help-label": "Delete", on: { click: e => { e.stopPropagation(); remove(t.id); } } }, h("i"));
+    const li = h("li.lc-row" + (cur ? ".cur" : "") + (on ? "" : ".hid") + (d ? ".kid" : ""), { "data-id": t.id, "data-parent": t.parent || "" }, eye, nm, x);
+    li.style.setProperty("--d", String(d));   // (a custom property cannot be set through Object.assign(el.style))
+    nm.addEventListener("click", () => { if (drag && drag.moved) return; choose(t.id); });
+    nm.addEventListener("dblclick", e => { e.preventDefault(); startRename(li, t.id); });
+    nm.addEventListener("keydown", e => {
+      if (e.key === "F2") { e.preventDefault(); startRename(li, t.id); }
+      else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); nudge(t.id, e.key === "ArrowUp" ? 1 : -1); requestAnimationFrame(() => { const b = list.querySelector(`.lc-row[data-id="${CSS.escape(t.id)}"] .lc-name`); if (b) b.focus(); }); }
+      else if (e.key === "Delete") { e.preventDefault(); remove(t.id); }
+    });
+    nm.addEventListener("pointerdown", e => dragStart(e, li, t));
+    return li;
+  }
+  function baseRow(L) {
+    const item = store.current ? store.current() : null, before = store.view && store.view.mode === "before", cur = !store.layer;
+    const fx = (L.fx || []).filter(k => k !== "fog" || (L.air.fog > 0 || L.air.haze > 0)).length;
+    const eye = h("button.pn-eye", { type: "button", "aria-pressed": String(!before), "aria-label": before ? "Show the look of the whole shot" : "Hide the look of the whole shot (Before)",
+      title: before ? "Show it" : "Hide it (B)", "data-help": "Hides the whole look to compare with the untouched picture, the same as Before (B).", "data-help-label": "Show or hide",
+      on: { click: () => { if (store.setShow && store.view.show !== "picture") store.setShow("picture"); if (!store.setView) return; if (before) store.setView({ mode: prevMode || "wipe" }); else { prevMode = store.view.mode; store.setView({ mode: "before" }); } } } }, h("i"));
+    const nm = h("button.lc-name", { type: "button", "aria-current": cur ? "true" : null, "data-help": "The look of the whole shot: colour, film and effects. Click to change it on the right.", "data-help-label": "Whole shot",
+      on: { click: () => choose(null) } }, h("span.lc-n", { text: "Whole shot" }), h("span.lc-s", { text: [(item && item.name) || "", fx ? fx + " effect" + (fx > 1 ? "s" : "") : ""].filter(Boolean).join(", ") || "the shot's look" }));
+    return h("li.lc-row.base" + (cur ? ".cur" : "") + (before ? ".hid" : ""), eye, nm, h("span.lc-x.none", { "aria-hidden": "true" }));
+  }
+  let prevMode = "";
+  function render(force) {
+    const L = currentLook(store), T = L.things, has = !!store.clip;
+    const s = [has, store.layer || "", T.map(t => [t.id, t.name, t.on, t.parent || "", t.behind || "", t.kind, t.look || "", t.mask ? t.mask.ref : "", store.mattes ? store.mattes.partState(t) : "", !!JOBS.jobOf("follow:" + t.id)].join(":")).join("|"),
+      JOBS.shotHasDepth(store), !!JOBS.jobOf("depth"), clk ? clk.id : "", store.view && store.view.mode, (store.current && store.current() || {}).name, (L.fx || []).join(), L.air.fog > 0 || L.air.haze > 0,
+      (store.looks ? store.looks() : []).map(x => x.id + x.name).join()].join("#");
+    addBtn.disabled = !has;
+    empty.hidden = has; list.hidden = !has;
+    if (renaming || drag) return;
+    if (!force && s === sig) return;
+    sig = s;
+    const focusId = document.activeElement && list.contains(document.activeElement) ? (document.activeElement.closest(".lc-row") || {}).dataset : null;
+    fill(list, rowsOrder(T).map(([i, d]) => row(T[i], i, d, L)), baseRow(L));
+    if (focusId && focusId.id) { const b = list.querySelector(`.lc-row[data-id="${CSS.escape(focusId.id)}"] .lc-name`); if (b) b.focus(); }
+    if (ovalFor && !T.some(t => t.id === ovalFor && t.shape)) setOval(null);
+  }
+
+  // ---- drag a row up or down among the rows of its level (a part keeps what is inside it)
+  function dragStart(e, li, t) {
+    if (e.button !== 0) return;
+    const y0 = e.clientY, pid = e.pointerId, src = e.currentTarget;
+    drag = { id: t.id, parent: t.parent || "", moved: false, li, line: null, at: -1 };
+    const blocks = () => {   // the rows of this level, each with the rows inside it, top to bottom
+      const rows = [...list.querySelectorAll(".lc-row:not(.base)")], out = [];
+      for (let k = 0; k < rows.length; k++) {
+        const r = rows[k]; if ((r.dataset.parent || "") !== drag.parent) continue;
+        const d = +getComputedStyle(r).getPropertyValue("--d") || 0; let e2 = k + 1;
+        while (e2 < rows.length && (+getComputedStyle(rows[e2]).getPropertyValue("--d") || 0) > d) e2++;
+        const a = r.getBoundingClientRect(), b = rows[e2 - 1].getBoundingClientRect();
+        out.push({ id: r.dataset.id, top: a.top, bottom: b.bottom });
+      }
+      return out;
+    };
+    const move = ev => {
+      if (ev.pointerId !== pid) return;
+      if (!drag.moved && Math.abs(ev.clientY - y0) < 6) return;
+      if (!drag.moved) { drag.moved = true; li.classList.add("dragging"); document.body.classList.add("lc-dragging"); drag.line = h("i.lc-drop"); list.append(drag.line); try { src.setPointerCapture(pid); } catch (x) { /* */ } }
+      const B = blocks().filter(b => b.id !== drag.id), lb = list.getBoundingClientRect();
+      let at = B.length; for (let k = 0; k < B.length; k++) if (ev.clientY < (B[k].top + B[k].bottom) / 2) { at = k; break; }
+      drag.at = at; drag.order = B.map(b => b.id);
+      const y = !B.length ? li.getBoundingClientRect().top : at < B.length ? B[at].top : B[B.length - 1].bottom;
+      drag.line.style.top = (y - lb.top + list.scrollTop - 1) + "px";
+      const d = +getComputedStyle(li).getPropertyValue("--d") || 0; drag.line.style.left = (8 + d * 16) + "px";
+    };
+    const up = ev => {
+      if (ev.pointerId !== pid) return;
+      document.removeEventListener("pointermove", move, true); document.removeEventListener("pointerup", up, true); document.removeEventListener("pointercancel", up, true);
+      const D = drag; li.classList.remove("dragging"); document.body.classList.remove("lc-dragging"); if (D.line) D.line.remove();
+      setTimeout(() => { drag = null; render(true); }, 0);   // the click after a drag is not a choice
+      if (!D.moved || D.at < 0) return;
+      const shown = D.order.slice(); shown.splice(D.at, 0, D.id);   // top to bottom
+      const applied = shown.reverse(), now = siblings(things(), D.parent || null);
+      if (applied.join() === now.join()) return;
+      edit(store, L => { L.things = reorderSiblings(L.things, D.parent || null, applied); }, "Change the order of the layers");
+    };
+    document.addEventListener("pointermove", move, true); document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
+  }
+
+  // ---- picking a colour on the picture
+  function startPick(forId) {
+    stopPick(); setOval(null);
     const P = pictureLayer(store);
     if (!P || !store.clip && !(store.engine && store.engine.info && store.engine.info.width)) { say("Open a clip or a picture first, then pick a colour on it."); return; }
     const ov = h("div.pn-ovl", h("div.pn-ovl-say", { text: "Click the colour you want to change. Esc stops." }));
     P.layer.append(ov);
-    pick = { ov, forIdx, cancel: null };
-    addBtns[3].setAttribute("aria-pressed", "true");
-    const finish = (u, v, rgb) => {
+    pick = { ov, forId, cancel: null };
+    const finish = async (u, v, rgb) => {
       const key = keyAt(u, v, rgb);
       stopPick();
       if (!key) { say("The picture could not be read there. Try again once the picture has drawn."); return; }
-      if (forIdx === null) {
-        if (things().length >= MAX_THINGS) return;
+      if (!forId) {
+        if (things().length >= MAX_THINGS) { say(FULL); return; }
         const T = newThing("key", "key-" + Date.now().toString(36)); T.key = key.key; T.name = key.name;
-        edit(store, L => { L.things.push(T); }, "Pick a colour");
-        cur = T.id;
-        render(true);
-        showCur();
+        const inside = partChosen() || await containerAt(u, v, null);   // the chosen person or thing first, else the part clicked in
+        if (inside) T.parent = inside.id;
+        edit(store, L => { L.things.push(T); if (T.parent) L.things = moveGroup(L.things, T.id, null); }, "Pick a colour");
+        say(inside ? `It sits inside ${inside.name || "a part"}: only that colour inside it changes.` : "");
+        choose(T.id, true);
       } else {
-        edit(store, L => { const t = L.things[forIdx]; if (t) { t.key = Object.assign({}, t.key || {}, key.key); if (t.kind === "key") t.name = key.name; } }, "Pick the colour again");
+        edit(store, L => { const t = L.things.find(x => x.id === forId); if (t) { t.key = Object.assign({}, t.key || {}, key.key); if (t.kind === "key") t.name = key.name; } }, "Pick the colour again");
+        say("");
       }
-      say("");
     };
-    if (store.overlay && typeof store.pick === "function") {      // the page's viewer takes the next click on the picture
-      pick.cancel = store.pick(p => { if (p) finish(p.x, p.y, p.rgb); });
-      return;
-    }
+    if (store.overlay && typeof store.pick === "function") { pick.cancel = store.pick(p => { if (p) finish(p.x, p.y, p.rgb); }); return; }
     const lens = h("div.pn-lens", { hidden: true }), catcher = h("div.pn-catch");
     ov.prepend(catcher, lens);
     catcher.addEventListener("pointermove", e => { const b = ov.getBoundingClientRect(); lens.hidden = false; lens.style.left = (e.clientX - b.left) + "px"; lens.style.top = (e.clientY - b.top) + "px"; });
@@ -103,7 +320,7 @@ export function mount(el, store) {
       if (u >= 0 && u <= 1 && v >= 0 && v <= 1) finish(u, v, null);
     });
   }
-  function stopPick() { if (pick) { if (pick.cancel) try { pick.cancel(); } catch (e) { /* */ } pick.ov.remove(); pick = null; } addBtns[3].setAttribute("aria-pressed", "false"); }
+  function stopPick() { if (pick) { if (pick.cancel) try { pick.cancel(); } catch (e) { /* */ } pick.ov.remove(); pick = null; } }
   /** The colour at (u, v) of the untouched picture -> a colour key around it. rgb given by the page, else read from engine.sample. */
   function keyAt(u, v, rgb) {
     let r = 0, g = 0, b = 0, n = 0;
@@ -124,35 +341,47 @@ export function mount(el, store) {
   function colourName(c) {
     if (c.C < 0.03) return c.L > 0.7 ? "Whites" : c.L < 0.3 ? "Darks" : "Greys";
     const names = [[20, "Pinks and reds"], [45, "Reds"], [75, "Oranges"], [110, "Yellows"], [160, "Greens"], [210, "Teals"], [265, "Blues"], [310, "Purples"], [350, "Pinks"], [361, "Pinks and reds"]];
-    return (names.find(([h]) => c.h < h) || [0, "Colour"])[1];
+    return (names.find(([h2]) => c.h < h2) || [0, "Colour"])[1];
+  }
+  /** The innermost clicked part that takes the point (u, v) on this frame (more than half), other than `not`. */
+  async function containerAt(u, v, not) {
+    if (!store.mattes || typeof store.mattes.valueAt !== "function") return null;
+    const L = store.look(), f = store.frame | 0; let best = null, bestD = -1;
+    for (let i = 0; i < L.things.length; i++) {
+      const t = L.things[i]; if (t.id === not || !t.mask || t.mask.type !== "ai" || !partOn(L.things, i)) continue;
+      let m = null; try { m = await store.mattes.valueAt(L, t.id, f, u, v); } catch (e) { m = null; }
+      if (m != null && m >= 0.5) { const d = depthIn(L.things, i); if (d >= bestD) { best = t; bestD = d; } }
+    }
+    return best;
   }
 
-  // ---- the oval on the picture ----
-  function setOval(i) {
+  // ---- the oval on the picture
+  function setOval(id) {
     if (oval) { oval.stop(); oval = null; }
-    ovalFor = i;
-    for (const b of el.querySelectorAll("[data-oval]")) b.setAttribute("aria-pressed", String(+b.dataset.oval === ovalFor));
-    if (i < 0) return;
+    ovalFor = id || null;
+    store.emit && store.emit("oval", { id: ovalFor });
+    if (!ovalFor) return;
     const P = pictureLayer(store);
-    if (!P) { say("Open a clip or a picture first, then place the oval on it."); ovalFor = -1; return; }
-    oval = ovalEditor(P, i);
+    if (!P) { say("Open a clip or a picture first, then place the oval on it."); ovalFor = null; return; }
+    oval = ovalEditor(P, ovalFor);
   }
-  function ovalEditor(P, i) {
+  function ovalEditor(P, id) {
     const NS = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
     const svg = mk("svg", {}), shadow = mk("ellipse", { class: "pn-oval-shadow" }), ring = mk("ellipse", { class: "pn-oval" }), inner = mk("ellipse", { class: "pn-oval-in" });
     const lnk = mk("line", { class: "pn-hd-line" }), hx = mk("rect", { class: "pn-hd rx", width: 9, height: 9 }), hy = mk("rect", { class: "pn-hd ry", width: 9, height: 9 }), hr = mk("circle", { class: "pn-hd rot", r: 5 });
     svg.append(shadow, inner, ring, lnk, hx, hy, hr);
-    const ov = h("div.pn-ovl", svg, h("div.pn-ovl-say", { text: "Drag the oval to move it. Squares change its size, the dot turns it." }));
+    const ov = h("div.pn-ovl", svg, h("div.pn-ovl-say", { text: "Drag the oval to move it. Squares change its size, the dot turns it. Esc when done." }));
     P.layer.append(ov);
-    let s = null, drag = null, raf = 0, lastKey = "";
-    const shapeNow = () => { const t = things()[i]; return t && t.shape ? Object.assign({}, t.shape) : null; };
+    let s = null, dr = null, raf = 0, lastKey = "";
+    const idx = () => things().findIndex(t => t.id === id);
+    const shapeNow = () => { const t = things()[idx()]; return t && t.shape ? Object.assign({}, t.shape) : null; };
     function geo() {
       const r = P.rect(), sh = s;
       const cx = r.x + sh.cx * r.w, cy = r.y + sh.cy * r.h, rx = sh.rx * r.w, ry = sh.ry * r.h, th = sh.rot * Math.PI / 180;
       return { r, cx, cy, rx, ry, th, ux: Math.cos(th), uy: Math.sin(th) };
     }
     function draw() {
-      if (!drag) s = shapeNow();
+      if (!dr) s = shapeNow();
       if (!s) { ov.hidden = true; return; }
       ov.hidden = false;
       const g = geo(), key = [g.r.x, g.r.y, g.r.w, g.r.h, s.cx, s.cy, s.rx, s.ry, s.rot, s.soft].map(v => v.toFixed(2)).join();
@@ -170,25 +399,25 @@ export function mount(el, store) {
     }
     const loop = () => { draw(); raf = requestAnimationFrame(loop); };
     loop();
-    const path = () => `things.${i}.shape`;
+    const path = () => `things.${idx()}.shape`;
     function start(kind, e) {
       e.preventDefault(); e.stopPropagation();
       s = shapeNow(); if (!s) return;
       const b = ov.getBoundingClientRect();
-      drag = { kind, b, x0: e.clientX, y0: e.clientY, s0: Object.assign({}, s) };
+      dr = { kind, b, x0: e.clientX, y0: e.clientY, s0: Object.assign({}, s) };
       e.target.setPointerCapture(e.pointerId);
     }
     function move(e) {
-      if (!drag) return;
-      const g = geo(), px = e.clientX - drag.b.left, py = e.clientY - drag.b.top, S = drag.s0;
-      if (drag.kind === "move") { s.cx = clamp(S.cx + (e.clientX - drag.x0) / g.r.w, 0, 1); s.cy = clamp(S.cy + (e.clientY - drag.y0) / g.r.h, 0, 1); }
-      else if (drag.kind === "rx") { const d = Math.abs((px - g.cx) * g.ux + (py - g.cy) * g.uy); s.rx = clamp(d / g.r.w, THING_SHAPE.rx[0], 1); }
-      else if (drag.kind === "ry") { const d = Math.abs((px - g.cx) * g.uy - (py - g.cy) * g.ux); s.ry = clamp(d / g.r.h, THING_SHAPE.ry[0], 1); }
-      else if (drag.kind === "rot") { let a = Math.atan2(py - g.cy, px - g.cx) * 180 / Math.PI + 90; if (a > 180) a -= 360; s.rot = Math.round(clamp(a, -180, 180)); }
+      if (!dr) return;
+      const g = geo(), px = e.clientX - dr.b.left, py = e.clientY - dr.b.top, S = dr.s0;
+      if (dr.kind === "move") { s.cx = clamp(S.cx + (e.clientX - dr.x0) / g.r.w, 0, 1); s.cy = clamp(S.cy + (e.clientY - dr.y0) / g.r.h, 0, 1); }
+      else if (dr.kind === "rx") { const d = Math.abs((px - g.cx) * g.ux + (py - g.cy) * g.uy); s.rx = clamp(d / g.r.w, THING_SHAPE.rx[0], 1); }
+      else if (dr.kind === "ry") { const d = Math.abs((px - g.cx) * g.uy - (py - g.cy) * g.ux); s.ry = clamp(d / g.r.h, THING_SHAPE.ry[0], 1); }
+      else if (dr.kind === "rot") { let a = Math.atan2(py - g.cy, px - g.cx) * 180 / Math.PI + 90; if (a > 180) a -= 360; s.rot = Math.round(clamp(a, -180, 180)); }
       for (const k of ["cx", "cy", "rx", "ry"]) s[k] = +s[k].toFixed(3);
       setLive(store, path(), Object.assign({}, s));
     }
-    function end() { if (!drag) return; drag = null; commit(store, path(), Object.assign({}, s), "Move the oval"); }
+    function end() { if (!dr) return; dr = null; commit(store, path(), Object.assign({}, s), "Move the oval"); }
     for (const [node, kind] of [[ring, "move"], [hx, "rx"], [hy, "ry"], [hr, "rot"]]) {
       node.addEventListener("pointerdown", e => start(kind, e));
       node.addEventListener("pointermove", move);
@@ -198,90 +427,175 @@ export function mount(el, store) {
     return { stop() { cancelAnimationFrame(raf); ov.remove(); } };
   }
 
-  // ---- the list ----
-  function card(t, i, L) {
-    const P = `things.${i}`;
-    const sw = h("i.pn-sw");
-    if (t.key) sw.style.background = rgbCss(oklchToRgb(0.7, 0.13, t.key.h));
-    const on = h("input.pn-tick", { type: "checkbox", checked: t.on, "aria-label": "Use this part" });
-    on.addEventListener("change", () => edit(store, Lk => { if (Lk.things[i]) Lk.things[i].on = on.checked; }, on.checked ? "Turn a part on" : "Turn a part off"));
-    const tools = h("div.pn-thing-tools",
-      h("button.pn-link", { type: "button", "data-matte": i, "aria-pressed": String(matte === i), text: "Show what is selected", on: { click: () => setMatte(matte === i ? -1 : i) } }),
-      KEYED.includes(t.kind) ? h("button.pn-link", { type: "button", text: "Pick the colour on the picture", on: { click: () => startPick(i) } }) : null,
-      t.shape ? h("button.pn-link", { type: "button", "data-oval": i, "aria-pressed": String(ovalFor === i), text: "Move the oval on the picture", on: { click: () => setOval(ovalFor === i ? -1 : i) } }) : null);
-    const adj = Object.keys(THING_ADJ).map(k => bind(`${P}.adj.${k}`, L));
-    const fine = [];
-    if (t.key) {
-      fine.push(h("p.pn-sub", { text: "Which colours" }));
-      for (const k of Object.keys(THING_KEY)) fine.push(bind(`${P}.key.${k}`, L).el);
+  // ---- click mode: click a person or thing, the AI finds it on this frame; Done follows it through the shot
+  let clk = null;
+  const CLICK_SAY = "Click to add. Alt-click or right-click to take away. Enter when done, Esc stops.";
+  const WAIT_SAY = "Waiting for WanGP to finish its render. Your clicks are kept.";
+  async function startClick(forId) {
+    if (!store.clip || store.clip.kind === "image") { say(store.clip ? "Clicking a person works on video clips." : "Open a clip first, then click a person or a thing on it."); return; }
+    const Pl = pictureLayer(store); if (!Pl) { say("Open a clip first, then click a person or a thing on it."); return; }
+    stopPick(); setOval(null); if (clk) stopClick(true);
+    if (store.playing && store.timeline && store.timeline.pause) try { store.timeline.pause(); } catch (e) { /* */ }
+    let id = forId, isNew = false;
+    if (!id) {
+      if (things().length >= MAX_THINGS) { say(FULL); return; }
+      const T = newThing("mask", "mask-" + Date.now().toString(36)); T.mask = { type: "ai", ref: "" };
+      T.feather = AI_FEATHER; if (AI_EDGE) T.edge = AI_EDGE;   // a clean edge: no halo round hair (chosen on the owner's clip)
+      edit(store, L => { L.things.push(T); }, "Click a person or thing");
+      id = T.id; isNew = true;
     }
-    fine.push(h("p.pn-sub", { text: "Its edge" }), bind(`${P}.feather`, L).el);
-    const inv = h("input.pn-tick", { type: "checkbox", checked: t.invert });
-    inv.addEventListener("change", () => edit(store, Lk => { if (Lk.things[i]) Lk.things[i].invert = inv.checked; }, "Everything else"));
-    fine.push(h("label.pn-check", inv, h("span", { text: ctl(`${P}.invert`).label + ": " + ctl(`${P}.invert`).line })));
-    if (t.kind !== "area" && (t.key || t.shape)) {
-      const ovT = h("input.pn-tick", { type: "checkbox", checked: !!t.shape });
-      ovT.addEventListener("change", () => {
-        edit(store, Lk => { const x = Lk.things[i]; if (x) x.shape = ovT.checked ? newShape() : null; }, ovT.checked ? "Keep it inside an oval" : "No oval");
-        render(true); if (ovT.checked) setOval(i); else if (ovalFor === i) setOval(-1);
-      });
-      fine.push(h("p.pn-sub", { text: "An oval" }), h("label.pn-check", ovT, h("span", { text: "Only inside an oval (a face: skin inside an oval)" })));
-    }
-    if (t.shape) {
-      if (t.kind === "area") fine.push(h("p.pn-sub", { text: "The oval" }));
-      for (const k of Object.keys(THING_SHAPE)) fine.push(bind(`${P}.shape.${k}`, L).el);
-    }
-    if (t.kind === "mask" || t.kind === "depth") fine.push(h("p.pn-note", { text: "This selection comes from a second video made by the AI." }));
-    const isCur = t.id === cur;
-    const name = h("button.pn-tn", { type: "button", "aria-expanded": String(isCur), on: { click: () => setCur(cur === t.id ? null : t.id) } },
-      sw, h("span", { text: t.name || "Part " + (i + 1) }), h("span.pn-tn-s", { text: isCur ? "changing now" : "click to change" }));
-    return h("section.pn-thing" + (t.on ? "" : ".off") + (isCur ? ".cur" : ""),
-      h("div.pn-thing-head", on, name,
-        h("button.pn-link", { type: "button", text: "Remove", on: { click: () => remove(i) } }), h("i.pn-chev", { "aria-hidden": "true" })),
-      h("div.pn-thing-body", tools, adj.map(s => s.el),
-        h("details.pn-small-fold", h("summary", { text: "Fine tune the selection" }), h("div", { style: { paddingTop: "4px" } }, fine))));
+    say("");
+    const catcher = h("div.pn-catch"), dots = h("div.pn-clk-dots");
+    const sayEl = h("span.pn-clk-t", { text: CLICK_SAY });
+    const addT = h("button.pn-clk-b", { type: "button", text: "Add", "aria-pressed": "true", on: { click: () => setMode(true) } });
+    const subT = h("button.pn-clk-b", { type: "button", text: "Take away", "aria-pressed": "false", on: { click: () => setMode(false) } });
+    const doneB = h("button.pn-clk-b.go", { type: "button", text: "Done", on: { click: () => doneClick() } });
+    const stopB = h("button.pn-clk-b", { type: "button", text: "Stop", on: { click: () => stopClick(true) } });
+    const bar = h("div.pn-clk-bar", sayEl, h("div.pn-clk-row", addT, subT, doneB, stopB));
+    const ov = h("div.pn-ovl.pn-clk", catcher, dots, bar);
+    Pl.layer.append(ov);
+    clk = { id, isNew, session: null, frame: store.frame | 0, clicks: [], add: true, busy: false, again: false, finish: false, ctl: null, ov, dots, sayEl, Pl, raf: 0,
+      mode: store.view && store.view.mode, show: store.view && store.view.show, nested: false };
+    // the whole picture, graded, while clicking (no wipe line in the way); the view comes back after
+    if (store.setView && clk.mode && clk.mode !== "after") store.setView({ mode: "after" });
+    function setMode(v) { clk.add = v; addT.setAttribute("aria-pressed", String(v)); subT.setAttribute("aria-pressed", String(!v)); }
+    const hit = async (e, add) => {
+      e.preventDefault(); e.stopPropagation();
+      const b = ov.getBoundingClientRect(), r = Pl.rect(), u = (e.clientX - b.left - r.x) / r.w, v = (e.clientY - b.top - r.y) / r.h;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return;
+      const c = clk; c.clicks.push({ x: +u.toFixed(4), y: +v.toFixed(4), add }); placeDots(); sendClicks();
+      if (c.isNew && !c.nested && add && c.clicks.length === 1) {   // the first click inside another part: this part sits inside it
+        c.nested = true;
+        const inside = await containerAt(u, v, c.id);
+        if (inside && clk === c) {
+          edit(store, L => { const t = L.things.find(x => x.id === c.id); if (!t) return; t.parent = inside.id; L.things = moveGroup(L.things, c.id, null); }, "Put it inside " + (inside.name || "a part"));
+          say(`It sits inside ${inside.name || "a part"}.`);
+        }
+      }
+    };
+    catcher.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); });
+    catcher.addEventListener("click", e => hit(e, clk.add && !e.altKey));
+    catcher.addEventListener("contextmenu", e => hit(e, false));
+    const follow = () => { if (!clk) return; placeDots(); clk.raf = requestAnimationFrame(follow); };
+    follow();
+    choose(id, true);
+    if (store.setShow) store.setShow("selection");   // what it takes so far, the rest dimmed
+    render(true);
   }
-  function bind(path, L) { const s = bindSlider(store, path, L); bindings.push(s); return s; }
-  /** Open one part's card and fold the others (no rebuild: only the classes and words change). */
-  function setCur(id) {
-    cur = id;
-    for (const c of listHost.querySelectorAll(".pn-thing")) {
-      const on = c.dataset.id === id; c.classList.toggle("cur", on);
-      const b = c.querySelector(".pn-tn"); if (b) b.setAttribute("aria-expanded", String(on));
-      const s = c.querySelector(".pn-tn-s"); if (s) s.textContent = on ? "changing now" : "click to change";
-    }
-    showCur();
+  function placeDots() {
+    if (!clk) return;
+    const r = clk.Pl.rect(), key = [r.x, r.y, r.w, r.h, clk.clicks.length].map(v => Math.round(v)).join();
+    if (clk.dkey === key) return; clk.dkey = key;
+    fill(clk.dots, clk.clicks.map(c => h("i.pn-clk-dot" + (c.add ? "" : ".sub"), { style: { left: (r.x + c.x * r.w) + "px", top: (r.y + c.y * r.h) + "px" } })));
   }
-  /** Bring the open card's head into view, under the help line. */
-  function showCur() {
-    const c = listHost.querySelector(".pn-thing.cur");
-    if (c && visible(c)) requestAnimationFrame(() => c.scrollIntoView({ block: "start", behavior: "smooth" }));
+  async function sendClicks() {
+    const c = clk; if (!c || !c.clicks.length) return;
+    if (c.busy) { c.again = true; return; }
+    const ai = await mod("ai"); if (!ai || clk !== c) return;
+    c.busy = true; c.ctl = new AbortController();
+    const n = c.clicks.length;
+    const r = await ai.maskClick({ clip: store.clip, session: c.session, frame: c.frame, frames: store.project.clip.frames, clicks: c.clicks },
+      { signal: c.ctl.signal, onProgress: () => { if (clk === c) c.sayEl.textContent = WAIT_SAY; } });
+    if (clk !== c) return;
+    c.busy = false; c.sayEl.textContent = CLICK_SAY;
+    if (r.ok && r.mask) {
+      c.session = r.session || c.session;
+      try {
+        const f = await pngFrame(await ai.fetchFile(r.mask), r.box);
+        if (clk === c && store.mattes) { store.mattes.setPending(c.id, f); if (store.requestRender) store.requestRender(); }
+      } catch (e) { console.warn("[things] mask picture", e); say("The selection came back but could not be read. Click again."); }
+    } else if (!r.ok && !r.cancelled) { say(r.error || "The AI could not find it there. Click again."); }
+    if (c.again && c.clicks.length !== n) { c.again = false; sendClicks(); return; }
+    c.again = false;
+    if (c.finish) doneClick();
+  }
+  async function doneClick() {
+    const c = clk; if (!c) return;
+    if (!c.clicks.length) { stopClick(true); return; }
+    if (c.busy || !c.session) { c.finish = true; if (!c.busy) sendClicks(); c.sayEl.textContent = c.busy ? WAIT_SAY : CLICK_SAY; return; }
+    endOverlay();
+    const clicks = c.clicks.map(k => Object.assign({ frame: c.frame }, k));
+    render(true);
+    const mk = await JOBS.follow(store, { partId: c.id, session: c.session, frame: c.frame, clicks });
+    const ai = await mod("ai"); if (ai) ai.maskClose(c.session);
+    if (mk) edit(store, L => { const t = L.things.find(x => x.id === c.id); if (t) t.mask = { type: "ai", ref: mk }; }, "Follow a part through the shot");
+    if (store.mattes) store.mattes.setPending(c.id, null);
+    if (store.requestRender) store.requestRender();
+    if (mk && c.isNew) await placeByDistance(c.id).catch(e => console.warn("[things] order", e));
+    render(true);
+  }
+  function endOverlay() {
+    if (!clk) return;
+    cancelAnimationFrame(clk.raf); clk.ov.remove();
+    if (store.setView && clk.mode && clk.mode !== "after" && store.view && store.view.mode === "after") store.setView({ mode: clk.mode });
+    if (store.setShow && clk.show !== "selection" && store.view.show === "selection") store.setShow(clk.show || "picture");
+    if (clk.ctl) clk.ctl.abort();
+    clk = null;
+  }
+  /** Esc / Stop: leaves click mode. A new part that was never followed goes away again. */
+  function stopClick(cancel) {
+    const c = clk; if (!c) return;
+    endOverlay();
+    if (store.mattes) store.mattes.setPending(c.id, null);
+    mod("ai").then(ai => { if (ai && c.session) ai.maskClose(c.session); });
+    if (cancel && c.isNew) {
+      const t = things().find(x => x.id === c.id);
+      if (t && !(t.mask && t.mask.ref)) { edit(store, L => { L.things = L.things.filter(x => x.id !== c.id); }, "Stop clicking"); if (store.layer === c.id) choose(null); }
+    }
+    if (store.requestRender) store.requestRender();
+    render(true);
+  }
+  /** The PNG of a click (white = selected) -> a matte frame for the engine. */
+  async function pngFrame(blob, box) {
+    const bm = await createImageBitmap(blob), cv = document.createElement("canvas");
+    cv.width = bm.width; cv.height = bm.height;
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(bm, 0, 0);
+    const px = g.getImageData(0, 0, bm.width, bm.height).data, data = new Uint8Array(bm.width * bm.height);
+    for (let k = 0; k < data.length; k++) data[k] = px[k * 4];
+    return { width: bm.width, height: bm.height, format: "u8", data, box: Array.isArray(box) ? box : null };
   }
 
-  function render(force) {
-    const L = currentLook(store), T = L.things;
-    const ns = T.map(t => [t.id, t.kind, !!t.key, !!t.shape, t.on, t.invert, t.name, t.key ? Math.round(t.key.h) : ""].join(":")).join("|");
-    for (const b of addBtns) b.disabled = T.length >= MAX_THINGS;
-    if (!force && ns === sig) { for (const s of bindings) s.refresh(L); return; }
-    sig = ns; bindings = [];
-    const open = new Set([...listHost.querySelectorAll("details[open]")].map(d => d.closest(".pn-thing") && d.closest(".pn-thing").dataset.id));
-    if (matte >= T.length) setMatte(-1);
-    if (cur === undefined || (cur !== null && !T.some(t => t.id === cur))) cur = T.length ? T[T.length - 1].id : null;   // the newest part is the one being changed
-    if (ovalFor >= T.length || (ovalFor >= 0 && !T[ovalFor].shape)) setOval(-1);
-    fill(listHost, ...(T.length ? T.map((t, i) => { const c = card(t, i, L); c.dataset.id = t.id; if (open.has(t.id)) c.querySelector("details").open = true; return c; })
-      : [h("p.pn-quiet", { text: "Nothing marked yet. Add a part above." })]));
-  }
+  // ---- shared with the right side (layer.js)
+  store.layerTools = {
+    startClick, stopClick, startPick, setOval, remove, rename,
+    get ovalFor() { return ovalFor; }, get clicking() { return clk ? clk.id : null; }, get aiState() { return aiState; },
+    refreshAi, say, takeOut(id) {
+      const t = things().find(x => x.id === id); if (!t || !t.parent) return;
+      const p = things().find(x => x.id === t.parent);
+      edit(store, L => {
+        const i = L.things.findIndex(z => z.id === id); if (i < 0) return;
+        const [a, b] = groupOf(L.things, i), grp = L.things.slice(a, b), par = grp[0].parent; delete grp[0].parent;
+        // a layer of its own again (with what is inside it), just above the layer it was inside
+        let top = L.things.find(z => z.id === par); while (top && top.parent) top = L.things.find(z => z.id === top.parent);
+        const rest = L.things.slice(0, a).concat(L.things.slice(b));
+        let at = rest.findIndex(z => z.id === (top ? top.id : par));
+        if (at < 0) at = rest.length - 1; else at = groupOf(rest, at)[1] - 1;   // after that whole group
+        rest.splice(at + 1, 0, ...grp); L.things = rest;
+      }, "Take it out of " + ((p && p.name) || "the part"));
+    },
+  };
 
-  (async () => { await explainReady(); render(true); })();
+  (async () => { await explainReady(); render(true); refreshAi(false); })();
   if (store.on) {
-    offs.push(store.on("look", () => render(false)));
-    offs.push(store.on("project", () => { setMatte(-1); setOval(-1); render(true); }));
-    offs.push(store.on("source", () => { stopPick(); }));
+    offs.push(store.on("look", d => { if (d && (d.undo || d.redo || d.replaced)) say(""); render(false); }));   // a note about what just happened is old news after Undo
+    offs.push(store.on("project", d => { if (!(d && d.mattes)) setOval(null); render(true); }));
+    offs.push(store.on("source", () => { stopPick(); stopClick(true); setOval(null); menuOpen(false); render(true); }));
+    offs.push(store.on("shot", () => render(false)));
+    offs.push(store.on("mattes", () => render(false)));
+    offs.push(store.on("view", () => render(false)));
+    offs.push(store.on("layer", () => { if (ovalFor && ovalFor !== store.layer) setOval(null); render(false); }));
+    offs.push(store.on("hub", () => refreshAi(true)));
+    offs.push(store.on("maskjob", d => { if (d && !d.job) say(""); render(false); }));
   }
-  const onKey = e => { if (e.key === "Escape") { if (pick) stopPick(); else if (ovalFor >= 0) setOval(-1); } };
-  document.addEventListener("keydown", onKey);
-  // leaving the tab: the picture goes back to normal
-  const vis = new IntersectionObserver(es => { if (!es.some(e => e.isIntersecting)) { stopPick(); if (matte >= 0) setMatte(-1); if (oval) setOval(-1); } });
-  vis.observe(el);
-  return { destroy() { offs.forEach(f => typeof f === "function" && f()); vis.disconnect(); stopPick(); setOval(-1); document.removeEventListener("keydown", onKey); } };
+  function onKey(e) {
+    if (clk) {
+      if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopClick(true); }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); doneClick(); }
+      return;
+    }
+    if (e.key === "Escape") { if (pick) stopPick(); else if (ovalFor) setOval(null); else if (menuShown()) menuOpen(false); }
+  }
+  document.addEventListener("keydown", onKey, true);   // first, so Enter and Esc in click mode do not reach the page
+  return { destroy() { offs.forEach(f => typeof f === "function" && f()); stopPick(); stopClick(true); setOval(null); document.removeEventListener("keydown", onKey, true); } };
 }

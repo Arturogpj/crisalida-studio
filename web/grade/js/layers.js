@@ -48,6 +48,9 @@ export function rebase(oldBase, look, newBase) {
     things.splice(i < 0 ? things.length - 1 : i, 1);
   }
   out.things = things;
+  if (!same(C.fx, O.fx)) out.fx = C.fx;                                  // the person's effect cards and their order
+  if (C.blur.protect !== O.blur.protect) out.blur.protect = C.blur.protect;  // the layer the lens blur keeps sharp
+  if (C.air.rimLayer !== O.air.rimLayer) out.air.rimLayer = C.air.rimLayer;  // the layer the backlight goes round
   out.name = N.name;
   return normalize(out);
 }

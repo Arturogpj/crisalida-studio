@@ -1,6 +1,6 @@
 {
   "tool": "score",
-  "updated": "2026-12-05",
+  "updated": "2026-12-10",
   "intro": "Euterpe writes the music for your picture. You cut the film into sections, say what each one should feel like, make a sketch of notes, and YuE2 records it for real.",
   "start": [
     {
@@ -30,7 +30,8 @@
   ],
   "topics": [
     {
-      "title": "The picture", "label": "Picture",
+      "title": "The picture",
+      "label": "Picture",
       "items": [
         {
           "title": "Add video and Assets",
@@ -52,7 +53,8 @@
       ]
     },
     {
-      "title": "Sections and the Style", "label": "Sections",
+      "title": "Sections and the Style",
+      "label": "Sections",
       "items": [
         {
           "title": "Cut the sections",
@@ -62,7 +64,9 @@
           ]
         },
         {
-          "title": "The box of a section", "label": "Section box", "short": "Click a section and a small box opens. Say what you want there in your own words, and choose **Music here** or **Silent**.",
+          "title": "The box of a section",
+          "label": "Section box",
+          "short": "Click a section and a small box opens. Say what you want there in your own words, and choose **Music here** or **Silent**.",
           "text": "Click a section and a small box opens: **What do you want here? Say it any way you like.** Choose **Music here** or **Silent**. **Rewrite it for me** turns your words into a clear description of the music. **Feels like** (Calm, Build, Climax, Fade, Return, Hit) is picked by the AI unless you click one yourself. **Redo its sketch** writes a new melody for this section only. **Remove this section** joins it with the one before."
         },
         {
@@ -80,7 +84,8 @@
       ]
     },
     {
-      "title": "The sketch", "label": "Sketch",
+      "title": "The sketch",
+      "label": "Sketch",
       "items": [
         {
           "title": "Make the sketch",
@@ -95,7 +100,9 @@
           "text": "Click the sketch to open its notes. There you choose a tool, draw and move notes, and play or record on the number keys. **Esc** closes it. Everything can be undone with Ctrl+Z."
         },
         {
-          "title": "Use my notes or write a new one", "label": "My notes or new", "short": "If you already played or imported notes, **Use my notes** makes them the sketch. **Write a new one** asks YuE2 for a new melody, which replaces your notes.",
+          "title": "Use my notes or write a new one",
+          "label": "My notes or new",
+          "short": "If you already played or imported notes, **Use my notes** makes them the sketch. **Write a new one** asks YuE2 for a new melody, which replaces your notes.",
           "text": "If you played or imported notes before making a sketch, **Use my notes** makes them the sketch (each section keeps the notes under it, with chords that fit) and **Write a new one** asks YuE2 for a new melody instead, which replaces your notes."
         },
         {
@@ -105,7 +112,8 @@
       ]
     },
     {
-      "title": "Writing and playing notes", "label": "Notes",
+      "title": "Writing and playing notes",
+      "label": "Notes",
       "items": [
         {
           "title": "The note editor",
@@ -145,7 +153,8 @@
       "title": "Recording",
       "items": [
         {
-          "title": "Turn the sketch into music", "label": "Sketch into music",
+          "title": "Turn the sketch into music",
+          "label": "Sketch into music",
           "text": "On the Final row this records the sketch with YuE2. It takes a minute or two. WanGP shows the job in its own queue. When it is done, the **Final** row holds the recording."
         },
         {
@@ -157,7 +166,9 @@
           "text": "**Record again from the sketch** (or the button next to Final) makes a new take. The older ones stay in Your music."
         },
         {
-          "title": "Bring its melody into the sketch", "label": "Melody to sketch", "short": "Click the Final and press **Bring its melody into the sketch**. What YuE2 really played becomes the notes of your melody.",
+          "title": "Bring its melody into the sketch",
+          "label": "Melody to sketch",
+          "short": "Click the Final and press **Bring its melody into the sketch**. What YuE2 really played becomes the notes of your melody.",
           "text": "Click the Final and press **Bring its melody into the sketch**. YuE2's own listener writes down what it really played, and that becomes the notes of your melody, to tweak and record again."
         },
         {
@@ -167,7 +178,8 @@
       ]
     },
     {
-      "title": "Mixing and speed", "label": "Mixing",
+      "title": "Mixing and speed",
+      "label": "Mixing",
       "items": [
         {
           "title": "Click a clip",
@@ -208,7 +220,8 @@
       ]
     },
     {
-      "title": "The AI", "label": "AI",
+      "title": "The AI",
+      "label": "AI",
       "items": [
         {
           "title": "Choose the AI",
@@ -221,7 +234,8 @@
       ]
     },
     {
-      "title": "Projects and files", "label": "Projects",
+      "title": "Projects and files",
+      "label": "Projects",
       "items": [
         {
           "title": "Projects menu",
@@ -392,60 +406,238 @@
     }
   ],
   "cli": {
-    "intro": "Euterpe from the command line. WanGP must be running. The commands read and change the song that is open, the same one the page shows.",
+    "intro": "Euterpe from the command line, for you or your AI. Open Euterpe first. Each command runs inside the open page, so you see every change, and Undo takes it back.",
     "groups": [
       {
-        "title": "Look",
+        "title": "Commands",
         "items": [
           {
             "cmd": "crisalida score status",
-            "text": "Is the bridge up, and what WanGP says about the music model."
+            "text": "The open song in a few lines: speed, key, length, style, moments, sketch, music, what is working, Undo steps."
           },
           {
             "cmd": "crisalida score song",
-            "text": "The song that is open: title, key, speed, style, tracks."
+            "text": "The whole song document as it is now (JSON; the same thing a project file holds)."
+          },
+          {
+            "cmd": "crisalida score moments",
+            "text": "The moments of the video in time order (1, 2, 3…): where, the feel, your words for it, its own tune."
+          },
+          {
+            "cmd": "crisalida score tracks",
+            "text": "The Notes rows: each track (1, 2…) with its parts (2.1 = track 2, first part): times, notes, what was asked."
+          },
+          {
+            "cmd": "crisalida score notes <part>",
+            "text": "The notes of one part, as pitch@beat:length (beats from the part's start), the same form notes-set takes."
+          },
+          {
+            "cmd": "crisalida score clips",
+            "text": "What is on the timeline: the music (YuE2's song), layers, foley, your audio and the video clips, with their ids."
+          },
+          {
+            "cmd": "crisalida score assets",
+            "text": "Assets: your videos, your audio files and melodies, with the ids place takes."
+          },
+          {
+            "cmd": "crisalida score takes",
+            "text": "This project's recordings, newest first (t1, t2…): done or running, how far, which is on the timeline."
+          },
+          {
+            "cmd": "crisalida score settings",
+            "text": "How YuE2 records: Closeness, Guidance, quality steps, seed, creativity."
           },
           {
             "cmd": "crisalida score score",
-            "text": "The open song written out as an ABC score, which is what the music model is given."
-          }
-        ]
-      },
-      {
-        "title": "Song files",
-        "items": [
+            "text": "The open song written out as an ABC score (the notes and chords YuE2 is given), from WanGP's own writer."
+          },
+          {
+            "cmd": "crisalida score title <text…>",
+            "text": "Rename the song."
+          },
+          {
+            "cmd": "crisalida score style <text…>  (or --text / --text-file)",
+            "text": "The Style box: how the music should feel, in your words. \"style --text ''\" empties it."
+          },
+          {
+            "cmd": "crisalida score music-style <text…|auto>",
+            "text": "The Music Style: exactly what YuE2 reads. Yours stays (Make it keeps it); \"auto\" lets the AI write it again."
+          },
+          {
+            "cmd": "crisalida score mood <auto|dark|bright>",
+            "text": "Dark (minor) or Bright (major). A key you set yourself moves to its relative key, as the Mood buttons do."
+          },
+          {
+            "cmd": "crisalida score speed <auto|slow|medium|fast|BPM>",
+            "text": "The speed, as the Speed buttons (slow 72, medium 100, fast 128) or an exact BPM (40-220). The song keeps its length in seconds."
+          },
+          {
+            "cmd": "crisalida score key <auto|C|Am|F#m…>",
+            "text": "The key. One of: C G D A E B F# F Bb Eb Ab Db Am Em Bm F#m C#m G#m Dm Gm Cm Fm Bbm Ebm. Setting it also sets the mood (minor = dark)."
+          },
+          {
+            "cmd": "crisalida score meter <4/4|3/4|6/8…>",
+            "text": "Beats per bar. One of: 4/4 3/4 6/8 2/4 5/4 7/8 12/8. The song keeps its length in seconds."
+          },
+          {
+            "cmd": "crisalida score length <seconds|m:ss>",
+            "text": "How long the song is (2:30, or 150 for seconds). It grows by itself if notes run past it."
+          },
+          {
+            "cmd": "crisalida score lyrics <text…|none>  (or --text-file path)",
+            "text": "Singing: the lyrics YuE2 sings ([Chorus] above the chorus). \"none\" = instrumental."
+          },
+          {
+            "cmd": "crisalida score group <sketch|chords|music|foley|audio> <on|off>",
+            "text": "Leave a group in or out of Play, like the speaker buttons on the rows."
+          },
+          {
+            "cmd": "crisalida score moment-add <from> <to> [feel] [--words \"…\"]",
+            "text": "A new moment from..to (it makes room: moments it covers go, ones it overlaps get shorter). Feel: calm, build, climax, fade, return, hit, silent."
+          },
+          {
+            "cmd": "crisalida score moment-cut <time>",
+            "text": "Cut where the music changes, like pressing M at that time: the moment there splits in two."
+          },
+          {
+            "cmd": "crisalida score moment-set <n> [--feel calm|build|…] [--words \"…\"] [--from t] [--to t] [--returns m]",
+            "text": "Change a moment: its feel (then the AI never changes it), your words for it, where it starts or ends, what a Return brings back."
+          },
+          {
+            "cmd": "crisalida score moment-remove <n> [--yes]",
+            "text": "Remove a moment: it joins the one before it, as the Remove button. With a sketch, the sketch is fitted again (--yes: even if notes are left out)."
+          },
+          {
+            "cmd": "crisalida score moment-change <n> <higher|more|clear|fuller|fit-chords|new-chords>",
+            "text": "Change one section of the sketch, as its buttons: an octave higher, more notes, clear its notes, fuller chords, chords fitted to your notes, or chords laid again."
+          },
+          {
+            "cmd": "crisalida score fit [--yes]",
+            "text": "Fit the sketch to your speed, key and moments as they are now (each section keeps its notes). --yes: even if some notes are left out."
+          },
+          {
+            "cmd": "crisalida score track-add <name> [--from t --to t]",
+            "text": "A new instrument with one empty part (the whole song, or from..to). A second \"piano\" becomes \"piano 2\"."
+          },
+          {
+            "cmd": "crisalida score track-set <track> [--name \"…\"] [--main] [--mute on|off] [--solo on|off] [--volume 0-1]",
+            "text": "Change a track: rename it, make it the main one (★, the melody YuE2 plays note for note), mute, solo, its preview volume."
+          },
+          {
+            "cmd": "crisalida score track-remove <track>",
+            "text": "Delete a track and all its parts."
+          },
+          {
+            "cmd": "crisalida score part-add <track> <from> <to>",
+            "text": "A new empty part on a track, from..to (rounded out to whole beats; it cannot overlap another part of that track)."
+          },
+          {
+            "cmd": "crisalida score part-set <part> [--asked \"…\"] [--words \"…\"] [--lock on|off] [--from t] [--to t]",
+            "text": "Change a part: what you asked of it, its sung words (voice tracks), lock it from the producer, where it starts or ends."
+          },
+          {
+            "cmd": "crisalida score part-remove <part>",
+            "text": "Delete one part (and its notes)."
+          },
+          {
+            "cmd": "crisalida score notes-set <part> <pitch@beat:length…> | --clear",
+            "text": "Replace a part's notes, written like A4@0:1 C5@1:0.5 (beats from the part's start; /90 after a note sets its loudness). --clear empties it."
+          },
+          {
+            "cmd": "crisalida score write-part <part> <what to play…>",
+            "text": "The AI note writer writes (or rewrites) a part from your words, as \"Write\" in the part's panel. It uses the AI set in the page."
+          },
+          {
+            "cmd": "crisalida score clip-remove <music|clip id>",
+            "text": "Take a clip off the timeline, like selecting it and pressing Delete (the file stays in Assets)."
+          },
+          {
+            "cmd": "crisalida score clip-set <music|clip id> [--volume 0-2] [--at t] [--on|--off]",
+            "text": "Change a clip on the timeline: its volume, where it starts, in or out of Play."
+          },
+          {
+            "cmd": "crisalida score take-use <take>",
+            "text": "Put a finished take on the timeline (it replaces the music there), as Use in Assets."
+          },
+          {
+            "cmd": "crisalida score take-remove <take>",
+            "text": "Delete a take from the list (and from the timeline). Undo puts it back on the timeline, but NOT back in the list; the file stays in WanGP."
+          },
+          {
+            "cmd": "crisalida score import --file <path>",
+            "text": "Bring a video or an audio file into Assets (it is copied into WanGP). Undo takes it out of Assets."
+          },
+          {
+            "cmd": "crisalida score place <asset id|take> <time>",
+            "text": "Put an asset (a video, your audio, a melody) or a take on the timeline at a time, as dragging it there."
+          },
           {
             "cmd": "crisalida score songs",
-            "text": "The song files in your `Projects/Score` folder."
+            "text": "The project files in your Projects/Score folder (.euterpe)."
           },
           {
-            "cmd": "crisalida score save",
-            "text": "Write the open song to a file there. Its title is the name; add a name to choose another."
+            "cmd": "crisalida score save [name] [--force]",
+            "text": "Save the open song to your projects folder (its title is the file name unless you give one). --force replaces a file this page did not open (the old one stays in _versions)."
           },
           {
-            "cmd": "crisalida score open \"name\"",
-            "text": "Make one of those files the open song. The song that was open is first saved to a file of its own, so nothing is lost. An open page shows the change within a few seconds."
-          }
-        ]
-      },
-      {
-        "title": "Jobs",
-        "items": [
-          {
-            "cmd": "crisalida score jobs",
-            "text": "Recordings and other jobs since WanGP started, newest first."
+            "cmd": "crisalida score open <name>",
+            "text": "Open a project from your projects folder (a name from songs, or the start of one). Undo brings back the song that was open."
           },
           {
-            "cmd": "crisalida score job ID",
-            "text": "One job in full."
+            "cmd": "crisalida score new [title…]",
+            "text": "Start a new, empty project (same speed, meter and key). Undo brings back the song that was open."
           },
           {
-            "cmd": "crisalida score cancel ID",
-            "text": "Stop a job that is running."
+            "cmd": "crisalida score undo [steps]",
+            "text": "Undo, as Ctrl+Z (song edits; render settings and the takes list are not in Undo)."
           },
           {
-            "cmd": "crisalida score get FILE",
-            "text": "Copy a result file, by the name `jobs` shows, into the folder you are in."
+            "cmd": "crisalida score redo [steps]",
+            "text": "Redo, as Ctrl+Shift+Z."
+          },
+          {
+            "cmd": "crisalida score make [--style \"…\"] [--plan \"…\"] [--dry] [--wait]",
+            "text": "Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what YuE2 reads is filled (--style/--plan change it) and sent; --dry only shows it."
+          },
+          {
+            "cmd": "crisalida score record [--style \"…\"] [--plan \"…\"] [--fit] [--dry] [--wait]",
+            "text": "Record: YuE2 turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first."
+          },
+          {
+            "cmd": "crisalida score moment-redo <n> [--style \"…\"] [--plan \"…\"] [--dry] [--wait]",
+            "text": "Redo one moment: YuE2 writes a new tune for it (a WanGP job), and only that section of the sketch changes. A silent moment just goes quiet."
+          },
+          {
+            "cmd": "crisalida score foley <from> <to> <what you hear…> [--dry] [--wait]",
+            "text": "Foley for a stretch of the video (a WanGP job, PrismAudio): it lands in Assets and on the foley row when it is done."
+          },
+          {
+            "cmd": "crisalida score jobs [--all]",
+            "text": "What is working now (Make it, the AI, YuE2 recordings, foley). --all: every WanGP job since it started."
+          },
+          {
+            "cmd": "crisalida score job <id>",
+            "text": "One WanGP job in full (its settings, progress, files, errors)."
+          },
+          {
+            "cmd": "crisalida score wait [--timeout seconds]",
+            "text": "Wait until nothing is working (Make it, recordings, foley, the AI), showing progress."
+          },
+          {
+            "cmd": "crisalida score stop [job id]",
+            "text": "Stop: everything that is working (Make it, recordings, foley, the AI), or one WanGP job. Same as the Stop buttons."
+          },
+          {
+            "cmd": "crisalida score play",
+            "text": "Play from the play position (or the marked stretch), as the Play button."
+          },
+          {
+            "cmd": "crisalida score pause",
+            "text": "Pause playback (the next play carries on from there)."
+          },
+          {
+            "cmd": "crisalida score settings-set [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]",
+            "text": "Change how YuE2 records. NOT in Undo (as in the page, these are settings, not the song): set them back by hand."
           }
         ]
       }

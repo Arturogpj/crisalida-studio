@@ -1,0 +1,59 @@
+{
+  "company": "Crisálida Pictures",
+  "suite": {
+    "id": "helicon",
+    "name": "Helicon",
+    "role": "Studio",
+    "line": "The mountain of the Muses",
+    "story": "Mount Helicon is where the nine Muses lived. Linnaeus named a whole family of butterflies after it, the Heliconius, and gave many butterflies the names of the Muses themselves. Each tool here carries the name of one of them."
+  },
+  "tools": {
+    "script": {
+      "name": "Calliope",
+      "role": "Script",
+      "path": "script/",
+      "ext": ".calliope",
+      "opens": [".calliope", ".holy", ".json"],
+      "image": "img/card-calliope.jpg",
+      "line": "Write the film, then turn its lines into shots.",
+      "story": "Calliope is the Muse of epic poetry, always drawn with a writing tablet. The butterfly Stalachtis calliope has carried her name since Linnaeus, 1758."
+    },
+    "score": {
+      "name": "Euterpe",
+      "role": "Score",
+      "path": "score/",
+      "ext": ".euterpe",
+      "opens": [".euterpe", ".holymusic.json", ".json"],
+      "image": "img/card-euterpe.jpg",
+      "line": "Write the music to the picture, then record it.",
+      "story": "Euterpe is the Muse of music. The butterfly Stalachtis euterpe has carried her name since Linnaeus, 1758."
+    },
+    "refine": {
+      "name": "Morpho",
+      "role": "Refine",
+      "path": "refine/",
+      "ext": ".morpho",
+      "opens": [".morpho"],
+      "image": "img/card-morpho.jpg",
+      "line": "Add real detail to a finished shot, tile by tile.",
+      "story": "The Morpho is the blue butterfly whose colour is not paint: it is light, shaped by thousands of tiny scales laid like roof tiles. Its name is an old title of Aphrodite, 'the shapely one'."
+    },
+    "grade": {
+      "name": "Film Lab",
+      "role": "Grade",
+      "path": "grade/",
+      "ext": ".grade",
+      "opens": [".grade"],
+      "image": "img/card-grade.jpg",
+      "line": "Give a shot the look of a film, then change it.",
+      "story": "A butterfly's colour is made twice: once by the pigment in its scales, and again by the light that falls on them. A film's colour is made the same way, first by the light on set, then by the film, the lab and the grade. This tool is the second half."
+    }
+  },
+  "links": [
+    { "label": "The Renaissance Magazine", "note": "Free issues on how the films are made", "url": "https://crisalida-web-topaz.vercel.app/magazine/" },
+    { "label": "Crisálida Pictures", "note": "The films and the studio", "url": "https://crisalida-web-topaz.vercel.app/" },
+    { "label": "YouTube", "note": "@holyfstudios", "url": "https://www.youtube.com/@holyfstudios" },
+    { "label": "X", "note": "@arturogpola", "url": "https://x.com/arturogpola" },
+    { "label": "Instagram", "note": "@arturohfs", "url": "https://www.instagram.com/arturohfs/" }
+  ]
+}

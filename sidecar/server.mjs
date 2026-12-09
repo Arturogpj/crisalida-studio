@@ -67106,16 +67106,16 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
     for (const [id, t2] of tabs) if (now - t2.lastSeen > tabStaleMs && !t2.waiter) tabs.delete(id);
     return [...tabs.entries()].map(([id, t2]) => ({ id, ...t2.info, lastSeen: t2.lastSeen }));
   };
-  const pickTab = (want) => {
-    const live = liveTabs();
+  const pickTab = (want, tool = "") => {
+    const live = liveTabs().filter((t2) => !tool || (t2.tool || "script") === tool);
     if (want) return live.find((t2) => t2.id === want || t2.id.startsWith(want)) || null;
     const rank = (t2) => (t2.visible ? 1e15 : 0) + (t2.focusAt || 0);
     return live.sort((a, b) => rank(b) - rank(a))[0] || null;
   };
-  const waitForTab = (want, ms) => new Promise((resolve) => {
-    const have = pickTab(want);
+  const waitForTab = (want, ms, tool = "") => new Promise((resolve) => {
+    const have = pickTab(want, tool);
     if (have) return resolve(have);
-    const entry = { want, resolve: (t2) => {
+    const entry = { want, tool, resolve: (t2) => {
       clearTimeout(timer);
       resolve(t2);
     } };
@@ -67179,6 +67179,7 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
     if (!p) return;
     pending.delete(id);
     clearTimeout(p.timer);
+    clearInterval(p.beat);
     for (const f3 of p.fileIds) files.delete(f3);
     p.res.end(`${JSON.stringify({ done: true, ...line })}
 `);
@@ -67205,7 +67206,7 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
             tab = { info: {}, lastSeen: 0, waiter: null, queue: [] };
             tabs.set(tabId, tab);
           }
-          tab.info = { origin, visible: !!body.visible, focusAt: Number(body.focusAt) || 0, script: String(body.script || "").slice(0, 120) };
+          tab.info = { origin, visible: !!body.visible, focusAt: Number(body.focusAt) || 0, script: String(body.script || "").slice(0, 120), tool: String(body.tool || "script").slice(0, 20) };
           tab.lastSeen = Date.now();
           if (tab.waiter) {
             clearTimeout(tab.waiter.timer);
@@ -67215,7 +67216,7 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
           if (tabWaiters.length) {
             const still = [];
             for (const w of tabWaiters) {
-              const t2 = pickTab(w.want);
+              const t2 = pickTab(w.want, w.tool);
               if (t2) w.resolve(t2);
               else still.push(w);
             }
@@ -67271,8 +67272,10 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
           const body = await readBody(req);
           const flags = body.flags && typeof body.flags === "object" ? body.flags : {};
           const waitMs = Math.max(0, Number(body.waitMs ?? 2e4));
-          const picked = await waitForTab(flags.tab ? String(flags.tab) : "", waitMs);
+          const tool = body.tool ? String(body.tool) : "";
+          const picked = await waitForTab(flags.tab ? String(flags.tab) : "", waitMs, tool);
           if (!picked) {
+            if (tool) return json(res, 200, { done: true, ok: false, error: `No ${tool} tab is linked.` });
             return json(res, 200, {
               done: true,
               ok: false,
@@ -67294,9 +67297,16 @@ function createHelper({ token, origins = ALLOWED_ORIGINS, pollHoldMs = POLL_HOLD
             sent.push({ name: path2.basename(p), mime: mimeOf(p), size: fs3.statSync(p).size, path: `/file/${fid}` });
           }
           res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
-          const timeoutMs = Math.min(6 * 36e5, Math.max(5e3, Number(flags.timeout) > 0 ? Number(flags.timeout) * 1e3 : 9e5));
+          const timeoutMs = Math.min(6 * 36e5, Math.max(5e3, Number(flags.timeout) > 0 ? Number(flags.timeout) * 1e3 : tool ? 6 * 36e5 : 9e5));
+          const beat = setInterval(() => {
+            try {
+              res.write(String.fromCharCode(10));
+            } catch {
+            }
+          }, 3e4);
+          beat.unref?.();
           const timer = setTimeout(() => finish(id, { ok: false, error: `No answer from the tab after ${Math.round(timeoutMs / 1e3)} s.` }), timeoutMs);
-          pending.set(id, { res, timer, tabId: picked.id, fileIds });
+          pending.set(id, { res, timer, beat, tabId: picked.id, fileIds });
           req.on("close", () => {
           });
           deliver(tab, { id, name: String(body.name || ""), args: Array.isArray(body.args) ? body.args.map(String) : [], flags, files: sent });

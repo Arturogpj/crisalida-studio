@@ -15,6 +15,8 @@ DATA = paths.data_dir("grade")          # ~/.crisalida/grade  (CRISALIDA_HOME ov
 UPLOADS = DATA / "uploads"              # what the page sends: frames, edited stills, clips
 JOBS = DATA / "jobs"                    # one folder per job: the frame, the guide clip, logs
 RESULTS = DATA / "results"              # finished edits and re-rendered shots
+MATTES = DATA / "mattes"                # mask and depth files, named by their sha256; never cleaned by the tool
+CLICKS = DATA / "clicks"                # the picture of a selection while the person clicks (working copies, cleaned after 7 days)
 PRESETS = Path(__file__).resolve().parent / "presets"
 
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
@@ -168,6 +170,16 @@ def source_clip(path) -> Path:
 
 def servable(path) -> Path:
     return _check(path, file_roots(), "file", None)
+
+
+def matte_file(digest) -> Path:
+    """The mask file with this name (64 small hex letters), only from the mattes folder."""
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("That is not the name of a mask file.")
+    real = MATTES / digest
+    if not real.is_file():
+        raise FileNotFoundError("That mask file is not on this computer.")
+    return real
 
 
 def safe_name(name, fallback: str) -> tuple[str, str]:

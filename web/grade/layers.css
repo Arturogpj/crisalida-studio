@@ -113,3 +113,41 @@
 .lk-mi:hover, .lk-mi:focus-visible { background: rgba(237, 230, 214, .08); }
 .lk-mi.on { color: var(--cr-gold-hi); box-shadow: inset 2px 0 0 var(--cr-gold); }
 .lk-mn { box-sizing: border-box; display: block; width: calc(100% - 24px); margin: 4px 12px; height: 36px; padding: 0 10px; border: 1px solid var(--cr-gold); background: transparent; color: var(--cr-ivory); font: 400 var(--g-fs-body, 15px)/34px var(--cr-ui); outline: none; }
+
+/* ---------- My looks: your saved looks under the picture (mylooks.js) ---------- */
+.mylooks { border-top: 1px solid var(--cr-line); padding-top: 10px; flex: none; }
+.ml-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; min-height: 30px; }
+.ml-head > .cr-cap { color: var(--cr-ivory-3); font-size: var(--g-fs-label); letter-spacing: .16em; flex: none; }
+.ml-form { display: flex; align-items: center; gap: 8px; }
+.ml-form input { height: 30px; width: 200px; padding: 0 10px; background: var(--cr-ink); border: 1px solid var(--cr-line-2); color: var(--cr-ivory); font: 400 var(--g-fs-small)/1 var(--cr-ui); }
+.ml-form input:focus { outline: none; border-color: var(--cr-ivory-3); }
+.ml-gap { flex: 1 1 auto; }
+.ml-link { all: unset; cursor: pointer; color: var(--cr-ivory-3); font: 400 var(--g-fs-small)/1 var(--cr-ui); }
+.ml-link:hover, .ml-link:focus-visible { color: var(--cr-ivory); text-decoration: underline; }
+.ml-row { display: flex; gap: 10px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; scrollbar-color: var(--cr-line-2) transparent; }
+.ml-empty { margin: 0; font: 400 var(--g-fs-small)/1.4 var(--cr-ui); color: var(--cr-ivory-3); }
+.ml-tile { all: unset; -webkit-user-drag: element; box-sizing: border-box; cursor: pointer; flex: none; width: 112px; display: flex; flex-direction: column; gap: 6px; }
+.ml-th { position: relative; display: block; width: 112px; aspect-ratio: 16 / 9; background: var(--cr-ink); outline: 1px solid var(--cr-line); }
+.ml-th canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .2s; }
+.ml-th canvas.on { opacity: 1; }
+.ml-tile:hover .ml-th, .ml-tile:focus-visible .ml-th { outline-color: var(--cr-ivory-3); }
+.ml-tile.on .ml-th { outline: 2px solid var(--cr-gold); outline-offset: 2px; }
+.ml-t { font: 400 var(--g-fs-small)/1.2 var(--cr-ui); color: var(--cr-ivory-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; display: none; place-items: center; background: rgba(0,0,0,.65); color: var(--cr-ivory); font: 400 14px/1 var(--cr-ui); }
+.ml-tile:hover .ml-x, .ml-tile:focus-within .ml-x { display: grid; }
+.stage.ml-drop { outline: 2px dashed var(--cr-ivory-3); outline-offset: -6px; }
+
+/* ---------- Saved layer looks: at the top of a layer (panels/layer.js) ---------- */
+.ll-box { margin: 12px 0 2px; padding: 10px 12px; border: 1px solid var(--cr-line-2); }
+.ll-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.ll-top .cr-cap { color: var(--cr-ivory-3); font-size: var(--g-fs-label); letter-spacing: .16em; }
+.ll-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ll-chip { all: unset; box-sizing: border-box; cursor: pointer; position: relative; height: 32px; padding: 0 30px 0 12px; border: 1px solid var(--cr-line-2); color: var(--cr-ivory-2); font: 400 var(--g-fs-small)/30px var(--cr-ui); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ll-chip:hover, .ll-chip:focus-visible { border-color: var(--cr-ivory-3); color: var(--cr-ivory); }
+.ll-chip.on { border-color: var(--cr-gold); color: var(--cr-ivory); }
+.ll-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; display: grid; place-items: center; color: var(--cr-ivory-3); font: 400 14px/1 var(--cr-ui); }
+.ll-x:hover { color: var(--cr-ivory); }
+.ll-form { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ll-form input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 10px; background: var(--cr-ink); border: 1px solid var(--cr-line-2); color: var(--cr-ivory); font: 400 var(--g-fs-small)/1 var(--cr-ui); }
+.ll-form input:focus { outline: none; border-color: var(--cr-ivory-3); }
+.ll-empty { margin: 0; font: 400 var(--g-fs-small)/1.4 var(--cr-ui); color: var(--cr-ivory-3); }

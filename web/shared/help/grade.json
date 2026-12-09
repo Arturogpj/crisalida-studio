@@ -1,6 +1,6 @@
 {
   "tool": "grade",
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "intro": "Give a clip or a picture the look of a film, then change any part of it. Pick a look by eye on your own frame, read in plain words why it looks that way, and open every setting when you want to go further.",
   "start": [
     {
@@ -42,13 +42,21 @@
         {
           "title": "Zoom",
           "text": "**Fit** shows the whole picture, **100%** one pixel of the picture on one pixel of the screen, **200%** twice as close. The mouse wheel zooms at the pointer. Double-click the picture to go back to the whole picture.",
-          "keys": ["F", "1", "2"]
+          "keys": [
+            "F",
+            "1",
+            "2"
+          ]
         },
         {
           "title": "Playing a clip",
           "label": "Playing",
           "text": "Play and pause, **Back** and **Next** one frame, and the bar to move through the clip. The small marks on the bar are the cuts between shots.",
-          "keys": ["Space", "Left", "Right"]
+          "keys": [
+            "Space",
+            "Left",
+            "Right"
+          ]
         },
         {
           "title": "What just changed",
@@ -58,7 +66,10 @@
         {
           "title": "Undo and Reset",
           "text": "**Undo** and **Redo** step through your changes. **Reset** puts the picture back to untouched; **Undo** brings the look back.",
-          "keys": ["Ctrl+Z", "Ctrl+Shift+Z"]
+          "keys": [
+            "Ctrl+Z",
+            "Ctrl+Shift+Z"
+          ]
         }
       ]
     },
@@ -139,16 +150,21 @@
       ]
     },
     {
-      "title": "Things",
+      "title": "Layers",
       "items": [
         {
-          "title": "Change only one part",
-          "text": "Add **Skin**, **Sky**, **Greens**, **Pick a colour** (then click it on the picture) or **An area** (an oval you place on the picture). Each part has its own brightness, contrast, warmth, green or pink, colour and change of colour."
+          "title": "The layer list",
+          "label": "Layers",
+          "text": "The list on the left. **Whole shot** at the bottom is the look of the whole picture; each layer above it changes one part. Near things go on top, far things lower down. Drag a layer up or down to change the order (Alt+Up or Alt+Down does the same). The eye shows or hides a layer, double-click renames it, the cross deletes it with what is inside it. Ctrl+Z brings it back."
         },
         {
-          "title": "Show what is selected",
+          "title": "Change only one part",
+          "text": "**Add**, then **Skin**, **Sky**, **Greens**, **Pick a colour** (then click it on the picture) or **An area** (an oval you place on the picture). Click a layer to change it on the right: **Colour**, **Film** and **Effects**, like the whole shot."
+        },
+        {
+          "title": "Picture, Depth, Selection",
           "label": "See the selection",
-          "text": "Shows the selected part in white over a dimmed picture, so you can see what the changes will touch."
+          "text": "Above the picture. **Depth** shows how far away things are: near is light, far is dark. **Selection** shows what the chosen layer takes, over a dimmed picture. **Picture** goes back. D and S on the keyboard do the same."
         },
         {
           "title": "Light only a face",
@@ -158,12 +174,47 @@
         {
           "title": "Fine tune the selection",
           "label": "Fine tune",
-          "text": "Which colours are taken, the edge, **Everything else** to change all but the selection, and the oval."
+          "text": "Which colours are taken, the edge, **Everything else** to change all but the selection, and the oval. A person the AI found starts with a sharp, slightly tight edge, so no halo shows round the hair."
         },
         {
-          "title": "A thing found by the AI",
+          "title": "A person or thing found by the AI",
           "label": "AI things",
-          "text": "Greyed for now: finding a thing by name needs a model that is not on this PC yet."
+          "text": "**Add**, **Click a person or thing**: click it on the picture (Alt-click or right-click takes away), then Done. The AI follows it through the shot and shows how far it got, with Stop. Click inside a layer you already have to make a layer inside it (his tie inside him): it only changes inside that layer, and hides with it. Each layer can have its own light (Relight) and its own look. The AI runs inside WanGP, so these need WanGP running on this computer. A mask made on another clip has no effect."
+        },
+        {
+          "title": "Behind this, By distance",
+          "label": "Distances",
+          "text": "When a clip opens and WanGP is running, the AI works out how far away everything is. **Behind this** makes a layer of everything farther away than the chosen person. **By distance** takes a band of distances, for example the far part of the shot."
+        },
+        {
+          "title": "Film in a layer",
+          "label": "Film in a layer",
+          "text": "Choose a layer, then **Film**. **Grain**, **Halation** and **Highlight recovery** change the film look inside that layer only: more or less grain (it follows the brightness like the film's own grain), more or less of the red glow round bright lights, more or less detail brought back in very bright parts. They need the film on for the shot. **Lens in this layer** adds **Glow**, **Mist** and **Streak** from the bright parts of that layer; the glow spreads out of it as light does. **Put these sliders back** gives the layer the whole shot's film again. A layer with a look of its own takes all of this from that look."
+        },
+        {
+          "title": "Effects",
+          "label": "Effects",
+          "text": "**Add effect** puts an effect card on the whole shot (**Lens blur**, **Tilt-shift**, **Near and far**, **Fog and haze**) or on one layer (**Blur**). Each card has a switch (nothing is lost when it is off) and a cross to take it away. The cards sit in the order the picture goes through them, like in a camera, so they do not move."
+        },
+        {
+          "title": "Lens blur",
+          "label": "Lens blur",
+          "text": "Things nearer or farther than the **Focus** go soft, like a real lens. It needs the distances of the shot. It starts focused on the person the AI found and keeps them sharp (**Keep sharp**), so their edge does not blur into the background. **Pick the focus on the picture** and click what should be sharp. **Sharp zone** is how deep the sharp part is. **Shape of the lights** changes how lights out of focus look (round, blades, a ring, tall ovals, swirl, cat eye); **Bright points** makes small lamps and sparkles into clear discs. **Focus pull** moves the focus during the shot, from Focus to End focus."
+        },
+        {
+          "title": "Tilt-shift",
+          "label": "Tilt-shift",
+          "text": "A sharp band across the picture, soft above and below, so the scene looks like a small model. It needs no distances. **Sharp band** moves the band up or down, **Band height** makes it taller, **Band angle** (under More) turns it."
+        },
+        {
+          "title": "Near and far",
+          "label": "Near and far",
+          "text": "Grades near things and far things apart, like two looks with a soft change between them. It needs the distances of the shot. **Where far begins** moves the change (or **Pick where far begins on the picture**), **Blend** makes it softer. **Near** and **Far** each have brightness, contrast, colour, warmth and green or pink. It starts with far things a little darker and greyer."
+        },
+        {
+          "title": "Fog and haze",
+          "label": "Fog and haze",
+          "text": "Fog and haze in the air, thicker far away when the shot has distances. Near things and a person the AI found stay clear. The fog sits over the film look and the grade, and the film's grain lies over the fog, so a dark look does not swallow it. **Shape of the fog**: **Low fog** (thicker low in the frame, with a **Horizon**) and **Patches** (thicker and thinner patches that drift slowly). **Light in the fog**: **Pick the light on the picture**, then **Toward the light** (the fog is brighter there), **Glow round lights** and **Light rays**. **Backlight** puts a warm rim of light round a layer where fog is behind it."
         }
       ]
     },
@@ -232,7 +283,10 @@
         {
           "title": "Projects",
           "text": "**Save** keeps the clip and its look as a `.grade` file in `Projects/Grade`, or as a download when the studio is not running. **Open** lists your projects. The last session also comes back by itself when you return.",
-          "keys": ["Ctrl+S", "Ctrl+O"]
+          "keys": [
+            "Ctrl+S",
+            "Ctrl+O"
+          ]
         }
       ]
     },
@@ -276,56 +330,318 @@
     {
       "title": "Anywhere",
       "items": [
-        ["Ctrl+S", "Save the project"],
-        ["Ctrl+Shift+S", "Save the project under a new name"],
-        ["Ctrl+O", "Open"],
-        ["Ctrl+Z", "Undo"],
-        ["Ctrl+Shift+Z", "Redo (also Ctrl+Y)"],
-        ["F1", "Open or close the full guide"]
+        [
+          "Ctrl+S",
+          "Save the project"
+        ],
+        [
+          "Ctrl+Shift+S",
+          "Save the project under a new name"
+        ],
+        [
+          "Ctrl+O",
+          "Open"
+        ],
+        [
+          "Ctrl+Z",
+          "Undo"
+        ],
+        [
+          "Ctrl+Shift+Z",
+          "Redo (also Ctrl+Y)"
+        ],
+        [
+          "F1",
+          "Open or close the full guide"
+        ]
       ]
     },
     {
       "title": "The picture",
       "items": [
-        ["B", "Flip between before and after"],
-        ["F", "Fit the whole picture"],
-        ["1", "100%"],
-        ["2", "200%"],
-        ["Left / Right", "Move the wipe line, when it has the focus"]
+        [
+          "B",
+          "Flip between before and after"
+        ],
+        [
+          "D",
+          "Show how far away things are, or the picture again"
+        ],
+        [
+          "S",
+          "Show what the chosen layer takes"
+        ],
+        [
+          "F",
+          "Fit the whole picture"
+        ],
+        [
+          "1",
+          "100%"
+        ],
+        [
+          "2",
+          "200%"
+        ],
+        [
+          "Left / Right",
+          "Move the wipe line, when it has the focus"
+        ]
       ]
     },
     {
       "title": "Playing",
       "items": [
-        ["Space", "Play or pause"],
-        ["Left / Right", "One frame back or forward"],
-        ["Shift+Left / Right", "Ten frames"],
-        ["Home / End", "First or last frame"]
+        [
+          "Space",
+          "Play or pause"
+        ],
+        [
+          "Left / Right",
+          "One frame back or forward"
+        ],
+        [
+          "Shift+Left / Right",
+          "Ten frames"
+        ],
+        [
+          "Home / End",
+          "First or last frame"
+        ]
+      ]
+    },
+    {
+      "title": "The layer list",
+      "items": [
+        [
+          "Alt+Up / Down",
+          "Move the layer up or down"
+        ],
+        [
+          "F2",
+          "Rename it (or double-click)"
+        ],
+        [
+          "Delete",
+          "Delete it (Ctrl+Z brings it back)"
+        ],
+        [
+          "Esc",
+          "Close the Add list, stop clicking on the picture"
+        ]
       ]
     },
     {
       "title": "Sliders and wheels",
       "items": [
-        ["Double-click", "Put it back where it was"],
-        ["Delete", "Put it back where it was"],
-        ["Arrows", "Move it a little"],
-        ["Esc", "Stop picking a colour on the picture"]
+        [
+          "Double-click",
+          "Put it back where it was"
+        ],
+        [
+          "Delete",
+          "Put it back where it was"
+        ],
+        [
+          "Arrows",
+          "Move it a little"
+        ],
+        [
+          "Esc",
+          "Stop picking a colour on the picture"
+        ]
       ]
     }
   ],
   "cli": {
-    "intro": "The command line can ask whether this tool is ready. Grading itself happens on the page.",
+    "intro": "Film Lab from the command line, for you or your AI. Open Film Lab first. Each command runs inside the open page, so you see every change, and Undo takes it back.",
     "groups": [
       {
-        "title": "Status",
+        "title": "Commands",
         "items": [
           {
             "cmd": "crisalida grade status",
-            "text": "Is the tool ready, is WanGP attached, and can it use the AI to edit a frame or re-render a shot."
+            "text": "What is open: the clip, frame, shot, the look on screen, its layers and changes, undo/redo, anything running."
           },
           {
-            "cmd": "crisalida open grade",
-            "text": "Open this page in the browser."
+            "cmd": "crisalida grade shots",
+            "text": "The shots of the clip (1-based), their frames, and which look sits on each."
+          },
+          {
+            "cmd": "crisalida grade looks",
+            "text": "The looks of this project (1-based), the shots each sits on, and how many changes each has."
+          },
+          {
+            "cmd": "crisalida grade get [path] [--look L] [--shot n] [--base]",
+            "text": "Read the look on screen (only what differs from untouched), or one value or group by path (camera, grade.wheels.shadows, film.stock …)."
+          },
+          {
+            "cmd": "crisalida grade keys [filter] | keys layer [filter]",
+            "text": "Every setting you can set, with its range, step, neutral value and value now. \"keys layer\" lists a layer's fields."
+          },
+          {
+            "cmd": "crisalida grade changes",
+            "text": "What differs between the look on screen and the look as it was picked (each key can be put back with clear <key>)."
+          },
+          {
+            "cmd": "crisalida grade layers",
+            "text": "The layers of the look on screen, numbered as the list shows them (1 = top, nearest; applied last). \"Whole shot\" is not a layer."
+          },
+          {
+            "cmd": "crisalida grade layer <layer>",
+            "text": "One layer in full (every field and its value), and chooses it on the page so its settings show on the right."
+          },
+          {
+            "cmd": "crisalida grade presets [filter]",
+            "text": "The film looks and presets of the library, and your saved looks (My looks), with the id to use with preset."
+          },
+          {
+            "cmd": "crisalida grade set <path> <value> [<path> <value> …]",
+            "text": "Set settings of the look on screen (paths from keys). One pair = exactly a slider move; several = one undo step."
+          },
+          {
+            "cmd": "crisalida grade reset [path …]",
+            "text": "With paths: those settings back to neutral (one undo step). With none: the Reset button, the whole look back to untouched."
+          },
+          {
+            "cmd": "crisalida grade preset <id|title>",
+            "text": "Put a film look / preset / saved look on the shot, like clicking its tile (your changes ride along; a look with changes is kept and a new one made)."
+          },
+          {
+            "cmd": "crisalida grade clear [change-key]",
+            "text": "Back to the look as it was picked (all your changes), or put back one change by its key from changes. One undo step."
+          },
+          {
+            "cmd": "crisalida grade effect-add <fog|blur|tilt|nearfar>",
+            "text": "Add an effect card of the whole shot (fog and haze, lens blur, tilt-shift, near and far), as the Effects tab does. Its values are then set with set (air.*, blur.*, tilt.*, nf.*)."
+          },
+          {
+            "cmd": "crisalida grade effect-remove <fog|blur|tilt|nearfar>",
+            "text": "Take an effect card of the whole shot away (its values back to neutral), as its delete button does. One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-new [name…]",
+            "text": "A new empty look on the shot on screen (the other looks stay as they are). One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-use <look>",
+            "text": "Put a look of the project on the run of shots the shot on screen belongs to (like clicking its chip). One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-on <shot|a-b|all> <look|none>",
+            "text": "Choose which look sits on given shots (the bars over the shots). One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-everywhere",
+            "text": "The look on screen goes on every shot of the clip. One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-copy [look]",
+            "text": "A copy of a look (default: the one on screen) put on this shot, so the original stays as it is. One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-rename <look> <new name…>",
+            "text": "Rename a look of the project. One undo step."
+          },
+          {
+            "cmd": "crisalida grade look-remove <look>",
+            "text": "Take a look out of the project; the shots it sat on have none. One undo step."
+          },
+          {
+            "cmd": "crisalida grade layer-add <kind> [--hue|--inside|--of|--name]",
+            "text": "Add a layer as the + Add menu does. kind: skin, sky, greens, colour (--hue 0-360), area (an oval), distance (By distance), behind (--of <layer> the AI follows). --inside <layer> nests it; --name names it. Clicking a person needs the page."
+          },
+          {
+            "cmd": "crisalida grade layer-set <layer> <field> <value> […]",
+            "text": "Change a layer (fields from keys layer: adj.*, key.*, shape.*, range.*, light.*, film.*, blur.*, name, on, invert, feather, edge, inside, behind, look). One undo step."
+          },
+          {
+            "cmd": "crisalida grade layer-remove <layer>",
+            "text": "Delete a layer, with the layers inside it and any Behind layer made from it, as its delete button does. One undo step."
+          },
+          {
+            "cmd": "crisalida grade layer-move <layer> <up|down>",
+            "text": "Move a layer one place up (nearer, applied later) or down among the layers of its level. One undo step."
+          },
+          {
+            "cmd": "crisalida grade layer-choose <layer|whole>",
+            "text": "Choose a layer on the page (its settings show on the right), or the whole shot. Changes nothing in the look."
+          },
+          {
+            "cmd": "crisalida grade mylooks",
+            "text": "Your saved looks (My looks, kept for every clip and project). Use one with preset <id>."
+          },
+          {
+            "cmd": "crisalida grade mylook-save <name…>",
+            "text": "Keep the look on screen in My looks under a name (same name: replaced). Naming the look is an undo step; the saved list itself is not undone."
+          },
+          {
+            "cmd": "crisalida grade mylook-forget <id|name>",
+            "text": "Forget a saved look from My looks. This one CANNOT be undone (export first if unsure)."
+          },
+          {
+            "cmd": "crisalida grade mylook-export",
+            "text": "All of My looks as the .irislooks file content (in --json data). Bring a file back with open --file <file.irislooks>."
+          },
+          {
+            "cmd": "crisalida grade undo [n]",
+            "text": "Undo the last change (or the last n), like Ctrl+Z."
+          },
+          {
+            "cmd": "crisalida grade redo [n]",
+            "text": "Redo what was undone (or n steps), like Ctrl+Shift+Z."
+          },
+          {
+            "cmd": "crisalida grade frame <n>",
+            "text": "Go to a frame (1-based). The shot and the look on screen follow."
+          },
+          {
+            "cmd": "crisalida grade shot <n>",
+            "text": "Go to the first frame of a shot (1-based)."
+          },
+          {
+            "cmd": "crisalida grade view <mode>",
+            "text": "What the picture shows, as the buttons above it do: wipe, side, after, before (compare), picture, depth (the distances), selection (the chosen layer)."
+          },
+          {
+            "cmd": "crisalida grade open [studio path] [--file <path>]",
+            "text": "Open a clip or picture: --file <path> from this computer, a studio path from clips, or sample:<name>. A .grade project, a .cube colour table or an .irislooks file opens the same way."
+          },
+          {
+            "cmd": "crisalida grade clips",
+            "text": "The studio's recent clips (renders from WanGP), with the path to give to open."
+          },
+          {
+            "cmd": "crisalida grade save-video [--no-wait]",
+            "text": "Save video, as the button does (progress shown; the Cancel button on the page, or stop, ends it). The file goes where Chrome saves downloads. The look is locked while it runs."
+          },
+          {
+            "cmd": "crisalida grade save-picture",
+            "text": "Save picture, as the button does: the frame on screen, graded, full size, as a PNG (to Chrome's downloads)."
+          },
+          {
+            "cmd": "crisalida grade jobs",
+            "text": "Everything running now: Save video, the AI repaint, the AI redo of a shot, distances, following a part, looking for cuts."
+          },
+          {
+            "cmd": "crisalida grade stop",
+            "text": "Stop everything running (Save video, AI repaint, AI redo, distances, following), through the page's own Cancel/Stop buttons."
+          },
+          {
+            "cmd": "crisalida grade ai-status",
+            "text": "Can the AI run here (needs WanGP): repaint a frame, redo a shot, find people, work out distances."
+          },
+          {
+            "cmd": "crisalida grade ai-repaint [words…] [--no-wait]",
+            "text": "GPU JOB in WanGP (ask the user first): the AI repaints the shot's first frame into the look on screen, or into your words; its colours then go on the clip. Same as the AI tab's button."
+          },
+          {
+            "cmd": "crisalida grade ai-redo [--size 480|720|1080] [--no-wait]",
+            "text": "GPU JOB in WanGP (ask the user first): after ai-repaint, the AI redraws every frame of the shot to match (Ripple). The new shot is offered on the page; your clip is never touched."
+          },
+          {
+            "cmd": "crisalida grade ai-depth [--all] [--no-wait]",
+            "text": "GPU JOB in WanGP (ask the user first): work out the distances of the shot on screen (--all: every shot without them), for fog, lens blur and By distance layers."
           }
         ]
       }

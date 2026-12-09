@@ -1,7 +1,7 @@
 // panels/ui.js: small helpers shared by the right-hand panels (looks, tweak, things, match, expert, scopes) and their widgets.
 // No framework. Everything another builder writes (explain.js, looks.js, match.js, pairlut.js, ai.js, scopes.js, hub.js) is
 // loaded with a dynamic import inside try / catch, so a missing file gives one quiet line instead of a broken panel.
-import { PARAMS, WHEEL_RANGE, BAND_RANGE, THING_ADJ, THING_KEY, THING_SHAPE, BANDS, normalize, neutral, getPath, setPath } from "../look.js";
+import { PARAMS, WHEEL_RANGE, BAND_RANGE, THING_ADJ, THING_KEY, THING_SHAPE, THING_EDGE, THING_LIGHT, THING_RANGE, THING_FILM, BANDS, normalize, neutral, getPath, setPath } from "../look.js";
 
 // ---------- DOM ----------
 /** h("div.a.b", {attrs, on: {click}}, ...children) */
@@ -100,6 +100,10 @@ export function rangeOf(path) {
     if (ks.includes("adj")) return THING_ADJ[k];
     if (ks.includes("key")) return THING_KEY[k];
     if (ks.includes("shape")) return THING_SHAPE[k];
+    if (ks.includes("light")) return THING_LIGHT[k];
+    if (ks.includes("film")) return THING_FILM[k];
+    if (ks.includes("range")) return THING_RANGE[k];
+    if (k === "edge") return THING_EDGE;
     if (k === "feather") return [0, 1, 0.01, 0.5];
   }
   return [0, 100, 1, 0];
@@ -155,6 +159,8 @@ const FB = {
   "grade.monoB": ["Blues in black and white", "How bright blue things come out in black and white.", "darker", "brighter"],
   "grade.wheelBalance": ["Dark and bright border", "Moves where the shadow colour stops and the bright colour starts.", "more shadow", "more bright"],
   "grade.twoStrip": ["Two-colour film", "Rebuilds the picture from red and green only, like the first colour films.", "none", "full"],
+  "detail.mid": ["Detail", "Brings out texture. Turn it down to smooth skin.", "smoother", "crisper"],
+  "detail.fine": ["Sharpness", "Crisps the finest detail.", "as shot", "crisp"],
   "grade.noise": ["Video noise", "Fine moving noise of an early digital camera, more in the dark.", "clean", "noisy"],
   "lut.amount": ["Table strength", "How much of the colour table is applied.", "none", "full"],
   "lut.where": ["Table goes", "First: on the untouched picture. Last: after everything else.", "", ""],
@@ -173,6 +179,8 @@ const FB = {
   "adj.tint": ["Green or pink", "Toward green or pink, only here.", "greener", "pinker"],
   "adj.sat": ["Colour", "Stronger or weaker colour, only here.", "grey", "stronger"],
   "adj.hue": ["Change the colour", "Turns the colour itself, only here.", "one way", "the other way"],
+  "adj.detail": ["Detail", "Brings out texture, only here. Turn it down to smooth skin.", "smoother", "crisper"],
+  "adj.sharp": ["Sharpness", "Crisps the finest detail, only here.", "as shot", "crisp"],
   "key.h": ["Which colour", "The colour that is selected.", "", ""],
   "key.hw": ["How many colours", "How wide a range of colours around it is selected.", "only that colour", "many colours"],
   "key.s0": ["Weakest colour", "Leaves out colours weaker than this.", "include greys", "only strong"],

@@ -92,7 +92,7 @@ export function mount(el, store, opt) {
     edit(store, L => {
       if (id === "things") L.things = [];
       else if (id === "lut") { L.lut = N.lut; }
-      else L[id] = N[id];
+      else { L[id] = N[id]; if (id === "grade") L.detail = N.detail; }   // Detail sits in the grade part
     }, "Reset " + stageWords(id).title.toLowerCase());
   }
   function summaries(L) {
@@ -167,6 +167,7 @@ export function mount(el, store, opt) {
   function gradeStage(L) {
     const out = [h("p.pn-sub", { text: "Light and dark" })];
     for (const k of ["contrast", "blacks", "shadows", "highlights", "whites"]) out.push(slider("grade." + k, L));
+    out.push(h("p.pn-sub", { text: "Detail" }), slider("detail.mid", L), slider("detail.fine", L));
     out.push(h("p.pn-sub", { text: "Colour" }), slider("grade.sat", L), slider("grade.vibrance", L));
 
     // wheels

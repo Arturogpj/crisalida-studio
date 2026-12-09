@@ -8,6 +8,17 @@
     POST stop  {id}                            -> {stopping, job}
     GET  file?path=                            a file under <data>/grade or WanGP's outputs, with HTTP Range
 
+Masks and depth (grade/masks.py; models only inside WanGP, stand-ins in the test sandbox with CRISALIDA_GRADE_STANDIN=1):
+    POST mask/click  {session?, source?, frame, frames, clicks:[{x,y,add}]}
+                     -> {done:true, session, mask:"<png path>", width, height, box, frame, clicks}   (answered at once)
+                     or {done:false, id, session}   (a job; its result is the same dict). Clicks: x, y as shares of the picture
+                     (0..1); numbers above 1 are taken as pixels of the clip. frames = the page's frame count of the clip.
+    POST mask/follow {session, start, end, merge?}  -> {id}; result {matte, kind, width, height, frames, covers, clip, made, session}
+                     start / end: the shot, end not included. merge: the digest of a mask of the same part on other shots.
+    POST depth       {source, frames, shots:[[s,e],...]}  -> {id}; result {matte, kind, width, height, frames, covers, clip, made}
+    POST mask/close  {session}  -> {closed}
+    GET  matte/{digest}         the bundle file (grade/mattes.py), digest = 64 small hex letters, cached for good
+
 Every error comes back as {"detail": "one plain sentence"} with a 4xx status."""
 from __future__ import annotations
 
@@ -28,6 +39,9 @@ def plain(function):
     """Turn every failure into a 4xx with a sentence a non-programmer can read."""
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
+        from ..hub.gpu import GpuError
+        from .masks import MaskError
+        from .mattes import BundleError
         from .media import MediaError
         from .runner import GradeError
         try:
@@ -38,7 +52,7 @@ def plain(function):
             raise HTTPException(403, str(error))
         except FileNotFoundError as error:
             raise HTTPException(404, str(error) if " " in str(error) else "That file is not there any more.")
-        except GradeError as error:
+        except (GradeError, MaskError, BundleError, GpuError) as error:
             raise HTTPException(409, str(error))
         except (MediaError, ValueError, KeyError, TypeError) as error:
             raise HTTPException(400, str(error).strip("'\"") or "That request was not understood.")
@@ -122,7 +136,7 @@ def _tidy_uploads(keep_days=7):
     """Uploads are working copies: anything older than a week goes (results stay)."""
     import time
     limit = time.time() - keep_days * 86400
-    for folder in (store.UPLOADS, store.JOBS):
+    for folder in (store.UPLOADS, store.JOBS, store.CLICKS):
         if not folder.is_dir():
             continue
         for entry in os.scandir(folder):
@@ -204,6 +218,117 @@ def stop(body: dict = Body(default={})):
     if job_id is not None and not re.fullmatch(r"[0-9a-f]{10}", str(job_id)):
         raise ValueError("That job is not known.")
     return {"stopping": stop_job(job_id), "job": job(job_id) if job_id else None}
+
+
+# ---- masks and depth ----
+
+def _matte_request_source(body):
+    from . import masks
+    source = str(store.source_clip(body.get("source")))
+    return source, masks.clip_info(source)
+
+
+@router.post("/mask/click")
+@plain
+def mask_click(body: dict = Body(...)):
+    from . import masks, standin
+    from .runner import start
+    if not isinstance(body, dict):
+        raise ValueError("That request was not understood.")
+    masks.refuse_unless_ready("click")
+    session = None
+    if body.get("session"):
+        try:
+            session = masks.get_session(body["session"])
+        except masks.MaskError:
+            if not body.get("source"):
+                raise
+    if session is not None and body.get("source") and str(store.source_clip(body["source"])) != session["source"]:
+        session = None                                   # another clip: a new selection
+    if session is None:
+        source, info = _matte_request_source(body)
+        masks.check_frames(info, _int(body.get("frames"), "The page's frame count", 1))
+        session = masks.open_session(source, info)
+    elif body.get("frames") not in (None, ""):
+        masks.check_frames(session["info"], _int(body.get("frames"), "The page's frame count", 1))
+    info = session["info"]
+    frame = _int(body.get("frame", 0), "The frame", 0, max(0, info["frames"] - 1))
+    clicks = masks.clean_clicks(body.get("clicks"), info)
+    if standin.active():
+        return masks.click_now(session, frame, clicks)
+    record = start("mask-click", {"session": session["id"], "frame": frame, "clicks": clicks})
+    return {"done": False, "id": record["id"], "session": session["id"]}
+
+
+@router.post("/mask/follow")
+@plain
+def mask_follow(body: dict = Body(...)):
+    from . import masks
+    from .runner import start
+    if not isinstance(body, dict):
+        raise ValueError("That request was not understood.")
+    masks.refuse_unless_ready("follow")
+    session = masks.get_session(body.get("session"))
+    if session.get("mask") is None:
+        raise ValueError(masks.NO_CLICK)
+    frames = session["info"]["frames"]
+    begin = _int(body.get("start", 0), "The first frame of the shot", 0, max(0, frames - 1))
+    end = _int(body.get("end", frames), "The end of the shot", begin + 1, frames)
+    merge = body.get("merge") or None
+    if merge is not None:
+        store.matte_file(merge)                          # checks the name and that the file is here
+    return {"id": start("mask-follow", {"session": session["id"], "start": begin, "end": end, "merge": merge})["id"]}
+
+
+@router.post("/depth")
+@plain
+def depth(body: dict = Body(...)):
+    from . import masks
+    from .runner import start
+    if not isinstance(body, dict):
+        raise ValueError("That request was not understood.")
+    masks.refuse_unless_ready("depth")
+    source, info = _matte_request_source(body)
+    masks.check_frames(info, _int(body.get("frames"), "The page's frame count", 1))
+    raw = body.get("shots")
+    if raw in (None, []):
+        raw = [[0, info["frames"]]]
+    if not isinstance(raw, list) or len(raw) > 2000:
+        raise ValueError("The shots were not understood.")
+    shots = []
+    for pair in raw:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError("Each shot must be [first frame, end].")
+        s = _int(pair[0], "The first frame of a shot", 0, info["frames"] - 1)
+        shots.append([s, _int(pair[1], "The end of a shot", s + 1, info["frames"])])
+    shots.sort()
+    if any(shots[i][0] < shots[i - 1][1] for i in range(1, len(shots))):
+        raise ValueError("Two shots overlap. Each frame can be in one shot only.")
+    return {"id": start("depth", {"source": source, "info": info, "shots": shots})["id"]}
+
+
+@router.post("/mask/close")
+@plain
+def mask_close(body: dict = Body(default={})):
+    from . import masks
+    return {"closed": masks.close_session((body or {}).get("session") if isinstance(body, dict) else None)}
+
+
+_checked_mattes: set = set()
+
+
+@router.api_route("/matte/{digest}", methods=["GET", "HEAD"])
+@plain
+def matte(digest: str):
+    """A mask or depth file. Its name is its sha256, so it never changes: cached for good."""
+    from .mattes import check_digest
+    real = store.matte_file(digest)
+    if digest not in _checked_mattes:
+        if not check_digest(real, digest):
+            raise FileNotFoundError("That mask file is damaged. Make the mask again.")
+        _checked_mattes.add(digest)
+    return FileResponse(real, media_type="application/octet-stream",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable", "ETag": f'"{digest}"'})
 
 
 # ---- files ----
