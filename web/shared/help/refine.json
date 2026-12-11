@@ -26,19 +26,99 @@
   ],
   "topics": [
     {
+      "title": "Recipes: start here",
+      "label": "Recipes",
+      "items": [
+        {
+          "title": "Sharpen a finished clip",
+          "label": "Sharpen a clip",
+          "short": "Drop the clip in step 1, choose Upscale and enhance, render in step 5, then Download the finished film.",
+          "when": "You have a finished shot that is soft, small or compressed, and want a bigger, more detailed copy with its sound kept.",
+          "steps": [
+            "In **01 Source**, drop your video (or a picture) anywhere on the page, or pick a recent render.",
+            "In **02 What to do**, choose **Upscale and enhance**.",
+            "In **05 Render**, press the render button. Give the project a name first if it asks — save early, render second.",
+            "When it finishes, press **Download finished film** (or **Compare before and after** first). The file is also saved in WanGP's outputs folder."
+          ],
+          "text": "Nothing you do here can hurt your original clip: Morpho renders a new file. Every edit you make is in **History** (top bar) — click any step to go back to it, and Ctrl+Z works too.",
+          "ifNot": "The status pill says the studio is not answering? Start WanGP with the Crisálida Studio plugin on, then reload. The render percentage sits still? Look below the button: the words say which shot is rendering; if the studio stopped answering, the page says so after a while instead of spinning forever."
+        },
+        {
+          "title": "Improve only one thing in the shot",
+          "label": "One thing only",
+          "short": "Put a box on the thing in step 3, describe it, choose Refine objects, render. Everything else stays as it was.",
+          "when": "Only a face, a sign, a jacket or one object needs more detail; the rest of the shot is fine.",
+          "steps": [
+            "Open your clip in **01 Source** and choose **Refine objects** in **02 What to do**.",
+            "In **03 Describe**, with **Things** picked above the picture, click the thing: a box appears on it. Drag the box onto it and its corner to size it.",
+            "Write what that thing should look like (a face reference photo helps too), then render in **05 Render**.",
+            "Compare, and **Download finished film** when it is right."
+          ],
+          "text": "Per-thing words and photos are the whole point of Morpho: each boxed thing is refined with its own care, and the rest of your video stays exactly as it is, at its own size, sound included. Wrong box? History takes that step back.",
+          "ifNot": "The box lands in the wrong place? Drag it again — or undo the placement in History and click once more, carefully."
+        }
+      ]
+    },
+    {
+      "title": "Your AI helper",
+      "label": "Your AI",
+      "items": [
+        {
+          "title": "Connect your AI to Morpho",
+          "label": "Connect your AI",
+          "short": "Your AI can work beside you in the open tool, one visible step at a time. You watch, and History takes anything back.",
+          "when": "You use an AI you choose (Claude Code, OpenCode, Gemini, Antigravity or another) and want it to drive this tool live in your open tab, instead of only advising you.",
+          "steps": [
+            "Start WanGP with the Crisálida Studio plugin on, and open this tool in your browser.",
+            "Give your AI the skill folder `skill/crisalida-studio` from the plugin, or from https://github.com/Arturogpj/crisalida-studio/tree/main/skill/crisalida-studio — it teaches the AI the commands and the rule: one visible step at a time, and ask before any render uses your graphics card.",
+            "Check the link with `crisalida refine status`. It answers only while this tool's tab is open, so keep the tab open.",
+            "Work as normal. The AI acts through the same buttons you would press, on the page in front of you."
+          ],
+          "text": "The command line is one command for all four tools: `crisalida`. Every tool command runs inside that tool's open tab, so you see each change happen and can undo it. Nothing to pair, and no address to paste.",
+          "ifNot": "No answer, or no tab found? Open this tool's tab first, then run `crisalida status` again. If the command itself is not found, it comes with the plugin in its `cli` folder (`crisalida.cmd` on Windows)."
+        },
+        {
+          "title": "Watch what your AI does",
+          "label": "Watch your AI",
+          "short": "A small note on the page names each change as it happens. History lists them, and a click goes back.",
+          "when": "Your AI is working in the open tool and you want to follow along, or take a change back.",
+          "steps": [
+            "Watch the `AI · …` note on the page: it names each change as it happens.",
+            "Open **History** in the top bar. Steps made by the AI are labelled there; click a step to go back to before it.",
+            "To stop the AI, close its session. The tool, and work you saved, stay exactly as they are."
+          ],
+          "text": "The AI never works behind your back: it presses the same buttons, on the open page, and History keeps a labelled step for every change. Going back is one click, and Redo brings the later steps forward again until you make a new change.",
+          "ifNot": "No note and no History steps? The AI is probably not connected: run `crisalida status` and open this tool's tab (see Connect your AI)."
+        }
+      ]
+    },
+    {
       "title": "The picture",
       "label": "Picture",
       "items": [
         {
           "title": "Frame and timecode",
-          "text": "The slider under the picture moves through the shot on screen. The play button plays it with its sound; the boxes follow."
+          "text": "The slider under the picture moves through the shot on screen. The play button plays it with its sound; the boxes follow.",
+          "when": "You need a specific frame: before a box placement, a cut, or judging detail.",
+          "steps": [
+            "Drag the slider under the picture to move through the shot on screen; the timecode and frame number update as you go.",
+            "Press the play button to play with sound — the boxes follow the picture."
+          ],
+          "ifNot": "Frame numbers differ from your editor? Morpho counts from the shot on screen; check the frame label under the slider."
         },
         {
           "title": "Things and Squares",
           "text": "Above the picture, **Things** means a click places the chosen thing's box. **Squares** means a click picks a square to describe.",
           "keys": [
             "G"
-          ]
+          ],
+          "when": "Choosing what a click on the picture means before you click.",
+          "steps": [
+            "**Things**: a click places the chosen thing's box.",
+            "**Squares**: a click picks a square of the render grid to describe.",
+            "Switch any time with the two buttons above the picture (key **G**)."
+          ],
+          "ifNot": "Clicked and got a square when you wanted a box (or the reverse)? You were in the other mode — the pressed button above the picture says which."
         },
         {
           "title": "Boxes",
@@ -46,11 +126,24 @@
           "keys": [
             "Arrows",
             "Shift+Arrows"
+          ],
+          "when": "A thing's box is in the wrong place or the wrong size.",
+          "steps": [
+            "Drag a box to move it; drag its small corner to make it bigger or smaller (it keeps a 16:9 shape).",
+            "Click a box to give it focus, then nudge it with the arrow keys.",
+            "Wrong placement altogether? **History** (top bar) steps back, or Ctrl+Z."
           ]
         },
         {
           "title": "The squares",
-          "text": "The thin lines show the squares: each one is a window of the render. Their number depends on the size of the video."
+          "text": "The thin lines show the squares: each one is a window of the render. Their number depends on the size of the video.",
+          "when": "Understanding the grid lines over your picture before writing square words.",
+          "steps": [
+            "The thin lines are the squares: each one is one window of the render, refined with its own words.",
+            "How many squares there are depends on the size of your video (step 4, Size).",
+            "Click a square in **Squares** mode to write what is in that part of the picture."
+          ],
+          "ifNot": "Fewer squares than a tutorial shows? Your video is smaller — choose 2K in step 4 if you want more, smaller windows."
         }
       ]
     },
@@ -62,21 +155,45 @@
           "text": "Go to the first frame after a cut that was missed, then press **Cut here**. Each side of a cut needs at least 17 frames.",
           "keys": [
             "C"
-          ]
+          ],
+          "when": "Automatic shot finding missed a cut and two shots are stuck together.",
+          "steps": [
+            "Move to the first frame after the missed cut (the slider under the picture).",
+            "Press **Cut here**. Each side of a cut needs at least 17 frames — shorter pieces can't stand alone.",
+            "Tick the shots you want refined in the strip below."
+          ],
+          "ifNot": "Cut here refuses or the shots look wrong? You may be within 17 frames of another cut — move a few frames later, or join unwanted cuts first (next entry)."
         },
         {
           "title": "Join with the shot before",
           "label": "Join shots",
-          "text": "Click the second of two shots that are really one, then press **Join with the shot before**."
+          "text": "Click the second of two shots that are really one, then press **Join with the shot before**.",
+          "when": "Two shots are really one, wrongly split.",
+          "steps": [
+            "Click the second of the two shots in the strip.",
+            "Press **Join with the shot before**."
+          ],
+          "ifNot": "Joined too much? Undo (Ctrl+Z or History) restores the cut exactly."
         },
         {
           "title": "Ticks",
-          "text": "Only ticked shots are refined. The others are left as they are."
+          "text": "Only ticked shots are refined. The others are left as they are.",
+          "when": "Choosing which shots get refined — and which are left exactly as they are.",
+          "steps": [
+            "In the shot strip, tick only the shots you want refined (the tick boxes under the shots).",
+            "Unticked shots pass through untouched; the render summary in step 5 counts ticked shots before you press anything."
+          ]
         },
         {
           "title": "One whole video or each shot its own file",
           "label": "One file or many",
-          "text": "**One whole video** joins every shot back together with the original sound. **Each shot its own file** saves only the ticked shots, one file each."
+          "text": "**One whole video** joins every shot back together with the original sound. **Each shot its own file** saves only the ticked shots, one file each.",
+          "when": "Deciding what the render hands back to you.",
+          "steps": [
+            "**One whole video** joins every shot back together with the original sound.",
+            "**Each shot its own file** saves only the ticked shots, one refined file per shot — handy when shots go to different places.",
+            "The choice sits in the strip head, beside Cut/Join; it applies to the next render."
+          ]
         }
       ]
     },
@@ -85,16 +202,36 @@
       "items": [
         {
           "title": "Upscale and enhance",
-          "text": "Makes the whole video bigger and sharper, then lays the refined things over it."
+          "text": "Makes the whole video bigger and sharper, then lays the refined things over it.",
+          "when": "The whole shot needs to be bigger and sharper, things included.",
+          "steps": [
+            "In **02 What to do**, choose **Upscale and enhance**: the whole video is made bigger and sharper, then the refined things are laid over it.",
+            "Describe squares/things as usual in step 3, then render in step 5.",
+            "Download the finished film from the render step when it lands."
+          ]
         },
         {
           "title": "Refine objects",
-          "text": "Leaves your video as it is, at its own size, and only refines the things in their boxes."
+          "text": "Leaves your video as it is, at its own size, and only refines the things in their boxes.",
+          "when": "Only marked things should change; everything else must stay pixel-identical.",
+          "steps": [
+            "In **02 What to do**, choose **Refine objects**.",
+            "Box each thing in step 3 and describe it (words and/or photo) — square words are not used in this mode.",
+            "Render: your video stays at its own size and only the boxed things are refined, sound included."
+          ],
+          "ifNot": "Nothing changed in the render? Check the thing is boxed, described, and its shot is ticked."
         },
         {
           "title": "Convert to HDR",
           "short": "Experimental. Refines the whole picture and converts it to HDR10. It has not been tested from this page yet.",
-          "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases. It has not been tested from this page yet, it uses the squares only, and it renders the whole video in one go."
+          "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases. It has not been tested from this page yet, it uses the squares only, and it renders the whole video in one go.",
+          "when": "Turning a finished shot into HDR10 with a full-picture refine (experimental).",
+          "steps": [
+            "In **02 What to do**, choose **Convert to HDR**. It has not been tested from this page yet — treat results as a trial.",
+            "It uses the squares only (Things and shot choices are not used) and renders the whole video in one go, in 2 Phases, needing much more time and memory than a normal render.",
+            "Describe squares as usual, then render and compare before trusting it."
+          ],
+          "ifNot": "Render fails or looks wrong? Fall back to Upscale and enhance for the picture, and use WanGP's own SDR→HDR conversion for the HDR step."
         }
       ]
     },
@@ -103,27 +240,58 @@
       "items": [
         {
           "title": "Squares",
-          "text": "Click a square, then write what is in that part of the picture. Words only. Not used by **Refine objects**."
+          "text": "Click a square, then write what is in that part of the picture. Words only. Not used by **Refine objects**.",
+          "when": "Telling the render what is inside one window of the picture.",
+          "steps": [
+            "Switch to **Squares** above the picture and click a square.",
+            "Write what is in that part of the picture — words only (no photo).",
+            "Repeat per square; the step summary counts squares with words before you render. Not used by **Refine objects**."
+          ],
+          "ifNot": "Your words were ignored? In Refine objects mode square words don't apply — describe Things instead."
         },
         {
           "title": "Things",
           "text": "A thing has a name, a few words, an optional photo, a box size and a place. **Add another thing** puts a new box in the middle.",
           "keys": [
             "T"
-          ]
+          ],
+          "when": "Giving one object in the shot its own words and photo for extra care.",
+          "steps": [
+            "With **Things** picked, click the thing on the picture to place its box (or press **Add another thing** for a box in the middle to drag).",
+            "Select the thing, then set its name, a few words, an optional photo, box size and place in step 3.",
+            "Each thing is refined with its own care inside the whole render."
+          ],
+          "ifNot": "The box covers the wrong thing? Drag it (corner resizes, arrows nudge) — or History-step back and place it again."
         },
         {
           "title": "It moves",
-          "text": "Tick it when the thing moves. Morpho jumps to the last frame: drag the box onto the thing there. Wherever the box is off on another frame, drag it again. The box glides in a straight line between those places."
+          "text": "Tick it when the thing moves. Morpho jumps to the last frame: drag the box onto the thing there. Wherever the box is off on another frame, drag it again. The box glides in a straight line between those places.",
+          "when": "The thing moves across the shot and one box placement isn't enough.",
+          "steps": [
+            "Tick **It moves** for the thing. Morpho jumps you to the last frame: drag the box onto the thing there.",
+            "Go back to other frames: wherever the box is off, drag it again. Between your placements the box glides in a straight line."
+          ],
+          "ifNot": "Box lags behind a fast move? Add a placement at an intermediate frame where it has drifted off."
         },
         {
           "title": "Stick to the original video",
           "label": "Stick to original",
-          "text": "Leave it at 1 unless the result keeps something you do not want from the original. Try 0.8, then 0.6. Lower also lets a face drift further from the original."
+          "text": "Leave it at 1 unless the result keeps something you do not want from the original. Try 0.8, then 0.6. Lower also lets a face drift further from the original.",
+          "when": "The render keeps something from the original that you do not want, or drifts too far from it.",
+          "steps": [
+            "Leave the setting at **1** normally.",
+            "If the result keeps unwanted original detail, try **0.8**, then **0.6**.",
+            "Lower also lets a face drift further from the original — judge in Compare before committing."
+          ]
         },
         {
           "title": "Used it before?",
-          "text": "Pick a thing you described in any earlier video to fill in its name, words and photo."
+          "text": "Pick a thing you described in any earlier video to fill in its name, words and photo.",
+          "when": "A character or object you described in an earlier video appears again.",
+          "steps": [
+            "In step 3, pick the thing from your earlier descriptions.",
+            "Its name, words and photo fill in — adjust the words for this shot if needed."
+          ]
         }
       ]
     },
@@ -132,15 +300,32 @@
       "items": [
         {
           "title": "Size",
-          "text": "**Full HD** or **2K**. Your video keeps its own shape, with the same number of pixels as that size. 2K needs more memory and more time."
+          "text": "**Full HD** or **2K**. Your video keeps its own shape, with the same number of pixels as that size. 2K needs more memory and more time.",
+          "when": "Choosing how big the refined result is.",
+          "steps": [
+            "Pick **Full HD** (1920×1088) or **2K** (2048×1152) in step 4. Your video keeps its own shape at that pixel count.",
+            "2K needs more memory and more time; Full HD is the faster default."
+          ],
+          "ifNot": "Render runs out of memory at 2K? Drop to Full HD — quality tiles in one phase is Morpho's own render path either way."
         },
         {
           "title": "WanGP's own form",
-          "text": "**Tiles**, **Phase 1 draft** and **Face reference** are the settings of the LTX Tiled Refine box in WanGP's main form. They apply to renders you start there. Morpho's own renders always use quality tiles in one phase."
+          "text": "**Tiles**, **Phase 1 draft** and **Face reference** are the settings of the LTX Tiled Refine box in WanGP's main form. They apply to renders you start there. Morpho's own renders always use quality tiles in one phase.",
+          "when": "You see Tiles/Phase 1/Face reference settings and wonder if Morpho uses them.",
+          "steps": [
+            "Those three are the settings of the LTX Tiled Refine box in WanGP's **main form** — they apply to renders you start there.",
+            "Morpho's own renders always use quality tiles in one phase and ignore them, deliberately, so page renders are predictable."
+          ]
         },
         {
           "title": "Refine a still",
-          "text": "Choose a picture. It becomes a short still clip, and the refined picture is also saved as a PNG in WanGP's outputs folder."
+          "text": "Choose a picture. It becomes a short still clip, and the refined picture is also saved as a PNG in WanGP's outputs folder.",
+          "when": "Improving one picture instead of a clip.",
+          "steps": [
+            "Choose a picture in step 1. It becomes a short still clip inside Morpho.",
+            "Describe squares/things and render as usual.",
+            "The refined picture is also saved as a PNG in WanGP's outputs folder."
+          ]
         }
       ]
     },
@@ -153,7 +338,14 @@
           "text": "One render at a time, in WanGP's own queue. Pressing again only redoes what you changed. **Stop** keeps the shots already finished.",
           "keys": [
             "Ctrl+Enter"
-          ]
+          ],
+          "when": "Starting the refine — and stopping it safely.",
+          "steps": [
+            "Press the render button in **05 Render** (Ctrl+Enter works too). One render at a time, in WanGP's own queue; progress and Stop sit right under the button.",
+            "Pressing render again knowingly only redoes what you changed.",
+            "**Stop** keeps the shots already finished. When it lands, **Download finished film** or Compare first."
+          ],
+          "ifNot": "The status pill says Preview/simulated? WanGP is not running this page — start WanGP with the plugin on and reload for real renders."
         },
         {
           "title": "Compare",
@@ -163,11 +355,24 @@
             "+",
             "-",
             "0"
-          ]
+          ],
+          "when": "Judging before/after at full size, spot by spot.",
+          "steps": [
+            "After a render, open **Compare** (or the Compare button in step 5).",
+            "**Wipe** shows both in one picture with a draggable line; **Go to** jumps to each thing you marked.",
+            "One zoom, one place and one timeline serve both sides. Keys: Space plays/pauses, arrows step frames, W flips sides, 0 fits."
+          ],
+          "ifNot": "Compare is greyed out? Render first — then it enables. The newest result of the same video is remembered across reloads."
         },
         {
           "title": "Where the files go",
-          "text": "Results are saved in WanGP's outputs folder. Your squares, things and shots are kept on this PC, so they come back after a restart."
+          "text": "Results are saved in WanGP's outputs folder. Your squares, things and shots are kept on this PC, so they come back after a restart.",
+          "when": "Finding your results and your setup again later.",
+          "steps": [
+            "Results are saved in WanGP's **outputs** folder; the render step links each result with Download/Compare.",
+            "Your squares, things and shots are kept on this PC per clip, so they come back after a restart — reload the page and they are there.",
+            "**Save project** additionally writes the named `.morpho` file (Projects folder) that travels to other machines."
+          ]
         }
       ]
     },
@@ -179,13 +384,25 @@
           "text": "**Save** writes a `.morpho` file in your Refine projects folder: the video, its shots, ticks, squares and things.",
           "keys": [
             "Ctrl+S"
-          ]
+          ],
+          "when": "Keeping this clip's setup as a named project you can reopen or share.",
+          "steps": [
+            "Press **Save project** (Ctrl+S). First save asks for a name; Shift+click/Ctrl+Shift+S asks for a new name.",
+            "It writes a `.morpho` file in your Refine projects folder holding the video, its shots, ticks, squares and things.",
+            "Your notes are also kept automatically per clip while you work — the named file is the one that travels."
+          ],
+          "ifNot": "Save says the file changed somewhere else? It asks before overwriting; the old copy is kept in the folder's `_versions`."
         },
         {
           "title": "Open",
           "text": "**Open** lists your saved projects. A shot whose file changed since keeps what is set up now.",
           "keys": [
             "Ctrl+O"
+          ],
+          "when": "Coming back to a saved setup instead of starting over.",
+          "steps": [
+            "Press **Open project** (Ctrl+O): saved projects are listed newest first, with the projects folder path shown; a file from this computer works too.",
+            "Opening restores the video's shots, ticks, squares and things. A shot whose file changed since keeps what is set up now (the page says so)."
           ]
         }
       ]

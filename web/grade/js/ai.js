@@ -3,11 +3,16 @@
 // Every address is relative to the page. Progress comes by polling the job; cancel through an AbortSignal (it also stops the job).
 //
 //   aiStatus()                                      -> { ok, wangp, frameEdit, regrade, detail }       (within 2 s, never throws)
-//   editFrame({ image, words, reference }, { onProgress, signal })
+//   editFrame({ image, words, references, caption, major }, { onProgress, signal })   (Ideogram 4.6; major: clothes or objects, not
+//                                                   only colour; references: up to 3 Blobs, image 2..4; caption: betterWords' JSON, sent as is)
 //                                                   -> { ok, image: Blob (PNG, same size as image, aligned), seconds, align } | { ok:false, error, cancelled? }
-//   regradeClip({ file | path, start, frames, still, words }, { onProgress, signal })
+//   regradeClip({ file | path, start, frames, still, words, major }, { onProgress, signal })   (major: Ripple's stronger setting + the words)
 //                                                   -> { ok, file: File (same size, same frame count, source sound), seconds, note } | { ok:false, error, cancelled? }
-//   editWords(text)                                 -> the whole prompt a frame edit sends, built around the person's words
+//   editWords(text, { reference, major })           -> the whole prompt a frame edit sends, built around the person's words
+//                                                      (reference: how many reference pictures, or true for one)
+//   betterWords({ image, references, words, major }, { signal })   the studio's chosen AI (Helicon's AI menu) looks at the frame and
+//                                                   the references and writes Ideogram's own detailed form of the words
+//                                                   -> { ok, caption: JSON text, parts: {goal, change[], keep[], style[], keepStyle[]}, seconds }
 //   lightWords(text)                                -> { text, changes }: named light sources turned into the glow they give
 //
 // onProgress gets { progress: 0..1, message, stage, state }.
@@ -18,8 +23,10 @@ const STATUS_MS = 2000;
 
 // The words around the person's own words. The server's copy (grade/presets/frame_edit_prompt.txt) is the one that is sent;
 // this copy is only used to show the prompt before the hub has answered, and is replaced by the server's at aiStatus().
-let TEMPLATE = "<Picture 1> is a frame from a film. Make a new colour grade of <Picture 1>, as a film colourist would, changing only its colours, tones and light: {words}.{reference} It is the same photograph: every shape, edge, outline, object, face and pose stays exactly where it is in <Picture 1>, with the same framing and composition; every surface keeps the same texture and the same amount of detail, with no added grain, cracks, stains or mottling. Nothing is added, removed, moved or redrawn, and no new light source, lamp, candle or flame appears in the picture. No lettering is added.";
-let REFERENCE = " <Picture 2> only shows the colours and light to aim for: take its palette, contrast and mood, never its content.";
+let TEMPLATE = "Regrade image 1 as a film colourist would, changing only its colours, tones and light: {words}.{reference} It is the same photograph, with the same framing, faces, poses, objects and textures; nothing is added, removed or moved, and no lettering is added.";
+let REFERENCE = " Match the colours and light of image 2: take only its palette, contrast and mood, never its content.";
+// A major edit (clothes, objects): the words as they are, inside grade/presets/frame_edit_change_prompt.txt.
+let CHANGE = "Edit image 1: {words}. Keep everything else exactly the same: the same framing, poses, objects, light and texture.";
 
 // The word rule (AI-TESTS, 2026-12-07): never name a light source. With "candle" in the words, the image model painted a
 // candle into the frame twice, even when told none appears. So every named source (candle, lamp, torch, fire, neon, sun,
@@ -69,15 +76,72 @@ export function lightWords(text) {
 }
 
 /** The whole prompt a frame edit sends: the person's words (after the light-source rule) inside the template, as the server builds it. */
-export function editWords(text, { reference = false } = {}) {
+export function editWords(text, { reference = false, major = false } = {}) {
+  const n = typeof reference === "number" ? reference : reference ? 1 : 0;
+  const names = n === 1 ? "image 2" : "images " + Array.from({ length: n }, (_, i) => i + 2).join(", ").replace(/, (\d)$/, " and $1");
+  if (major) {
+    const said = CHANGE.split("{words}").join(String(text == null ? "" : text).replace(/\s+/g, " ").trim().replace(/\.+$/, ""));
+    return n ? `${said} ${names[0].toUpperCase()}${names.slice(1)} ${n === 1 ? "is a reference" : "are references"}: take from ${n === 1 ? "it" : "them"} only what the words ask for.` : said;
+  }
   const words = lightWords(String(text == null ? "" : text).replace(/\s+/g, " ").trim()).text.replace(/\.+$/, "");
-  return TEMPLATE.split("{words}").join(words).split("{reference}").join(reference ? REFERENCE : "");
+  const extra = n ? REFERENCE.replace("image 2", names).replace("its palette", n > 1 ? "their palette" : "its palette") : "";
+  return TEMPLATE.split("{words}").join(words).split("{reference}").join(extra);
+}
+
+// ---- the words helper: the studio's chosen AI writes Ideogram's detailed form ----
+
+let GUIDE = null;
+/** A picture as a small JPEG data URL (at most 1024 px on the long side), for the AI to look at. */
+async function looked(blob) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+  return c.toDataURL("image/jpeg", 0.88);
+}
+/** The JSON object inside an answer (models sometimes wrap it in a code fence or think first). */
+function jsonIn(text) {
+  const t = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/```(?:json)?/g, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (_) { return null; }
+}
+const descs = (list) => (Array.isArray(list) ? list : []).map(e => String((e && e.desc) || "").trim()).filter(Boolean);
+
+export async function betterWords({ image, references = [], words, major = false } = {}, { signal } = {}) {
+  const started = performance.now();
+  if (!(image instanceof Blob)) return { ok: false, error: "Open a clip or a picture first." };
+  if (!String(words || "").trim()) return { ok: false, error: "Write a few words first; the AI makes them detailed." };
+  if (!GUIDE) {
+    const g = await call("../api/grade/caption-guide", { signal });
+    if (!g.ok) return { ok: false, error: g.error };
+    GUIDE = String(g.data.text || "");
+  }
+  const refs = (Array.isArray(references) ? references : []).filter(b => b instanceof Blob).slice(0, 3);
+  let pictures;
+  try { pictures = [await looked(image)]; for (const r of refs) pictures.push(await looked(r)); }
+  catch (_) { return { ok: false, error: "One of the pictures could not be read." }; }
+  const order = refs.length ? ` The pictures come in order: the first is image 1 (the frame to edit)${refs.map((_, i) => `, then image ${i + 2} (a reference)`).join("")}.` : " The one picture is image 1, the frame to edit.";
+  const rule = major ? "" : " This is a colour grade: change only colours, tones, contrast and light. Every person, face, object, pose, texture and the framing stay exactly as they are; nothing is added, removed or moved, and no light source is added." +
+    (refs.length ? " Take only the palette, contrast and mood of the reference pictures, never their content." : "");
+  const ask = [{ role: "system", content: GUIDE },
+    { role: "user", content: [{ type: "text", text: `USER PROMPT: ${String(words).trim()}${rule}${order}` },
+      ...pictures.map(u => ({ type: "image_url", image_url: { url: u } }))] }];
+  const r = await call("../score/api/llm", { method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    body: JSON.stringify({ messages: ask, max_tokens: 1600, temperature: 0.4 }) });
+  if (!r.ok) return { ok: false, error: r.status === 409 ? r.error + " (Pick an AI in the studio's AI menu.)" : r.error, cancelled: aborted(signal) };
+  const data = jsonIn(r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message && r.data.choices[0].message.content);
+  const cap = data && data.instruction_caption;
+  if (!cap || typeof cap !== "object") return { ok: false, error: "The AI did not answer in the form Ideogram needs. Try again, or pick another AI in the studio's AI menu." };
+  return { ok: true, caption: JSON.stringify({ instruction_caption: cap }), seconds: (performance.now() - started) / 1000,
+    parts: { goal: String(cap.high_level_instruction || "").trim(), change: descs(cap.content_change_instructions), keep: descs(cap.content_that_stay_the_same),
+      style: descs(cap.style_change_instructions), keepStyle: descs(cap.style_that_stay_the_same) } };
 }
 
 // ---- plumbing ----
 
 async function readError(response) {
-  try { const body = await response.json(); if (body && typeof body.detail === "string") return body.detail; } catch (_) { /* not JSON */ }
+  try { const body = await response.json(); if (body && typeof body.detail === "string") return body.detail; if (body && typeof body.error === "string") return body.error; } catch (_) { /* not JSON */ }
   if (response.status === 404) return "The studio's AI is not reachable from here.";
   return `The studio answered ${response.status}.`;
 }
@@ -275,6 +339,7 @@ export async function aiStatus() {
     const s = r.data || {};
     if (typeof s.template === "string" && s.template.includes("{words}")) TEMPLATE = s.template;
     if (typeof s.reference_template === "string") REFERENCE = " " + s.reference_template.trim();
+    if (typeof s.change_template === "string" && s.change_template.includes("{words}")) CHANGE = s.change_template;
     if (Array.isArray(s.light_words) && s.light_words.every(r => Array.isArray(r) && r.length === 2)) LIGHT_RULES = s.light_words.map(r => [String(r[0]), String(r[1])]);
     return { ok: !!s.ok, wangp: !!s.wangp, frameEdit: !!s.frame_edit, regrade: !!s.regrade, busy: !!s.busy, detail: String(s.detail || ""),
       masks: s.masks && typeof s.masks === "object" ? s.masks : null, reached: true };
@@ -286,7 +351,7 @@ export async function aiStatus() {
 }
 
 /** One frame repainted in words. image: PNG Blob of the untouched frame. -> a PNG Blob of exactly the same size, laid over it. */
-export async function editFrame({ image, words, reference } = {}, { onProgress, signal } = {}) {
+export async function editFrame({ image, words, reference, references, caption, major = false } = {}, { onProgress, signal } = {}) {
   const started = performance.now();
   if (!(image instanceof Blob)) return { ok: false, error: "There is no frame to send." };
   if (!String(words || "").trim()) return { ok: false, error: "Say in a few words how the picture should look." };
@@ -294,14 +359,14 @@ export async function editFrame({ image, words, reference } = {}, { onProgress, 
   tell(onProgress, { progress: 0, message: "Sending the frame", stage: "Sending the frame", state: "queued" });
   const up = await upload(image, "frame.png", signal);
   if (!up.ok) return up;
-  let ref = null;
-  if (reference instanceof Blob) {
-    const r = await upload(reference, "reference" + (/jpe?g/.test(reference.type) ? ".jpg" : /webp/.test(reference.type) ? ".webp" : ".png"), signal);
+  const refs = [];
+  for (const pic of (Array.isArray(references) ? references : reference instanceof Blob ? [reference] : []).filter(b => b instanceof Blob).slice(0, 3)) {
+    const r = await upload(pic, "reference" + (/jpe?g/.test(pic.type) ? ".jpg" : /webp/.test(pic.type) ? ".webp" : ".png"), signal);
     if (!r.ok) return r;
-    ref = r.path;
+    refs.push(r.path);
   }
   if (aborted(signal)) return stopped();
-  const go = await post("../api/grade/frame-edit", { image: up.path, words: String(words), reference: ref || undefined }, signal);
+  const go = await post("../api/grade/frame-edit", { image: up.path, words: String(words), references: refs, caption: caption || undefined, major: !!major }, signal);
   if (!go.ok) return go;
   const done = await follow(go.data.id, { onProgress, signal, from: 0.02, to: 0.98 });
   if (!done.ok) return done;
@@ -313,7 +378,7 @@ export async function editFrame({ image, words, reference } = {}, { onProgress, 
 }
 
 /** One shot re-rendered from its edited first frame. path: a clip the hub already has (else file is sent). still: PNG Blob. */
-export async function regradeClip({ file, path, start = 0, frames, still, words = "", height = 0 } = {}, { onProgress, signal } = {}) {
+export async function regradeClip({ file, path, start = 0, frames, still, words = "", height = 0, major = false } = {}, { onProgress, signal, onJob, download = true } = {}) {
   const started = performance.now();
   if (!(still instanceof Blob)) return { ok: false, error: "Make an edited first frame first." };
   if (!(frames > 1)) return { ok: false, error: "This shot is too short to re-render." };
@@ -321,7 +386,7 @@ export async function regradeClip({ file, path, start = 0, frames, still, words 
   tell(onProgress, { progress: 0, message: "Sending the shot", stage: "Sending the shot", state: "queued" });
   const stillUp = await upload(still, "edited_frame.png", signal);
   if (!stillUp.ok) return stillUp;
-  const ask = (source) => post("../api/grade/regrade", Object.assign({ source, start: start | 0, frames: frames | 0, still: stillUp.path, words: String(words || "") }, height ? { height: height | 0 } : {}), signal);
+  const ask = (source) => post("../api/grade/regrade", Object.assign({ source, start: start | 0, frames: frames | 0, still: stillUp.path, words: String(words || ""), major: !!major }, height ? { height: height | 0 } : {}), signal);
   let go = path ? await ask(String(path)) : { ok: false, status: 403 };
   if (!go.ok && (go.status === 403 || go.status === 404) && file instanceof Blob) {   // a clip the hub may not read: send it
     tell(onProgress, { progress: 0.01, message: "Sending the clip", stage: "Sending the clip", state: "queued" });
@@ -331,9 +396,15 @@ export async function regradeClip({ file, path, start = 0, frames, still, words 
     go = await ask(up.path);
   }
   if (!go.ok) return go.status === 403 && !file ? { ok: false, error: "Open the clip from this computer first." } : go;
+  if (typeof onJob === "function") { try { onJob(go.data.id); } catch (e) { /* */ } }
   const done = await follow(go.data.id, { onProgress, signal, from: 0.02, to: 0.98 });
   if (!done.ok) return done;
   const result = done.job.result;
+  if (!download) {   // a layer reads the file itself: no need to pull the whole video into the page
+    tell(onProgress, { progress: 1, message: "Done", stage: "Done", state: "done" });
+    return { ok: true, file: null, path: result.file, width: result.width, height: result.height, frames: result.frames,
+      seconds: done.job.seconds != null ? done.job.seconds : (performance.now() - started) / 1000, note: done.job.note || "" };
+  }
   const got = await fetchResult(result.file, signal);
   if (!got.ok) return got;
   tell(onProgress, { progress: 1, message: "Done", stage: "Done", state: "done" });

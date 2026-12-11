@@ -22,7 +22,8 @@
 
 export const VERSION = 1;
 
-export const STOCKS = [["50D", "50D"], ["250D", "250D"], ["200T", "200T"], ["500T", "500T"], ["500T_noremjet", "500T no rem-jet"]];
+export const PRINTS = [["classic", "Iris print (as before)"], ["2383", "Kodak 2383"], ["2393", "Kodak 2393 Premier"], ["3513", "Fuji 3513DI"], ["3521", "Fuji 3521XD"]];
+export const STOCKS = [["50D", "50D"], ["250D", "250D"], ["200T", "200T"], ["500T", "500T"], ["500T_noremjet", "500T no rem-jet"], ["eterna500", "Eterna 500"], ["doublex", "Double-X (black and white)"]];
 export const FORMATS = { s8: ["Super 8", 5.79], s16: ["Super 16", 12.52], s35: ["Super 35", 24.89], vv: ["VistaVision", 37.72], f65: ["65mm 5-perf", 52.48], imax: ["IMAX 15/70", 70.41] };
 
 // The eight colour bands of the grade, with the hue (degrees in OKLCh) each one is centred on. "orange" is where skin sits.
@@ -58,6 +59,7 @@ export const PARAMS = [
   ["film.on", "bool", false],
   ["film.stock", "choice", "500T", STOCKS.map(s => s[0])],
   ["film.format", "choice", "s35", Object.keys(FORMATS)],
+  ["film.print", "choice", "classic", PRINTS.map(p => p[0])],   // the print stock the negative is printed on (real ones from data sheets)
   ["film.stops", -5, 4, 0.25, 0],                      // how much light the NEGATIVE got (the lab corrects brightness when film.comp is on)
   ["film.comp", "bool", true],                         // lab prints mid-grey back to normal
   ["film.push", -1, 2, 1, 0],
@@ -69,6 +71,17 @@ export const PARAMS = [
   ["film.hi", 0, 5, 0.25, 3],                          // highlight recovery: how bright clipped lights really were, in stops
   ["film.weave", 0, 1, 0.05, 0],
   ["film.flicker", 0, 1, 0.05, 0],
+  // print wear (owner, 10 Dec, after a 35 mm print scan of Pulp Fiction): what a projected print collects, laid over the finished
+  // picture like the print itself. Dust on the print shows dark; dust on the negative was printed through, so it shows white.
+  ["film.dust", 0, 1, 0.05, 0],                        // specks: dark (print) and white (negative), new every frame, a few stay a while
+  ["film.scratch", 0, 1, 0.05, 0],                     // thin vertical lines that run down the reel and wander slowly
+  ["film.hair", 0, 1, 0.05, 0],                        // a hair or fibre caught now and then, curled, dark, held a few frames
+  // light that got in (owner, 10 Dec: processed, not laid on top): extra light on the negative itself, so it goes through
+  // the film's curve, halation and grain. Leaks: through the camera body, mostly from the base side (red layer first, so
+  // red, then orange, then yellow-white as it grows). Flash: the first frames of a take, while the camera gets up to
+  // speed, get more light; the last frames of a roll are fogged from the spool side.
+  ["film.leak", 0, 1, 0.05, 0],
+  ["film.flash", 0, 1, 0.05, 0],
 
   ["grade.contrast", -100, 100, 1, 0],
   ["grade.blacks", -100, 100, 1, 0],                   // the darkest point: - deeper, + lifted and milky
@@ -133,6 +146,17 @@ export const PARAMS = [
   ["blur.breathe", -100, 100, 1, 0],                   // lens breathing: the picture zooms a little as the focus moves
   ["blur.distort", -100, 100, 1, 0],                   // + barrel (lines bow out), - pincushion
   // tilt-shift: a sharp band across the picture, blurred above and below it (no distances needed)
+  // handheld camera (owner, 10 Dec): the camera itself moving, built from what a person holding it does: breathing (slow drift),
+  // body sway, hand tremor and footsteps, plus a little roll. From the frame number, so the same frame always moves the same way.
+  // The picture is zoomed just enough to hide the edges. Motion blur from the shutter angle smears each frame along its own move.
+  ["cam.on", "bool", true],
+  ["cam.amount", 0, 100, 1, 0],                        // how far the camera moves
+  ["cam.energy", 0, 100, 1, 40],                       // calm and slow .. nervous and quick
+  ["cam.walk", 0, 100, 1, 0],                          // the operator walking: a bob on every step
+  ["cam.breath", 0, 100, 1, 50],                       // the slow drift of breathing
+  ["cam.roll", 0, 100, 1, 30],                         // the horizon tilting a little
+  ["cam.rig", 0, 100, 1, 30],                          // bare hands (0) .. a shoulder rig that steadies the quick shake (100)
+  ["cam.shutter", 0, 360, 15, 180],                    // shutter angle: 0 no blur, 180 normal film, 360 the whole frame time
   ["tilt.on", "bool", true],
   ["tilt.amount", 0, 100, 1, 0],
   ["tilt.pos", 0, 100, 1, 55],                         // where the sharp band sits, top (0) to bottom (100)
@@ -181,7 +205,7 @@ export const MASK_TYPES = ["ai", "depth", "video"];
 // behind: the id of a clicked part; a "Behind this" layer is everything farther away than that part, without the part itself.
 // Effects of the whole shot: look.fx lists the effect cards in the order they are applied (each card is a group of PARAMS with
 // its own switch, "<group>.on"). An old file with fog gets its card back automatically.
-export const FX_LOOK = { fog: "air", blur: "blur", tilt: "tilt", nearfar: "nf" };
+export const FX_LOOK = { fog: "air", blur: "blur", tilt: "tilt", nearfar: "nf", handheld: "cam" };
 export const FX_TYPES = Object.keys(FX_LOOK);
 // Effects of one layer: thing.fx = [{type, on, ...its values}], in the order they are applied. Each value of a type:
 // [min, max, step, neutral, label, line, low, high]. main: the sliders on the card, more: the ones under "More".
@@ -328,6 +352,7 @@ export function fxInUse(L, type) {
   if (type === "fog") return !!(L.air && (L.air.fog > 0 || L.air.haze > 0));
   if (type === "blur") return !!(L.blur && (L.blur.amount > 0 || L.blur.distort !== 0 || (L.blur.pull && L.blur.breathe !== 0)));
   if (type === "tilt") return !!(L.tilt && L.tilt.amount > 0);
+  if (type === "handheld") return !!(L.cam && L.cam.amount > 0);
   if (type === "nearfar") return !!(L.nf && ["near", "far"].some(k => L.nf[k] && Object.values(L.nf[k]).some(v => v !== 0)));
   return false;
 }
@@ -413,6 +438,8 @@ export function idle(L, stage) {
   if (stage === "light") return !L.things.some(lightOn);
   if (stage === "blur") return !(L.blur && L.blur.on && fxInUse(L, "blur"));
   if (stage === "tilt") return !(L.tilt && L.tilt.on && L.tilt.amount > 0);
+  if (stage === "cam") return !(L.cam && L.cam.on && L.cam.amount > 0);
+  if (stage === "wear") return !(L.film.on && (L.film.dust > 0 || L.film.scratch > 0 || L.film.hair > 0));
   if (stage === "nf") return !(L.nf && L.nf.on && fxInUse(L, "nearfar"));
   if (stage === "skin") return !(L.grade.skinKeep > 0);
   if (stage === "detail") return !(L.detail && (L.detail.mid !== 0 || L.detail.fine > 0));
@@ -451,7 +478,19 @@ export function bakeCurve(points, n = 256) {
 export function newProject(clip, shots) {
   const frames = Math.max(1, (clip && clip.frames) | 0);
   const list = (Array.isArray(shots) && shots.length ? shots : [{ start: 0, end: frames }]).map((s, i) => ({ id: "s" + (i + 1), start: s.start | 0, end: s.end | 0, look: null }));
-  return { v: VERSION, kind: "crisalida-grade-project", clip: Object.assign({ name: "", frames, fps: 24, width: 0, height: 0, seconds: 0 }, clip || {}), look: neutral(), shots: list, luts: {}, mattes: {} };
+  return { v: VERSION, kind: "crisalida-grade-project", clip: Object.assign({ name: "", frames, fps: 24, width: 0, height: 0, seconds: 0 }, clip || {}), look: neutral(), shots: list, luts: {}, mattes: {}, ai: [] };
+}
+// ---------- AI layers (owner, 11 Dec): footage the AI redid for a shot (Ripple), kept as a layer over the clip, never in its place.
+// ai: [{id, name, path (the file on the hub), start, end (frames of the clip it covers, end not included), on, amount 0..100,
+//       mask: a part's id or null (then the whole frame), invert (everywhere but the part), words (what was asked)}]
+export const MAX_AI = 8;
+export function normalizeAi(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(a => a && typeof a.path === "string" && a.path).slice(0, MAX_AI).map((a, i) => ({
+    id: String(a.id || "ai" + i).slice(0, 40), name: String(a.name || "AI " + (i + 1)).slice(0, 60), path: a.path.slice(0, 1000),
+    start: Math.max(0, a.start | 0), end: Math.max((a.start | 0) + 1, a.end | 0), on: a.on !== false,
+    amount: Math.max(0, Math.min(100, Number.isFinite(+a.amount) ? +a.amount : 100)), mask: typeof a.mask === "string" && a.mask ? a.mask.slice(0, 40) : null,
+    invert: !!a.invert, words: String(a.words || "").slice(0, 2000) }));
 }
 // ---------- masks made by the AI: the project keeps a small map, the pixels live in bundle files on the hub
 // mattes: { "m-k3f9a1": {kind: "mask"|"depth", ref: "<sha256 of the bundle>", width, height, frames, clip: {name, frames, width,
@@ -489,6 +528,7 @@ export function matteFits(m, clip) {
 export function normalizeProject(input) {
   const src = input && typeof input === "object" ? input : {}, P = newProject(src.clip, src.shots);
   P.mattes = normalizeMattes(src.mattes);
+  P.ai = normalizeAi(src.ai);
   P.look = normalize(src.look);
   if (src.luts && typeof src.luts === "object") for (const id of Object.keys(src.luts).slice(0, 16)) { const t = src.luts[id];
     if (t && Number.isInteger(t.size) && t.size >= 2 && t.size <= 65 && typeof t.data === "string") P.luts[id.slice(0, 80)] = { name: String(t.name || "").slice(0, 120), size: t.size, data: t.data }; }

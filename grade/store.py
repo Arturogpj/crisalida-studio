@@ -62,12 +62,37 @@ def light_words(words: str) -> tuple[str, list]:
     return re.sub(r"\s+", " ", text).strip(), changes
 
 
-def edit_words(words: str, reference: bool = False) -> str:
-    """The whole prompt of a frame edit: the person's words (after the light-source rule) inside frame_edit_prompt.txt.
-    ai.js's editWords() builds the same text from the template and rules that /status hands it."""
-    words = light_words(re.sub(r"\s+", " ", str(words or "")).strip())[0].rstrip(".")
+def _images(n: int) -> str:
+    """'image 2', 'images 2 and 3', 'images 2, 3 and 4' for n reference pictures."""
+    names = [str(i) for i in range(2, 2 + n)]
+    return "image 2" if n == 1 else "images " + ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def caption_guide() -> str:
+    """The [SYSTEM] part of Ideogram 4.6's own image-to-image magic prompt, as WanGP ships it."""
+    folder = app_dir()
+    source = folder / "models" / "ideogram4" / "magic_prompt_system_prompts" / "v4_6_image_to_image.txt" if folder else None
+    if source is None or not source.is_file():
+        raise FileNotFoundError("Ideogram's guide for writing prompts is not in this WanGP.")
+    whole = source.read_text(encoding="utf-8")
+    part = whole.split("[SYSTEM]", 1)[-1]
+    return re.split(r"\n\[[A-Z]+\]\s*\n", part, maxsplit=1)[0].strip()
+
+
+def edit_words(words: str, reference=False, major: bool = False) -> str:
+    """The whole prompt of a frame edit: the person's words (after the light-source rule) inside frame_edit_prompt.txt,
+    or, for a major edit (clothes, objects), the words as they are inside frame_edit_change_prompt.txt.
+    ai.js's editWords() builds the same text from the templates and rules that /status hands it."""
+    words = re.sub(r"\s+", " ", str(words or "")).strip()
+    count = int(reference) if not isinstance(reference, bool) else (1 if reference else 0)
+    if major:
+        said = text("frame_edit_change_prompt.txt").replace("{words}", words.rstrip("."))
+        if count:
+            said += f" {_images(count)[0].upper()}{_images(count)[1:]} {'is a reference' if count == 1 else 'are references'}: take from {'it' if count == 1 else 'them'} only what the words ask for."
+        return said
+    words = light_words(words)[0].rstrip(".")
     template = text("frame_edit_prompt.txt")
-    extra = text("frame_edit_reference.txt") if reference else ""
+    extra = text("frame_edit_reference.txt").replace("image 2", _images(count)).replace("its palette", "their palette" if count > 1 else "its palette") if count else ""
     return template.replace("{words}", words).replace("{reference}", extra)
 
 

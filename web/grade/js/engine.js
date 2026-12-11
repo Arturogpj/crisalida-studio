@@ -145,6 +145,58 @@ const plainError = (plain, detail) => { const e = new Error(detail || plain); e.
 // ------------------------------------------------------------------------------------------- shaders
 const VS = "#version 300 es\nin vec2 p;out vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0,1);}";
 const HDR = "#version 300 es\nprecision highp float;precision highp sampler3D;in vec2 uv;out vec4 o;\n";
+const WEAR = `
+// print wear (owner, 10 Dec: processed, not laid on top). Each kind enters where it happens: a hair in the camera gate
+// shades the negative's exposure (grain shader); dirt on the negative shades the printing light, so it prints bright; a
+// scratch in the print's emulsion strips its dye layers from the top (magenta, then cyan, then yellow), so it shows green,
+// yellow or white; a scratch on the print's base and dust on the print shade the projector's light (fin shader).
+uniform vec3 uWear;uniform vec2 uWSz;uniform float uWPx,uWFr;
+float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float speck(vec2 px,float cell,float fr,float rate,float k){vec2 c=floor(px/cell);if(hs(vec3(c,fr*1.618+k))>rate)return 0.;
+ vec2 at=(c+0.2+0.6*vec2(hs(vec3(c,fr+k+1.)),hs(vec3(c,fr+k+2.))))*cell;float big=hs(vec3(c,fr+k+3.));
+ float r=uWPx*(0.45+1.4*big*big*big+(big>0.96?2.2:0.));float an=6.2832*hs(vec3(c,fr+k+5.)),el=hs(vec3(c,fr+k+6.));el=el>0.85?4.:1.+0.8*el;
+ vec2 d=mat2(cos(an),sin(an),-sin(an),cos(an))*(px-at);d.x/=el;vec2 off=r*0.9*vec2(hs(vec3(c,fr+k+7.))-0.5,hs(vec3(c,fr+k+8.))-0.5)*2.;
+ float a=atan(d.y,d.x);float L=min(length(d)*(1.+0.1*sin(a*2.+big*40.)+0.07*sin(a*7.+big*90.)),length(d-off)*1.25);return 1.-smoothstep(r-0.7,r+0.7,L);}
+// dust: x = on the negative (one layer new every frame, one that stays four frames), y = on the print
+vec2 dust(vec2 px){if(uWear.x<=0.)return vec2(0);float cell=46.*uWPx;
+ float n=max(speck(px,cell,uWFr,0.022*uWear.x,0.),speck(px+cell*0.5,cell*1.3,floor(uWFr/4.),0.012*uWear.x,7.));
+ float p=speck(px+cell*0.27,cell*1.1,uWFr,0.03*uWear.x,13.);return vec2(n,p);}
+// scratches: xyz = how much of the magenta, cyan and yellow layers is stripped (emulsion side), w = base side (shade)
+vec4 scratch(vec2 uv){vec4 r=vec4(0);if(uWear.y<=0.)return r;
+ for(int i=0;i<3;i++){float fi=float(i),len=30.+70.*hs(vec3(fi,3.,9.)),seg=floor((uWFr+hs(vec3(fi,5.,1.))*200.)/len);
+  if(hs(vec3(seg,fi,1.))>uWear.y*0.75)continue;
+  float x=hs(vec3(seg,fi,2.))+0.004*sin(uWFr*0.07+fi*3.)+0.0006*(hs(vec3(uWFr,fi,4.))-0.5);float w=uWPx*(0.5+1.1*hs(vec3(seg,fi,3.)));
+  float d=abs(uv.x-x)*uWSz.x,t=exp(-d*d/(w*w));t*=0.35+0.65*smoothstep(0.25,0.6,hs(vec3(floor(uv.y*7.+seg),fi,5.))*0.5+0.5*sin(uv.y*23.+seg));
+  float k=hs(vec3(seg,fi,6.));if(k<0.3)r.w=max(r.w,t);else{r.x=max(r.x,t);if(k>0.55)r.y=max(r.y,t);if(k>0.8)r.z=max(r.z,t);}}
+ return r;}
+// a hair or fibre in the camera gate, held a few frames, trembling a little
+float hair(vec2 px){if(uWear.z<=0.)return 0.;float b=floor(uWFr/6.);if(hs(vec3(b,11.,1.))>=uWear.z*0.18)return 0.;
+ vec2 p0=vec2(hs(vec3(b,1.,2.)),hs(vec3(b,1.,3.)));p0=mix(p0,step(0.5,p0),0.55);float an=6.2832*hs(vec3(b,1.,4.)),L=uWSz.y*(0.05+0.1*hs(vec3(b,1.,5.)));
+ vec2 dir=vec2(cos(an),sin(an)),pe=vec2(-dir.y,dir.x);float cu=0.15+0.3*hs(vec3(b,1.,6.)),k=4.+8.*hs(vec3(b,1.,7.));
+ vec2 jit=uWPx*0.6*vec2(hs(vec3(uWFr,2.,1.)),hs(vec3(uWFr,2.,2.)))-uWPx*0.3;vec2 st=p0*uWSz+jit,last=st;float dm=1e9;
+ for(int i=1;i<=20;i++){float t=float(i)/20.;vec2 q=st+L*(t*dir+cu*sin(t*k+an)*pe*t);vec2 e=q-last,v=px-last;float h=clamp(dot(v,e)/dot(e,e),0.,1.);dm=min(dm,length(v-e*h));last=q;}
+ float w=uWPx*0.9;return 1.-smoothstep(w-0.6,w+0.6,dm);}
+`;
+const LEAK = `
+// light that got in (owner, 10 Dec): extra light on the negative, added to the exposure, so the film processes it.
+// uLk: x leaks, y head flash (extra stops over the whole frame), z tail fog, w still picture (1: show one leak at its peak).
+// uLkF: frame; uLkS: (aspect, side the tail fog comes from). A leak through the base hits the red layer first: per layer
+// response (1, .28, .07), so it reads red, then orange, then yellow-white as it grows. Light through the front is warmer white.
+uniform vec4 uLk;uniform vec3 uLkS;
+float lh(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float lnz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(vec3(i,1.)),lh(vec3(i+vec2(1,0),1.)),f.x),mix(lh(vec3(i+vec2(0,1),1.)),lh(vec3(i+1.,1.)),f.x),f.y);}
+vec3 leakAt(vec2 uv,vec3 Ew){vec3 add=vec3(0);vec2 p=vec2(uv.x*uLkS.x,uv.y);float fr=uLkS.z;
+ if(uLk.x>0.){for(int k=0;k<2;k++){float fk=float(k),len=40.+40.*fk,ph=(fr+fk*31.)/len,b=floor(ph),t=fract(ph);
+  float env=sin(3.14159*t);env*=env;bool on=lh(vec3(b,fk,3.))<0.25+0.6*uLk.x;if(uLk.w>0.){env=1.;on=k==0;b=7.;}if(!on)continue;
+  float e=floor(lh(vec3(b,fk,4.))*4.);float along=0.15+0.7*lh(vec3(b,fk,5.))+0.08*sin(fr*0.03+fk);float r=0.25+0.45*lh(vec3(b,fk,6.));
+  vec2 c=e<1.?vec2(-0.1,along):e<2.?vec2(uLkS.x+0.1,along):e<3.?vec2(along*uLkS.x,-0.1):vec2(along*uLkS.x,1.1);
+  vec2 d=p-c;if(e<2.)d.y*=0.55;else d.x*=0.55*uLkS.x/1.;float w=lnz(p*3.+vec2(fr*0.02,b*7.))*0.6+lnz(p*9.+b)*0.4;
+  float I=env*exp(-dot(d,d)/(2.*r*r))*(0.6+0.8*w)*(0.8+3.*uLk.x)*(0.6+0.8*lh(vec3(b,fk,7.)));
+  vec3 resp=lh(vec3(b,fk,8.))<0.75?vec3(1.,.28,.07):vec3(1.,.72,.45);add+=I*resp*Ew;}}
+ if(uLk.z>0.){float s=uLkS.y<0.5?uv.x:1.-uv.x;float w=0.7+0.6*lnz(vec2(uv.y*4.,s*2.+fr*0.1));
+  add+=uLk.z*exp(-s*(1.5+2./max(uLk.z,0.05)))*w*12.*vec3(1.,.3,.08)*Ew;}
+ return add;}
+`;
 const LUTC = "vec3 lc(vec3 v){return (clamp(v,0.,1.)*32.+0.5)/33.;}\n";
 const COL = `
 vec3 lin(vec3 c){c=max(c,0.);return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}
@@ -184,31 +236,33 @@ float cocAt(vec2 p){float c=0.;
 `;
 const FS = {
   // ---- the old film page's shaders, unchanged
-  expo: HDR + LUTC + `uniform sampler2D tIn;uniform sampler3D tL;uniform float uGain,uHi;uniform vec2 uWv;
+  expo: HDR + LUTC + LEAK + `uniform sampler2D tIn;uniform sampler3D tL;uniform float uGain,uHi;uniform vec2 uWv;
 void main(){vec3 c=texture(tIn,uv+uWv).rgb;vec3 E=texture(tL,lc(c)).rgb;float m=max(c.r,max(c.g,c.b));float t=clamp((m-0.82)/0.18,0.,1.);
-E*=exp2(uHi*t*t);o=vec4(E*uGain,1);}`,
+E*=exp2(uHi*t*t);vec3 Ew=texture(tL,lc(vec3(1))).rgb;o=vec4((E*exp2(uLk.y)+leakAt(uv,Ew))*uGain,1);}`,
   down: HDR + `uniform sampler2D t;uniform vec2 px;void main(){float s=0.;for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(t,uv+px*(vec2(i,j)*2.-1.)).r;s*=0.25;o=vec4(s,s,0,1);}`,
   blur: HDR + `uniform sampler2D t;uniform vec2 dir;uniform vec3 sig;uniform int R;
 void main(){vec3 s=max(sig,vec3(0.05));vec3 a=vec3(0),ws=vec3(0);for(int i=-R;i<=R;i++){float f=float(i);vec3 w=exp(-f*f/(2.*s*s));a+=w*texture(t,uv+dir*f).rgb;ws+=w;}o=vec4(a/ws,1);}`,
   // (round 4) a layer's own grain and halation add to the shot's by the layer's matte: uPGr / uPHa in film.grain / film.hal units
-  grain: HDR + `uniform sampler2D tE,tH,tMV,tMat,tMat2;uniform vec3 uHal;uniform float uHalF,uArea,uPush,uGrain;uniform uint uSeed;uniform int uNPF;uniform float uPGr[8],uPHa[8];
+  grain: HDR + WEAR + `uniform sampler2D tE,tH,tMV,tMat,tMat2;uniform vec3 uHal;uniform float uHalF,uArea,uPush,uGrain;uniform uint uSeed;uniform int uNPF;uniform float uPGr[8],uPHa[8];uniform vec3 uMono;
 uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
 vec3 u01(uvec3 v){return (vec3(pcg(v)>>8u)+0.5)/16777216.;}
 void main(){vec2 h=texture(tH,uv).rg;float gk=uGrain,hk=uHalF;
 if(uNPF==1){vec4 m0=texture(tMat,uv),m1=texture(tMat2,uv);for(int i=0;i<8;i++){float m=i<4?m0[i]:m1[i-4];gk+=uPGr[i]*m;hk+=uPHa[i]*m;}gk=max(gk,0.);hk=max(hk,0.);}
-vec3 E=texture(tE,uv).rgb+(0.6*h.r+0.4*h.g)*uHal*hk;
+vec3 E=texture(tE,uv).rgb+(0.6*h.r+0.4*h.g)*uHal*hk;bool mono=uMono.x+uMono.y+uMono.z>0.;if(mono)E=vec3(dot(E,uMono));E*=1.-0.97*hair(uv*uWSz);
 uvec2 q=uvec2(gl_FragCoord.xy);vec3 a=u01(uvec3(q,uSeed*2u)),b=u01(uvec3(q,uSeed*2u+1u));
-vec3 z=sqrt(-2.*log(a))*cos(6.2831853*b);vec3 D;float pk=1.+0.15*uPush;
+vec3 z=sqrt(-2.*log(a))*cos(6.2831853*b);if(mono)z=vec3(z.x);vec3 D;float pk=1.+0.15*uPush;
 for(int c=0;c<3;c++){float le=log(max(E[c],1e-7))/2.302585+uPush*0.1204;float x=(clamp((le+3.5)/7.,0.,1.)*255.+0.5)/256.;
 vec2 mv=texture(tMV,vec2(x,0.5)).rg;float m=max(mv.r,0.)*pk;float v=max(mv.g,0.)/uArea*pk*pk*gk*gk;
 float d=m;if(v>1e-10&&m>1e-6){float k=m*m/v;if(k>40.)d=m+sqrt(v)*z[c];else{float wh=1.-1./(9.*k)+z[c]/(3.*sqrt(k));d=(v/m)*k*pow(max(wh,0.),3.);}}
 D[c]=d;}o=vec4(D,1);}`,
-  fin: HDR + LUTC + `uniform sampler2D tD,tB,tPC;uniform sampler3D tN2P,tPJ,tNG;uniform mat3 uW,uKp,uKn;uniform float uBeta,uBleach,uDisp;uniform vec3 uLnL;uniform int uNeg;
+  fin: HDR + LUTC + WEAR + `uniform sampler2D tD,tB,tPC;uniform sampler3D tN2P,tPJ,tNG;uniform mat3 uW,uKp,uKn;uniform float uBeta,uBleach,uDisp;uniform vec3 uLnL;uniform int uNeg,uMonoP;
 void main(){vec3 D=texture(tD,uv).rgb;vec3 Bl=texture(tB,uv).rgb;vec3 A=max(D/(1.+uBeta*(uW*Bl)),0.);
 vec3 rgb;if(uNeg==1){rgb=max(uKn*exp(texture(tNG,lc(A/5.)).rgb),0.);}else{
-vec3 lp=(texture(tN2P,lc(A/5.)).rgb+uLnL)/2.302585;vec3 x=(clamp((lp+2.5)/5.,0.,1.)*255.+0.5)/256.;
+vec2 dw=dust(uv*uWSz);vec4 sc=scratch(uv);
+vec3 lp=(texture(tN2P,lc(A/5.)).rgb+uLnL)/2.302585+log(max(1.-0.97*dw.x,0.03))/2.302585;vec3 x=(clamp((lp+2.5)/5.,0.,1.)*255.+0.5)/256.;
 vec3 Ap=vec3(texture(tPC,vec2(x.r,.5)).r,texture(tPC,vec2(x.g,.5)).g,texture(tPC,vec2(x.b,.5)).b);
-Ap+=uBleach*dot(Ap,vec3(1./3.));rgb=max(uKp*exp(texture(tPJ,lc(Ap/5.)).rgb),0.)*uDisp;}o=vec4(rgb,1);}`,
+Ap+=uBleach*dot(Ap,vec3(1./3.));Ap*=vec3(1.-0.9*sc.y,1.-0.9*sc.x,1.-0.9*sc.z);
+rgb=max(uKp*exp(texture(tPJ,lc(Ap/5.)).rgb),0.)*uDisp*(1.-0.95*dw.y)*(1.-0.6*sc.w);}if(uMonoP==1)rgb=vec3(dot(rgb,vec3(.2126,.7152,.0722)));o=vec4(rgb,1);}`,
 
   // ---- new: stage 0 + 1 (+ highlight recovery and weave for the film) -> linear light
   pre: HDR + COL + `uniform sampler2D tIn,tMat,tMat2;uniform sampler3D tLut;uniform int uLutOn,uNPH;uniform float uLutA,uLutN,uHi,uGain;uniform float uPHi[8];uniform vec2 uWv;uniform vec3 uWB;
@@ -219,8 +273,8 @@ if(uNPH==1){vec4 m0=texture(tMat,uv),m1=texture(tMat2,uv);for(int i=0;i<8;i++)hi
 o=vec4(x*uGain*uWB,exp2(hi*t*t));}`,  // alpha: the film's highlight recovery factor, used by expoL
   // the film's exposure from linear light. The old table is linear in light, so light above white is scaled into it and back
   // out: at exposure 0 this is exactly the old path, and +stops keep going up into the film's shoulder instead of clipping.
-  expoL: HDR + LUTC + COL + `uniform sampler2D tIn;uniform sampler3D tL;uniform float uGain;
-void main(){vec4 s=texture(tIn,uv);vec3 x=max(s.rgb,0.);float m=max(1.,max(x.r,max(x.g,x.b)));o=vec4(texture(tL,lc(enc(x/m))).rgb*m*s.a*uGain,1);}`,
+  expoL: HDR + LUTC + COL + LEAK + `uniform sampler2D tIn;uniform sampler3D tL;uniform float uGain;
+void main(){vec4 s=texture(tIn,uv);vec3 x=max(s.rgb,0.);float m=max(1.,max(x.r,max(x.g,x.b)));vec3 Ew=texture(tL,lc(vec3(1))).rgb;o=vec4((texture(tL,lc(enc(x/m))).rgb*m*s.a*exp2(uLk.y)+leakAt(uv,Ew))*uGain,1);}`,
   // lens: quarter-size copy of linear light
   qdown: HDR + `uniform sampler2D t;uniform vec2 px;void main(){vec3 s=vec3(0);for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(t,uv+px*(vec2(i,j)*2.-1.)).rgb;o=vec4(s*0.25,1);}`,
   // lens: one direction of a gaussian, with an optional bright-pass on the way in, spaced taps for wide blurs
@@ -482,9 +536,23 @@ void main(){uvec2 g=uvec2(gl_FragCoord.xy);uint hh=g.x*1973u+g.y*9277u;hh=(hh<<1
  o=vec4(a/float(uN)*exp(-1.5*length((uv-uL)*uAsp)),1);}`,
 
   // ---- 5 a part with a look of its own: that look's picture, with the part's six changes, mixed in by the part's matte
+  // an AI layer (owner, 11 Dec): footage the AI redid (Ripple), over the clip, under the grade. uAmt = strength; with a part as
+  // its mask (uHasM), only inside it (or everywhere but, uInv). Mixed in linear light, so a half strength does not darken.
+  ailay: HDR + COL + `uniform sampler2D tIn,tL,tMat;uniform int uCh,uHasM,uInv;uniform float uAmt;
+void main(){vec4 a=texture(tIn,uv);vec3 b=texture(tL,uv).rgb;float m=uAmt;
+ if(uHasM==1){float k=texture(tMat,uv)[uCh&3];m*=uInv==1?1.-k:k;}
+ o=vec4(enc(mix(lin(a.rgb),lin(b),clamp(m,0.,1.))),a.a);}`,
   pmix: HDR + COL + THING + `uniform sampler2D tA,tB,tMat;uniform int uCh,uAdj;uniform vec4 uTA;uniform vec2 uTB;
 void main(){vec3 a=texture(tA,uv).rgb,b=texture(tB,uv).rgb;float m=texture(tMat,uv)[uCh&3];
  if(m>0.002&&uAdj==1)b=enc(thing(lin(b),uTA,uTB));o=vec4(mix(a,b,m),1);}`,
+  // ---- the handheld camera (owner, 10 Dec): the camera moves before the lens and the film see the scene, so the scene,
+  // its masks and its distances are moved together here, right after they are read. uM0 / uM1: (roll in radians, x, y in
+  // picture heights) at shutter open and close; uN samples between them, averaged in linear light (uLin 1) or as they are.
+  camw: HDR + COL + `uniform sampler2D tIn;uniform vec3 uM0,uM1;uniform int uN,uLin;uniform float uZoom,uAsp;
+void main(){vec4 s=vec4(0);for(int i=0;i<16;i++){if(i>=uN)break;float f=uN>1?float(i)/float(uN-1):0.5;vec3 m=mix(uM0,uM1,f);
+ float c=cos(m.x),n=sin(m.x);vec2 p=(uv-0.5)*vec2(uAsp,1.);p=mat2(c,n,-n,c)*p/uZoom+m.yz;p/=vec2(uAsp,1.);
+ vec4 x=texture(tIn,clamp(p+0.5,0.,1.));if(uLin==1)x.rgb=lin(x.rgb);s+=x;}
+ s/=float(max(uN,1));if(uLin==1)s.rgb=enc(s.rgb);o=s;}`,
 
   // ---- what the canvas shows
   // show: 0 the picture, 1 the distances (near white .. far black), 2 the selection of part mch (the rest dimmed). In 1 and 2
@@ -579,6 +647,8 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     T.expo = tex3(new Uint16Array(b64(D.lut_expo))); T.n2p = tex3(new Uint16Array(b64(D.lut_n2p))); T.proj = tex3(new Uint16Array(b64(D.lut_proj))); T.neg = tex3(new Uint16Array(b64(D.lut_neg)));
     for (const k in D.stocks) { const s = D.stocks[k]; s.tMV = tex2(256, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(b64(s.mean_var))); s.tPC = tex2(256, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(b64(s.print_curve))); }
+    for (const id in D.prints || {}) { const pr = D.prints[id]; pr.tN2P = tex3(new Uint16Array(b64(pr.lut_n2p))); pr.tPJ = tex3(new Uint16Array(b64(pr.lut_proj)));
+      for (const k in pr.stocks) pr.stocks[k].tPC = tex2(256, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(b64(pr.stocks[k].print_curve))); }
     T.zero = tex2(1, 1, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(4));
     T.zero3 = (() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return t; })();
     T.black = tex2(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
@@ -591,6 +661,9 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
   let look = normalize({}), lookVer = 1;
   let srcEl = null, srcKind = "", srcW = 0, srcH = 0, srcVer = 0, maxW = 1920;
   let inTex = null;
+  const aiTex = new Map();          // AI layer id -> {el, tex, stamp, ver}: its video, uploaded frame by frame
+  let aiList = [];                 // [{id, start, end, amount 0..1, mask: part id | null, invert}] in the order they stack
+  let pinTex = null;               // a picture shown as the "after" side in the big viewer (the AI's preview frame), or null
   let view = { mode: "after", split: 0.5, zoom: "fit", cx: 0.5, cy: 0.5, matte: -1, show: "picture", bg: [13 / 255, 13 / 255, 12 / 255], line: false };
   const luts = new Map();          // id -> {tex, size}
   const mattes = new Map();        // thing id -> {el, tex, ver} (a video) | {frame, tex, ver} (a frame of a mask file) | {depth: true}
@@ -629,23 +702,67 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
 
   // ---- film helpers (the old page's, reading the look instead of S)
   function interp1(a, x) { const n = a.length; let t = (x + 3.5) / 7 * (n - 1); t = Math.max(0, Math.min(n - 1.001, t)); const i = Math.floor(t), f = t - i; return a[i] * (1 - f) + a[i + 1] * f; }
-  function tri(a) {
+  function tri(a, N2Pa = N2P) {
     const N = 33, p = a.map(v => Math.max(0, Math.min(1, v)) * (N - 1)), i0 = p.map(v => Math.min(N - 2, Math.floor(v))), f = p.map((v, k) => v - i0[k]), o = [0, 0, 0];
-    for (let z = 0; z < 2; z++) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const w = (x ? f[0] : 1 - f[0]) * (y ? f[1] : 1 - f[1]) * (z ? f[2] : 1 - f[2]), j = (((i0[2] + z) * N + i0[1] + y) * N + i0[0] + x) * 3; for (let c = 0; c < 3; c++) o[c] += w * N2P[j + c]; }
+    for (let z = 0; z < 2; z++) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const w = (x ? f[0] : 1 - f[0]) * (y ? f[1] : 1 - f[1]) * (z ? f[2] : 1 - f[2]), j = (((i0[2] + z) * N + i0[1] + y) * N + i0[0] + x) * 3; for (let c = 0; c < 3; c++) o[c] += w * N2Pa[j + c]; }
     return o;
   }
+  // the print the film is printed on: "classic" is the model's own 2383-style print (the tables at the top of film.json);
+  // the others are real print stocks from their data sheets (D.prints), each with its own colour tables and curves per stock
+  const printOf = S => (S && S.print && D.prints && D.prints[S.print]) || null;
   function lnLights(st, S) {
+    const pr = printOf(S), aim = pr && pr.stocks[S.stock] ? pr.stocks[S.stock].logP_aim : st.logP_aim;
     const le = (S.comp ? S.stops : 0) * 0.30103 + S.push * 0.1204; const m = interp1(st.mean_f32, le) * (1 + 0.15 * S.push);
-    const A = m / (1 + st.dir_beta * m), lnP = tri([A / 5, A / 5, A / 5]), pts = [S.pR, S.pG, S.pB];
-    return [0, 1, 2].map(c => st.logP_aim[c] * LN10 - lnP[c] + (pts[c] + S.dens) * 0.025 * LN10);
+    const A = m / (1 + st.dir_beta * m), lnP = tri([A / 5, A / 5, A / 5], pr ? pr.n2pF : N2P), pts = [S.pR, S.pG, S.pB];
+    return [0, 1, 2].map(c => aim[c] * LN10 - lnP[c] + (pts[c] + S.dens) * 0.025 * LN10);
   }
   for (const k in D.stocks) { const st = D.stocks[k]; if (typeof st.mean_f32 === "string") st.mean_f32 = new Float32Array(b64(st.mean_f32)); }
+  for (const id in D.prints || {}) { const pr = D.prints[id]; if (!pr.n2pF) pr.n2pF = new Float32Array(b64(pr.lut_n2p_f32)); }
   // weave and flicker from the frame number: the old page's smoothed random walk, made repeatable
   const rnd = (n, k) => { let h = (Math.imul(n | 0, 374761393) + Math.imul(k, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295 * 2 - 1; };
   function shake(frame) {
     if (frame === null || frame === undefined) return [0, 0, 0];
     let x = 0, y = 0, f = 0; for (let j = 30; j >= 0; j--) { const n = frame - j; x = 0.85 * x + 0.15 * rnd(n, 1); y = 0.85 * y + 0.15 * rnd(n, 2) * 0.5; f = 0.8 * f + 0.2 * rnd(n, 3); }
     return [x, y, f];
+  }
+
+  // the handheld camera at time t (seconds): [roll in radians, x, y in picture heights]. Breathing, body sway, hand tremor, steps.
+  function camAt(C, t) {
+    const n = (x, k) => { const i = Math.floor(x), f = x - i, s2 = f * f * f * (f * (f * 6 - 15) + 10); return rnd(i, k) * (1 - s2) + rnd(i + 1, k) * s2; };
+    const e = 0.6 + 0.9 * C.energy / 100, rig = C.rig / 100, br = C.breath / 100, w = C.walk / 100, amp = C.amount / 100 * 0.035;
+    let x = 0, y = 0, r = 0;
+    y += br * 0.9 * Math.sin(2 * Math.PI * 0.24 * t + n(t * 0.1, 11) * 2); x += br * 0.3 * n(t * 0.25, 12);
+    const sw = 1 - 0.3 * rig;
+    x += sw * (0.8 * n(t * 0.7 * e, 13) + 0.4 * n(t * 1.3 * e, 14)); y += sw * (0.6 * n(t * 0.7 * e, 15) + 0.3 * n(t * 1.3 * e, 16));
+    const tr = 0.22 * (1 - 0.85 * rig) * (0.5 + 0.6 * e);
+    x += tr * (n(t * 7 * e, 17) + 0.5 * n(t * 13 * e, 18)); y += tr * (n(t * 7 * e, 19) + 0.5 * n(t * 13 * e, 20));
+    if (w > 0) { const ph = 2 * Math.PI * (1.5 + 0.7 * C.energy / 100) * t; y += w * 0.8 * Math.cos(ph); x += w * 0.6 * Math.sin(ph / 2); r += w * 0.5 * Math.sin(ph / 2); }
+    r += C.roll / 100 * (n(t * 0.6 * e, 21) + tr * n(t * 6 * e, 22));
+    return [r * C.amount / 100 * 0.03, x * amp, y * amp];
+  }
+  // the handheld camera: the scene, its masks and its distances moved together, before the lens and the film (see camw).
+  // Returns the moved source and masks; restore() puts this frame's distances back afterwards.
+  function camPrep(R, L, src, mat, frame) {
+    const none = { src, mat, restore() {} };
+    if (idle(L, "cam") || !Number.isFinite(frame)) return none;
+    const W = R.W, H = R.H, C = L.cam, fps = 24, sh = C.shutter / 360, asp = W / H;
+    let m0 = camAt(C, (frame - 0.5 * sh) / fps), m1 = camAt(C, (frame + 0.5 * sh) / fps);
+    const px = Math.hypot(m1[1] - m0[1], m1[2] - m0[2]) * H + Math.abs(m1[0] - m0[0]) * W * 0.5;
+    let N = sh > 0 ? Math.max(2, Math.min(16, Math.ceil(px / 1.5))) : 1;
+    const mid = camAt(C, frame / fps); if (N === 1) { m0 = m1 = mid; }
+    const zoom = 1 + 2 * C.amount / 100 * 0.035 * 1.6 + C.roll / 100 * C.amount / 100 * 0.03 * 1.5 * asp;
+    const warp = (tex, name, w, h, n, a, b, lin) => { const out = need(R, name, w, h);
+      pass(P.camw, out, u => { bind(u, "tIn", 0, tex); gl.uniform3fv(u.uM0, a); gl.uniform3fv(u.uM1, b); gl.uniform1i(u.uN, n); gl.uniform1i(u.uLin, lin ? 1 : 0);
+        gl.uniform1f(u.uZoom, zoom); gl.uniform1f(u.uAsp, asp); }); return out; };
+    const s2 = warp(src, "camS", W, H, N, m0, m1, true).t;
+    let mat2 = mat;
+    if (mat) mat2 = Object.assign({}, mat, { t0: warp(mat.t0, "camM0", mat.w, mat.h, N, m0, m1, false).t, t1: mat.t1 ? warp(mat.t1, "camM1", mat.w, mat.h, N, m0, m1, false).t : mat.t1 });
+    let restore = () => {};
+    if (depthM && depthM.tex && depthM.frame) {
+      const keep = depthM.tex, d = warp(keep, "camD", depthM.frame.width, depthM.frame.height, 1, mid, mid, false);
+      depthM.tex = d.t; restore = () => { if (depthM && depthM.tex === d.t) depthM.tex = keep; };
+    }
+    return { src: s2, mat: mat2, restore };
   }
 
   // ---- source upload
@@ -671,6 +788,27 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     if (stamp === vidStamp && srcEl.paused) return;
     vidStamp = stamp; upload(inTex, srcEl, true); srcVer++;
   }
+  function refreshAi() {
+    for (const m of aiTex.values()) if (m.el && m.el.readyState >= 2 && m.el.currentTime !== m.stamp) { m.stamp = m.el.currentTime; upload(m.tex, m.el, false); m.ver++; }
+  }
+  /** The AI layers that show on this frame, blended over the clip (after the masks are read from the clip itself). */
+  function runAi(R, L, src, mat, frame) {
+    if (!aiList.length || !Number.isFinite(frame)) return src;
+    const TH = L.things.slice(0, MAXP);
+    let cur = src, n = 0;
+    for (const a of aiList) {
+      const m = aiTex.get(a.id);
+      if (!m || !m.tex || m.stamp < 0 || !(a.amount > 0) || frame < a.start || frame >= a.end) continue;
+      const ch = a.mask ? TH.findIndex(t => t.id === a.mask) : -1, hasM = ch >= 0 && mat;
+      if (a.mask && !hasM) continue;     // its mask is not here (another shot, or hidden): show nothing rather than everything
+      const out = need(R, "ai" + (n++ % 2), R.W, R.H);
+      pass(P.ailay, out, u => { bind(u, "tIn", 0, cur); bind(u, "tL", 1, m.tex); bind(u, "tMat", 2, hasM ? matTex(mat, ch) : T.zero);
+        gl.uniform1i(u.uCh, Math.max(0, ch)); gl.uniform1i(u.uHasM, hasM ? 1 : 0); gl.uniform1i(u.uInv, a.invert ? 1 : 0); gl.uniform1f(u.uAmt, a.amount); });
+      cur = out.t;
+    }
+    return cur;
+  }
+  const aiKey = () => aiList.map(a => [a.id, a.start, a.end, a.amount, a.mask, a.invert, (aiTex.get(a.id) || {}).ver].join(",")).join("|");
   function refreshMattes() {
     for (const m of mattes.values()) if (isVideo(m.el) && m.el.readyState >= 2 && m.el.currentTime !== m.stamp) { m.stamp = m.el.currentTime; upload(m.tex, m.el, true); m.ver++; }
   }
@@ -718,6 +856,19 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     return { lut, film, lens, camera, lutFirst, lutLast, things, pre, air, light, blur, partsBlur, partsMove, detail, partsDetail, protect, blurMat: blur && (protect >= 0 || partsBlur), fog, nf, rim, partsFilm, partsLens, partsHi };
   }
   /** Where frame f sits in its shot, 0 (first frame) .. 1 (last). Without shots (setShots) or a frame: 0. */
+  /** The light that got in on frame f (see LEAK): uniforms for the exposure shaders. */
+  function leakU(u, F, frame, W, H) {
+    const on = F.on, still = !Number.isFinite(frame), fr = still ? 0 : frame;
+    let head = 0, tail = 0, side = 0;
+    if (on && F.flash > 0 && !still) {
+      const s = shots.find(x => fr >= x.start && fr < x.end) || { start: 0, end: Infinity };
+      const d0 = fr - s.start, d1 = s.end - 1 - fr, h = (s.start * 9301 + 49297) % 233280 / 233280;
+      head = F.flash * 2.2 * Math.exp(-d0 / (1.2 + 2.5 * h));                       // stops over: camera not yet at speed
+      tail = Number.isFinite(d1) ? F.flash * Math.exp(-d1 / (3 + 5 * h)) : 0;     // the end of the roll, fogged
+      side = h < 0.5 ? 0 : 1;
+    }
+    gl.uniform4f(u.uLk, on ? F.leak : 0, head, tail, still ? 1 : 0); gl.uniform3f(u.uLkS, W / Math.max(H, 1), side, fr);
+  }
   function shotT(f) {
     if (f === null || f === undefined || !shots.length) return 0;
     const s = shots.find(x => f >= x.start && f < x.end) || (f >= shots[shots.length - 1].end ? shots[shots.length - 1] : shots[0]);
@@ -916,6 +1067,10 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
 
   // The whole chain for one rig. src: the source texture (code values, bottom row first). Leaves the result (code values) in R.t.O.
   function runChain(R, L, src, seed, frame, opt = {}) {
+    const box = { restore() {} };
+    try { return runChainIn(R, L, src, seed, frame, opt, box); } finally { box.restore(); }
+  }
+  function runChainIn(R, L, src, seed, frame, opt, box) {
     const W = R.W, H = R.H, pl = plan(L, opt.bake), F = L.film;
     const [wx, wy, fl] = F.on && !opt.bake && opt.shake !== false ? shake(frame) : [0, 0, 0];
     const wuv = [wx * F.weave * 0.0025, wy * F.weave * 0.0025];
@@ -924,7 +1079,10 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     let mat = null;
     const keepClear = new Int32Array(8);
     if (pl.fog) L.things.slice(0, MAXP).forEach((t, i) => { keepClear[i] = t && t.mask && t.mask.type === "ai" && partOn(L.things, i) ? 1 : 0; });
-    if (pl.things || pl.light || opt.wantMatte || keepClear.some(Boolean) || pl.blurMat || pl.partsMove || pl.partsDetail || pl.rim >= 0 || pl.partsFilm || pl.partsLens) mat = runMattes(R, L, src);
+    const aiMask = !opt.bake && !opt.noLast && Number.isFinite(frame) && aiList.some(a => a.mask && a.amount > 0 && frame >= a.start && frame < a.end);
+    if (aiMask || pl.things || pl.light || opt.wantMatte || keepClear.some(Boolean) || pl.blurMat || pl.partsMove || pl.partsDetail || pl.rim >= 0 || pl.partsFilm || pl.partsLens) mat = runMattes(R, L, src);
+    if (!opt.bake && !opt.noLast) src = runAi(R, L, src, mat, frame);
+    if (!opt.bake && !opt.noLast && opt.shake !== false) { const cp = camPrep(R, L, src, mat, frame); src = cp.src; mat = cp.mat; box.restore = cp.restore; }
     // a layer's own film and lens values (round 4), per matte channel
     const pv = k => { const a = new Float32Array(8); if (mat) L.things.slice(0, MAXP).forEach((t, i) => { if (t.film && !t.look && partOn(L.things, i)) a[i] = t.film[k]; }); return a; };
     if (pl.pre) {
@@ -1001,12 +1159,12 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       const E = need(R, "E", W, H), A = need(R, "A", W, H), B = need(R, "B", W, H), C = need(R, "C", W, H);
       const qw = Math.ceil(W / 4), qh = Math.ceil(H / 4), q1 = need(R, "q1", qw, qh), q2 = need(R, "q2", qw, qh);
       const gain = Math.pow(2, F.stops + fl * F.flicker * 0.12);
-      if (lightTex) pass(P.expoL, E, u => { bind(u, "tIn", 0, lightTex.t); bind(u, "tL", 1, T.expo, gl.TEXTURE_3D); gl.uniform1f(u.uGain, gain); });
-      else pass(P.expo, E, u => { bind(u, "tIn", 0, src); bind(u, "tL", 1, T.expo, gl.TEXTURE_3D); gl.uniform1f(u.uGain, gain); gl.uniform1f(u.uHi, F.hi); gl.uniform2fv(u.uWv, wuv); });
+      if (lightTex) pass(P.expoL, E, u => { bind(u, "tIn", 0, lightTex.t); bind(u, "tL", 1, T.expo, gl.TEXTURE_3D); gl.uniform1f(u.uGain, gain); leakU(u, opt.bake ? { on: false } : F, frame, W, H); });
+      else pass(P.expo, E, u => { bind(u, "tIn", 0, src); bind(u, "tL", 1, T.expo, gl.TEXTURE_3D); gl.uniform1f(u.uGain, gain); gl.uniform1f(u.uHi, F.hi); gl.uniform2fv(u.uWv, wuv); leakU(u, opt.bake ? { on: false } : F, frame, W, H); });
       if (opt.bake) {
         // colour only: no grain, no halation, no neighbours (a flat field of each colour)
-        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
-          gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); });
+        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
+          gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); wearU(u, null); });
         pass(P.fin, E, u => finU(u, A, A, st, F));
       } else {
         const cl = st.scatter_um.map(s => Math.sqrt(s * s + st.cloud_um * st.cloud_um));
@@ -1014,8 +1172,8 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
           // the same film without grain and halation: the fog works on this, and the grain and halation of the real pass are
           // laid back over the fog in post (atmosphere after the film's tone, before its grain)
           filmClean = need(R, "E0", W, H);
-          pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
-            gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); });
+          pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
+            gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); wearU(u, null); });
           blur(A, B, C, cl, pitch);
           blur(C, B, A, [st.dir_sigma_um, st.dir_sigma_um, st.dir_sigma_um], pitch);
           pass(P.fin, filmClean, u => finU(u, C, A, st, F));
@@ -1023,12 +1181,12 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
         pass(P.down, q1, u => { bind(u, "t", 0, E.t); gl.uniform2f(u.px, 1 / W, 1 / H); });
         blur(q1, q2, q1, [st.hal_sigma_um[0], st.hal_sigma_um[1], 1], pitch, W / q1.w);
         const pgr = pv("grain").map(v => v / 100), pha = pv("hal").map(v => v / 100), npf = pl.partsFilm && mat ? 1 : 0;
-        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, q1.t); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uHal, st.halation); gl.uniform1f(u.uHalF, F.hal);
+        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, q1.t); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3fv(u.uHal, st.halation); gl.uniform1f(u.uHalF, F.hal);
           bind(u, "tMat", 3, mat ? mat.t0 : T.zero); bind(u, "tMat2", 4, mat ? mat.t1 : T.zero); gl.uniform1i(u.uNPF, npf); gl.uniform1fv(u.uPGr, pgr); gl.uniform1fv(u.uPHa, pha);
-          gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, F.grain); gl.uniform1ui(u.uSeed, seed >>> 0); });
+          gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, F.grain); gl.uniform1ui(u.uSeed, seed >>> 0); wearU(u, F, W, H, frame); });
         blur(A, B, C, cl, pitch);
         blur(C, B, A, [st.dir_sigma_um, st.dir_sigma_um, st.dir_sigma_um], pitch);
-        pass(P.fin, E, u => finU(u, C, A, st, F));
+        pass(P.fin, E, u => { finU(u, C, A, st, F); wearU(u, F, W, H, frame); });
       }
       filmOut = E; inMode = 2;
     }
@@ -1091,7 +1249,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       L2.frame.bars = L.frame.bars; L2.air = JSON.parse(JSON.stringify(L.air));
       L2.things = lightOn(t) ? [Object.assign({}, t, { look: undefined, film: undefined, fx: undefined, invert: t.invert, adj: { exposure: 0, contrast: 0, temp: 0, tint: 0, sat: 0, hue: 0 } })] : [];
       const S = R.subs[t.look] && R.subs[t.look].W === W && R.subs[t.look].H === H ? R.subs[t.look] : (freeRig(R.subs[t.look]), R.subs[t.look] = rig(W, H));
-      const B = runChain(S, L2, src, seed, frame, Object.assign({}, opt, { noPartLooks: true, wantMatte: false }));
+      const B = runChain(S, L2, src, seed, frame, Object.assign({}, opt, { noPartLooks: true, wantMatte: false, noLast: true }));
       const out = need(R, n === own.length - 1 ? "O" : (n % 2 ? "Oq" : "Or"), W, H), a = t.adj;
       pass(P.pmix, out, u => {
         bind(u, "tA", 0, cur.t); bind(u, "tB", 1, B.t); bind(u, "tMat", 2, matTex(mat, i)); gl.uniform1i(u.uCh, i);
@@ -1110,10 +1268,18 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     const x0 = b[0] / k[0], y0 = b[1] / k[1], x1 = b[2] / k[0], y1 = b[3] / k[1];
     return [(x0 + x1) / 2, 1 - (y0 + y1) / 2, Math.max(0.02, (x1 - x0) / 2), Math.max(0.02, (y1 - y0) / 2)];
   }
+  /** The print wear's uniforms (zero unless on: GL keeps a program's uniforms between draws). */
+  function wearU(u, F, W, H, frame) {
+    const on = F && F.on && (F.dust > 0 || F.scratch > 0 || F.hair > 0);
+    gl.uniform3f(u.uWear, on ? F.dust : 0, on ? F.scratch : 0, on ? F.hair : 0);
+    gl.uniform2f(u.uWSz, W || 1, H || 1); gl.uniform1f(u.uWPx, (W || REF_W) / REF_W); gl.uniform1f(u.uWFr, Number.isFinite(frame) ? frame : 0);
+  }
   function finU(u, Dt, Bt, st, S) {
-    bind(u, "tD", 0, Dt.t); bind(u, "tB", 1, Bt.t); bind(u, "tPC", 2, st.tPC); bind(u, "tN2P", 3, T.n2p, gl.TEXTURE_3D); bind(u, "tPJ", 4, T.proj, gl.TEXTURE_3D); bind(u, "tNG", 5, T.neg, gl.TEXTURE_3D);
+    wearU(u, null);
+    const pr = printOf(S), ps = pr && pr.stocks[S.stock];
+    bind(u, "tD", 0, Dt.t); bind(u, "tB", 1, Bt.t); bind(u, "tPC", 2, ps ? ps.tPC : st.tPC); bind(u, "tN2P", 3, ps ? pr.tN2P : T.n2p, gl.TEXTURE_3D); bind(u, "tPJ", 4, ps ? pr.tPJ : T.proj, gl.TEXTURE_3D); bind(u, "tNG", 5, T.neg, gl.TEXTURE_3D);
     gl.uniformMatrix3fv(u.uW, true, D.dir_W.flat()); gl.uniformMatrix3fv(u.uKp, true, D.K_proj.flat()); gl.uniformMatrix3fv(u.uKn, true, D.K_neg.flat());
-    gl.uniform1f(u.uBeta, st.dir_beta); gl.uniform1f(u.uBleach, S.bleach); gl.uniform1f(u.uDisp, 1.5); gl.uniform3fv(u.uLnL, lnLights(st, S)); gl.uniform1i(u.uNeg, 0);
+    gl.uniform1f(u.uBeta, st.dir_beta); gl.uniform1f(u.uBleach, S.bleach); gl.uniform1f(u.uDisp, 1.5); gl.uniform3fv(u.uLnL, lnLights(st, S)); gl.uniform1i(u.uNeg, 0); gl.uniform1i(u.uMonoP, st.mono ? 1 : 0);
   }
 
   // ---- the canvas
@@ -1143,7 +1309,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     const gl4 = r => [r.x, ch - r.y - r.h, r.w, r.h];  // to GL (origin bottom left)
     const mch = view.matte >= 0 && view.matte < MAXP && main.lastMatte ? view.matte : -1, show = view.show === "depth" ? 1 : 0;
     pass(P.disp, null, u => {
-      bind(u, "tA", 0, main.t.O.t); bind(u, "tB", 1, inTex); bind(u, "tMat", 2, mch >= 0 ? matTex(main.lastMatte, mch) : T.zero);
+      bind(u, "tA", 0, pinTex || main.t.O.t); bind(u, "tB", 1, inTex); bind(u, "tMat", 2, mch >= 0 ? matTex(main.lastMatte, mch) : T.zero);
       bind(u, "tD", 3, depthM && depthM.tex ? depthM.tex : T.black); gl.uniform1i(u.show, show || (mch >= 0 ? 2 : 0)); gl.uniform1i(u.hasD, depthM && depthM.tex ? 1 : 0);
       gl.uniform4fv(u.xfA, gl4(lay.after)); gl.uniform4fv(u.xfB, gl4(lay.before)); gl.uniform2f(u.cs, canvas.width, canvas.height);
       gl.uniform2f(u.isz, main.W, main.H); gl.uniform2f(u.bsz, srcW, srcH);
@@ -1218,10 +1384,11 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       buildGL();
       if (main) main = rig(main.W, main.H);           // the old targets died with the old context: forget them, do not delete
       thumbRig = null; if (exp) exp.lost = true;
-      inTex = null;
+      inTex = null; if (pinTex) { gl.deleteTexture(pinTex); pinTex = null; }
       if (srcEl) { inTex = tex2(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); try { if (!isVideo(srcEl) || srcEl.readyState >= 2) upload(inTex, srcEl, true); } catch (e) { } vidStamp = -1; srcVer++; }
       for (const l of luts.values()) l.tex = makeLut3(l.table);
       for (const m of mattes.values()) { m.tex = null; makeMatteTex(m); }
+      for (const m of aiTex.values()) { m.tex = tex2(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); m.stamp = -1; }
       if (depthM) depthM.tex = frameTex(depthM.frame, null);
       lost = false; chainKey = ""; lookVer++; restores++;
       engine.render(lastOpts);
@@ -1258,6 +1425,18 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       const old = luts.get(id); if (old) { if (!lost) gl.deleteTexture(old.tex); luts.delete(id); }
       if (table && table.size >= 2 && table.data && table.data.length >= table.size ** 3 * 3)
         luts.set(id, { tex: lost ? null : makeLut3(table), size: table.size, table });   // the table is kept to rebuild after a reset
+      lookVer++;
+    },
+    /** An AI layer's video (a <video>; the page keeps it on the right frame), or null to drop it. */
+    setAiSource(id, el) {
+      const old = aiTex.get(id); if (old) { if (!lost && old.tex) gl.deleteTexture(old.tex); aiTex.delete(id); }
+      if (el) aiTex.set(id, { el, tex: lost ? null : tex2(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), stamp: -1, ver: 0 });
+      lookVer++;
+    },
+    /** Which AI layers show, where and how: [{id, start, end (frames, end not included), amount 0..1, mask, invert}]. */
+    setAiLayers(list) {
+      aiList = (Array.isArray(list) ? list : []).filter(a => a && a.id).map(a => ({ id: String(a.id), start: +a.start | 0, end: +a.end | 0,
+        amount: Math.max(0, Math.min(1, +a.amount || 0)), mask: a.mask || null, invert: !!a.invert }));
       lookVer++;
     },
     setMatteSource(id, src) {
@@ -1318,15 +1497,29 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       const css = r => ({ x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k });
       const r = css(lay.after); if (view.mode === "side") r.before = css(lay.before); return r;
     },
+    /** Show a picture (ImageBitmap / image / canvas) as the after side of the big viewer, so it can be wiped against the
+     *  original at full size (the AI tab's preview). null goes back to the graded picture. */
+    pin(img) {
+      if (lost) return;
+      if (pinTex) { gl.deleteTexture(pinTex); pinTex = null; }
+      // an ImageBitmap ignores WebGL's flip setting (it came in upside down): drawn on a canvas first, it is flipped like the clip
+      if (img) {
+        const w = img.width | 0, hh = img.height | 0, c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, hh) : Object.assign(document.createElement("canvas"), { width: w, height: hh });
+        c.getContext("2d").drawImage(img, 0, 0);
+        pinTex = tex2(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); upload(pinTex, c, true);
+      }
+      draw();
+    },
+    get pinned() { return !!pinTex; },
     render(opts = {}) {
       lastOpts = opts || {};
       if (disposed || lost) return;
       try {
         if (!srcEl || !main) { draw(); return; }
-        refreshSource(); refreshMattes();
+        refreshSource(); refreshMattes(); refreshAi();
         const seed = seedOf(opts), frame = opts.still ? null : Number.isFinite(opts.frame) ? opts.frame : null;
         const wantMatte = view.matte >= 0;
-        const key = [lookVer, seed, frame, srcVer, wantMatte, [...mattes.values()].map(m => m.ver).join(","), depthM ? depthM.ver : 0].join("|");
+        const key = [lookVer, seed, frame, srcVer, wantMatte, aiKey(), [...mattes.values()].map(m => m.ver).join(","), depthM ? depthM.ver : 0].join("|");
         if (key !== chainKey || !main.t.O) { runChain(main, look, mainSrc(), seed, frame, { wantMatte }); chainKey = key; lastSeed = seed; lastFrame = frame; }
         draw();
       } catch (e) { console.error("engine.render", e); }
@@ -1343,7 +1536,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     async capture(opts = {}) {
       if (lost) throw busy();
       if (!srcEl || !main) throw plainError("There is no picture to save yet.");
-      refreshSource();
+      refreshSource(); refreshAi();
       if (opts.before) {
         const w = opts.full ? srcW : main.W, h = opts.full ? srcH : main.H;
         return toPng(readPack(inTex, srcW, srcH, w, h), w, h);
@@ -1391,7 +1584,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     exportFrame(src, L, frame, opts = {}) {
       if (!exp) throw new Error("exportBegin was not called");
       if (lost || exp.lost) throw plainError("The graphics card was reset while saving, so the video was not finished. Please save it again.");
-      upload(exp.tex, src, false);
+      upload(exp.tex, src, false); refreshAi();
       let [sw, sh] = dims(src); const rm = opts.turn || null; if (rm && rm[0] === 0) [sw, sh] = [sh, sw];
       const Lk = normalize(L), seed = ((frame | 0) + 2) >>> 0;
       const O = runChain(exp.R, Lk, srcFor(exp.R, exp.tex, sw, sh, true, rm), seed, frame | 0, { shake: true });
@@ -1419,6 +1612,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
         if (inTex) gl.deleteTexture(inTex);
         for (const k of ["expo", "n2p", "proj", "neg", "zero", "zero3", "black"]) gl.deleteTexture(T[k]);
         for (const k in D.stocks) { gl.deleteTexture(D.stocks[k].tMV); gl.deleteTexture(D.stocks[k].tPC); }
+        for (const id in D.prints || {}) { const pr = D.prints[id]; gl.deleteTexture(pr.tN2P); gl.deleteTexture(pr.tPJ); for (const k in pr.stocks) gl.deleteTexture(pr.stocks[k].tPC); }
         for (const k in P) gl.deleteProgram(P[k].p);
         gl.deleteBuffer(vb); gl.deleteVertexArray(vao);
       }

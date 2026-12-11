@@ -67,6 +67,7 @@ const CSS = `
 .tag { font: 400 10px/1 var(--ui); letter-spacing: .34em; text-transform: uppercase; color: var(--ivory); opacity: 0; transform: translateX(6px); transition: opacity .3s ease, transform .4s cubic-bezier(.16,1,.3,1); pointer-events: none; white-space: nowrap; text-shadow: 0 1px 8px #000; order: -1; }
 :host([corner="bl"]) .tag, :host([corner="tl"]) .tag { order: 1; transform: translateX(-6px); }
 .fly:hover .tag, .fly:focus-visible .tag { opacity: .85; transform: none; }
+@media (hover: none) { .tag { opacity: .85; transform: none; } }   /* touch has no hover: the word stays visible */
 :host([inline]) .fly { gap: 9px; }
 :host([inline]) .tag { opacity: .62; transform: none; font-size: 9.5px; letter-spacing: .3em; text-shadow: none; }   /* in a top bar the word stays, so the help butterfly is never mistaken for the logo */
 :host([inline]) .fly:hover .tag, :host([inline]) .fly:focus-visible .tag { opacity: 1; }
@@ -234,7 +235,7 @@ class CrisalidaHelp extends HTMLElement {
     this._trail = [];                                                     // where the mouse was in the last moment, to tell where it is heading
     this.attachShadow({ mode: 'open' });
     this._onKey = (e) => {
-      if (e.key === 'F1') { e.preventDefault(); this.toggle(); }
+      if (e.key === 'F1' || ((e.ctrlKey || e.metaKey) && e.key === '/')) { e.preventDefault(); this.toggle(); }
       else if (e.key === 'Escape' && this._fan) {   // one step back at a time: the answer, then the topic, then the fan
         e.stopPropagation();
         if (this._li >= 0) this._fanLeaf(-1); else if (this._ti >= 0) this._fanTopic(-1); else this._fanClose();
@@ -349,6 +350,7 @@ class CrisalidaHelp extends HTMLElement {
   /* ── the panel ── */
   open(tab) {
     this._fanClose();
+    this._returnFocus = document.activeElement;
     if (tab) this._tab = tab;
     this.setAttribute('open', '');
     this._load();
@@ -358,13 +360,23 @@ class CrisalidaHelp extends HTMLElement {
   close() {
     this.removeAttribute('open');
     this.dispatchEvent(new CustomEvent('crisalida-help-close', { bubbles: true, composed: true }));
+    const back = this._returnFocus;
+    if (back && back !== document.body && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch (_) { /* the page under us may have gone */ } }
   }
   toggle() { this.hasAttribute('open') ? this.close() : this.open(); }
 
-  /* The long version of one entry: the panel opens on the Guide, at that entry. `k`, `j` count like the fan does. */
+  /* The long version of one entry: on the hosted sites it opens the wiki page for that entry (generated from
+     this same help text); inside the plugin the panel opens on the Guide, at that entry. `k`, `j` count like the fan does. */
   more(k, j) {
     const it = this._topics?.[k]?.items[j];
     if (!it) return;
+    if (location.hostname.endsWith('.crisalida.pictures')) {
+      const slug = String(it.title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      if (slug) {
+        try { sessionStorage.setItem('cr-help-from', location.href); } catch (_) { /* private mode: the wiki just links back to the tool */ }
+        window.open(`https://${location.hostname}/help/${slug}.html`, '_blank', 'noopener'); return;
+      }
+    }
     this._q = '';
     const find = this.shadowRoot.querySelector('.find input');
     if (find) find.value = '';
@@ -497,6 +509,7 @@ class CrisalidaHelp extends HTMLElement {
   async _fanOpen() {
     await this._data();
     if (this._fan || this.hasAttribute('open')) return;
+    if (matchMedia('(pointer: coarse)').matches) return this.open();   // touch: no hover path to the fan, so the panel opens straight away
     const L = this._layout();
     if (!L) return this.open();                                           // the panel has everything the fan has
     const $ = (s) => this.shadowRoot.querySelector(s);

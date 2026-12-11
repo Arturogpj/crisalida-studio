@@ -1,0 +1,11 @@
+film.json: print stocks (the "prints" section)
+
+The dye densities, layer sensitivities and characteristic curves of the Kodak 2383, Kodak 2393, Fujifilm ETERNA-CP 3513DI
+and ETERNA-CP 3521XD print stocks come from the Fotufilm engine (https://github.com/DhaliwalX/fotufilm-engine), which
+digitised them from the manufacturers' published data sheets. That material is licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Changed here: resampled from 5 nm to 10 nm steps, the curves placed on
+Iris's exposure axis, each print's layer contrast balanced for grey like Iris's own print, and turned into Iris's
+colour tables by its crystal film model.
+
+Product names are trademarks of their owners and only say which film each measurement describes. Nothing here is
+endorsed by or affiliated with Kodak, Fujifilm or Fotufilm.

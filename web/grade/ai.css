@@ -61,3 +61,25 @@
 .ai-tab .ai-sep + .ai-way { border-top: 0; }
 .ai-tab .ai-way-h { margin: 0 0 6px; font: 400 var(--g-fs-head, 17px)/1.3 var(--cr-ui); color: var(--cr-ivory); }
 .ai-tab .pn-tables { margin-top: 10px; }
+/* the AI tab as three steps (owner, 10 Dec): Describe, Preview, Apply to shot */
+.ai-tab .ai-stepbox { margin: 0 0 18px; }
+.ai-tab .ai-stepbox + .ai-stepbox { padding-top: 16px; border-top: 1px solid var(--cr-line-2); }
+.ai-tab .ai-step-h { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 400 var(--g-fs-body, 15px)/1.3 var(--cr-ui); color: var(--cr-ivory); }
+.ai-tab .ai-go-row { margin: 14px 0 0; }
+.ai-tab .ai-more { margin: 18px 0 0; }
+.ai-tab .ai-more > summary { cursor: pointer; color: var(--cr-ivory-3); font: 300 var(--g-fs-small, 13.5px)/1.4 var(--cr-ui); padding: 6px 0; }
+/* simple AI tab (owner, 11 Dec) */
+.ai-main > .ai-label { display: block; margin: 4px 0 6px; }
+.ai-result { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--cr-line); }
+.ai-now:empty { display: none; }
+.ai-now { margin: 0 0 8px; font: 400 14px/1.45 var(--cr-ui); color: var(--cr-ivory); }
+.ai-apply-row { align-items: center; gap: 10px; }
+.ai-when { font: 300 13px/1 var(--cr-ui); color: var(--cr-ivory-3); }
+.ai-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  padding: 6px 14px; border-radius: 999px; background: rgba(12, 10, 8, .82); border: 1px solid var(--cr-gold, #c9a45c);
+  font: 500 12px/1.2 var(--cr-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--cr-gold, #c9a45c); white-space: nowrap; }
+.ai-thumb { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; margin: 0 0 12px; background: none; cursor: pointer;
+  border: 1px solid var(--cr-line-2); border-radius: 6px; color: var(--cr-ivory-2); font: 300 13px/1.3 var(--cr-ui); text-align: left; }
+.ai-thumb:hover { border-color: var(--cr-gold, #c9a45c); color: var(--cr-ivory); }
+.ai-thumb img { width: 128px; height: 72px; object-fit: cover; border-radius: 4px; display: block; flex: none; }
+.ai-apply-row .cr-btn { white-space: normal; max-width: 100%; text-align: center; line-height: 1.35; }

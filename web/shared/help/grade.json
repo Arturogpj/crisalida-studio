@@ -26,18 +26,113 @@
   ],
   "topics": [
     {
+      "title": "Recipes: start here",
+      "label": "Recipes",
+      "items": [
+        {
+          "title": "Give my clip a film look",
+          "label": "A film look",
+          "short": "Open a clip, click a film preset tile in Film, tweak with the big sliders, then Save video.",
+          "when": "You want your shot to look like it was shot on film, or like a film you love, and to keep the sound.",
+          "steps": [
+            "Open a clip or a picture (or press the coffee sample). **Save video** works on MP4 and MOV clips.",
+            "In **Film**, click a preset tile. Your own frame plays for about three seconds in that look. **Use it**, or **Undo: back to what I had**.",
+            "Fine-tune with the big sliders in **Film** and **Colour**. Every slider has a Reset and an Undo step; **History** in the top bar jumps back to any step.",
+            "Press **Save video**. You choose where the file goes first, then it renders frame by frame with the progress and a Cancel beside it."
+          ],
+          "text": "Your work is kept automatically and restored when you come back; **Save project** writes the named `.grade` file so the look can travel. The picture opens in Wipe — the gold line drags between Before (left) and After (right), and **B** flips them.",
+          "ifNot": "The preset only changed half the picture? You are in Wipe, split at the middle: drag the gold line fully across, or press **After**. A job seems to run by itself on opening? That is the distances being worked out in the background — the chip under the picture shows it, with a Stop button."
+        },
+        {
+          "title": "Blur the background, keep the person sharp",
+          "label": "Blur background",
+          "short": "Add Lens blur in Effects: it keeps the first person it finds sharp. Pick the focus on the picture to aim it.",
+          "when": "A person should stay crisp while the room behind them goes soft, like a shallow-focus film shot.",
+          "steps": [
+            "Open your clip. Distances (near to far) are worked out in the background when the clip opens — the chip under the picture shows progress and has a Stop.",
+            "In **Effects**, add **Lens blur**. It starts by keeping the first person the AI found sharp.",
+            "Press **Pick the focus on the picture** and click the person. Adjust **Blur** and **Sharp zone** until the background melts and the face stays clean.",
+            "Save the video as usual. Undo and History take any step back."
+          ],
+          "text": "Lens blur reads the distances, not a cut-out: things in front spread softly, a kept-sharp person's hair stays clean against the soft background, and bright points (windows, lamps) can bloom in the chosen lens shape.",
+          "ifNot": "No distances, or no person found? The card says what is missing. Distances need WanGP running on this computer; press **Depth** again to start them, or pick the focus point by clicking the picture."
+        },
+        {
+          "title": "Redo a shot with the AI",
+          "label": "AI redo",
+          "short": "In the AI tab, say what should change, Preview the first frame, then Apply to shot. It lands as a layer you can blend.",
+          "when": "The look is decided by colour and light in the frame itself — a relight, another room mood — not by a slider.",
+          "steps": [
+            "**AI** tab: in **What should change?**, say it in your words (add reference pictures with **+ Pictures** if you have them).",
+            "Press **Improve prompt** if you want your words sharpened against the actual frame.",
+            "Press **Preview**: the first frame of the shot fills the picture with a gold **AI preview** badge — nothing is applied yet. **Try again** repaints it.",
+            "Press **Apply to shot** (it says about how long). The redone shot lands as an AI layer over your clip: its eye, Strength and where it shows are in the layer list, and it is saved with the project."
+          ],
+          "text": "The preview is never applied silently, and a running redo is remembered: reload the page and it still lands as its layer. Leaving the tab does not cancel it. Colour-only changes are usually carried by a fitted colour table at once; Ripple (the shot redo) is for when the edit moves the light.",
+          "ifNot": "The preview moved the person's face, not just the light? Say the change bigger and clearer, and name what must stay (the same person). AI off? The AI tab says why in place — usually WanGP is not running on this computer."
+        }
+      ]
+    },
+    {
+      "title": "Your AI helper",
+      "label": "Your AI",
+      "items": [
+        {
+          "title": "Connect your AI to Iris",
+          "label": "Connect your AI",
+          "short": "Your AI can work beside you in the open tool, one visible step at a time. You watch, and History takes anything back.",
+          "when": "You use an AI you choose (Claude Code, OpenCode, Gemini, Antigravity or another) and want it to drive this tool live in your open tab, instead of only advising you.",
+          "steps": [
+            "Start WanGP with the Crisálida Studio plugin on, and open this tool in your browser.",
+            "Give your AI the skill folder `skill/crisalida-studio` from the plugin, or from https://github.com/Arturogpj/crisalida-studio/tree/main/skill/crisalida-studio — it teaches the AI the commands and the rule: one visible step at a time, and ask before any render uses your graphics card.",
+            "Check the link with `crisalida grade status`. It answers only while this tool's tab is open, so keep the tab open.",
+            "Work as normal. The AI acts through the same buttons you would press, on the page in front of you."
+          ],
+          "text": "The command line is one command for all four tools: `crisalida`. Every tool command runs inside that tool's open tab, so you see each change happen and can undo it. Nothing to pair, and no address to paste.",
+          "ifNot": "No answer, or no tab found? Open this tool's tab first, then run `crisalida status` again. If the command itself is not found, it comes with the plugin in its `cli` folder (`crisalida.cmd` on Windows)."
+        },
+        {
+          "title": "Watch what your AI does",
+          "label": "Watch your AI",
+          "short": "A small note on the page names each change as it happens. History lists them, and a click goes back.",
+          "when": "Your AI is working in the open tool and you want to follow along, or take a change back.",
+          "steps": [
+            "Watch the `AI · …` note on the page: it names each change as it happens.",
+            "Open **History** in the top bar. Steps made by the AI are labelled there; click a step to go back to before it.",
+            "To stop the AI, close its session. The tool, and work you saved, stay exactly as they are."
+          ],
+          "text": "The AI never works behind your back: it presses the same buttons, on the open page, and History keeps a labelled step for every change. Going back is one click, and Redo brings the later steps forward again until you make a new change.",
+          "ifNot": "No note and no History steps? The AI is probably not connected: run `crisalida status` and open this tool's tab (see Connect your AI)."
+        }
+      ]
+    },
+    {
       "title": "The picture",
       "label": "Picture",
       "items": [
         {
           "title": "Wipe, side by side, after, before",
           "label": "Compare",
-          "text": "**Wipe**: before on the left, after on the right, split by a thin gold line you drag. **Side by side**: the two next to each other. **After** and **Before**: one at a time. **B** flips between before and after."
+          "text": "**Wipe**: before on the left, after on the right, split by a thin gold line you drag. **Side by side**: the two next to each other. **After** and **Before**: one at a time. **B** flips between before and after.",
+          "when": "You want to judge a change honestly: same frame, before and after, no guessing from memory.",
+          "steps": [
+            "Above the picture, choose **Wipe**, **Side by side**, **After** or **Before**.",
+            "In Wipe, drag the thin gold line to move the split.",
+            "Press **B** to flip between Before and After at any time."
+          ],
+          "ifNot": "Half the picture looks unchanged? You are probably in Wipe with the line in the middle: drag it across, or press **After** to see the whole graded picture."
         },
         {
           "title": "The gold line",
           "label": "Wipe line",
-          "text": "The line can be grabbed at any zoom. At **Fit**, dragging anywhere on the picture moves it. When zoomed in, drag the line to move it, and drag anywhere else to move the picture."
+          "text": "The line can be grabbed at any zoom. At **Fit**, dragging anywhere on the picture moves it. When zoomed in, drag the line to move it, and drag anywhere else to move the picture.",
+          "when": "Putting the before/after split exactly where the change shows most.",
+          "steps": [
+            "Drag the gold line itself — it can be grabbed at any zoom.",
+            "At **Fit**, dragging anywhere else on the picture also moves the line.",
+            "When zoomed in, drag the line to move it, and drag anywhere else to move the picture instead."
+          ],
+          "ifNot": "The line seems gone? It is a 1 px gold line with a small gold dot midway. At Fit, drag anywhere on the picture."
         },
         {
           "title": "Zoom",
@@ -46,7 +141,14 @@
             "F",
             "1",
             "2"
-          ]
+          ],
+          "when": "Checking detail up close: grain, skin texture, a horizon line.",
+          "steps": [
+            "Press **Fit** (or double-click the picture) for the whole picture, **100%** for one pixel to one pixel, **200%** to go closer.",
+            "Turn the mouse wheel over the picture to zoom at the pointer.",
+            "Keys: **F** for Fit, **1** and **2** for the two close zooms."
+          ],
+          "ifNot": "Zoomed in and lost? Double-click the picture or press **F** to come back to the whole picture."
         },
         {
           "title": "Playing a clip",
@@ -56,12 +158,24 @@
             "Space",
             "Left",
             "Right"
-          ]
+          ],
+          "when": "Judging movement, grain in motion, or a shot's rhythm before saving.",
+          "steps": [
+            "Press the play button (or the spacebar, anywhere except while typing) to play or pause.",
+            "Use **Back** and **Next** to step one frame, or drag the bar under the picture to move through the clip.",
+            "The small marks on the bar are the cuts between shots — click near one to jump to a new shot."
+          ],
+          "ifNot": "The spacebar typed a space instead? You were writing in a text box. Click the picture once, then press space."
         },
         {
           "title": "What just changed",
           "label": "The quiet line",
-          "text": "The line above the picture says in plain words what your last change did to the picture."
+          "text": "The line above the picture says in plain words what your last change did to the picture.",
+          "when": "You moved something and are not sure what it did.",
+          "steps": [
+            "After any change, read the line above the picture: it says in plain words what the last change did.",
+            "If it did the wrong thing, press **Undo** (Ctrl+Z) — or open **History** at the top and click any earlier step."
+          ]
         },
         {
           "title": "Undo and Reset",
@@ -69,7 +183,14 @@
           "keys": [
             "Ctrl+Z",
             "Ctrl+Shift+Z"
-          ]
+          ],
+          "when": "Any change went too far, or you want the untouched picture back.",
+          "steps": [
+            "**Undo** (Ctrl+Z) steps one change back; **Redo** (Ctrl+Shift+Z) brings it forward again.",
+            "Open **History** (top bar) and click any step — including “Before any changes” — to jump straight there.",
+            "**Reset** puts this look back to untouched; **Undo** right after brings the look back."
+          ],
+          "ifNot": "Undo is greyed out? Nothing has been changed yet on this clip. History lists every step you have taken."
         }
       ]
     },
@@ -78,41 +199,92 @@
       "items": [
         {
           "title": "The wall",
-          "text": "Your own frame in every look, in groups: Film itself, Grey and gritty, Warm and golden, Cold and night, Bold colour, Old pictures. The first tile is always your untouched picture. The tiles are made again when you change clip or shot."
+          "text": "Your own frame in every look, in groups: Film itself, Grey and gritty, Warm and golden, Cold and night, Bold colour, Old pictures. The first tile is always your untouched picture. The tiles are made again when you change clip or shot.",
+          "when": "You want a known film feel without touching a single slider yet.",
+          "steps": [
+            "Open the **Film** tab: the wall shows your own frame in every look, grouped (Film itself, Grey and gritty, Warm and golden, Cold and night, Bold colour, Old pictures). The first tile is always untouched.",
+            "Point at a tile to read its card, then click it: it applies and plays about three seconds of your clip without sound.",
+            "Press **Use it**, or go back with the visible Undo."
+          ],
+          "ifNot": "The tiles look blank? They are made from your frame and rebuild when the clip or shot changes — play the clip a moment or change shot."
         },
         {
           "title": "The card",
           "label": "Why it looks like this",
-          "text": "Point at a look to read its card: what people say when they see it, why it looks that way, what it suits, the four parts (the light, the lens, the film, the grade), where the facts come from, and an honest line on what the recipe can and cannot do."
+          "text": "Point at a look to read its card: what people say when they see it, why it looks that way, what it suits, the four parts (the light, the lens, the film, the grade), where the facts come from, and an honest line on what the recipe can and cannot do.",
+          "when": "Before committing to a look, you want to know what it really is.",
+          "steps": [
+            "Point at (or focus) a look tile: its card says what people see in it, why it looks that way, what it suits, and its four parts — the light, the lens, the film, the grade.",
+            "Read the honest line on what the recipe can and cannot do, and where the facts come from.",
+            "If the look is mostly light you don't have, copy its lighting words for your next render (see the next entry)."
+          ]
         },
         {
           "title": "The light goes in your prompt",
           "label": "Prompt words",
           "short": "A grade cannot add light that was never there. The card's words for your prompt bring it into the next render.",
-          "text": "Much of a famous look is the light on set: golden hour, candles, rain, neon. A grade cannot add light that was never in the shot. Under **Words for your prompt** the card lists lighting and set words for your next render; **Copy** copies them."
+          "text": "Much of a famous look is the light on set: golden hour, candles, rain, neon. A grade cannot add light that was never in the shot. Under **Words for your prompt** the card lists lighting and set words for your next render; **Copy** copies them.",
+          "when": "The famous look you love is mostly the light on set, which no grade can invent after the fact.",
+          "steps": [
+            "Pick the closest look first — it gets you the film, lens and colour side.",
+            "Under **Words for your prompt** on its card, copy the lighting and set words (golden hour, candles, rain, neon…).",
+            "Use those words in your next render's prompt, so the light is in the footage before grading."
+          ],
+          "ifNot": "Hoping a slider adds window light? It can't: a grade reshapes light that exists. The AI tab's Redo is the tool that moves light after the fact."
         },
         {
           "title": "Strength",
-          "text": "How much of the look is laid over the untouched picture. All the way down is the untouched picture."
+          "text": "How much of the look is laid over the untouched picture. All the way down is the untouched picture.",
+          "when": "A look is right but too much (or too faint) for this clip.",
+          "steps": [
+            "Find **Strength** on the look's card / in the Film step and drag it down or up.",
+            "All the way down is the untouched picture; the middle is usually the gentlest starting point for daylight clips."
+          ],
+          "ifNot": "Everything looks washed out at low strength? Raise Strength in steps and judge in Wipe against Before."
         },
         {
           "title": "My looks",
-          "text": "**Save the look you have now** under a name. Your looks come first on the wall. They are kept in the studio, or in this browser when the studio is not running."
+          "text": "**Save the look you have now** under a name. Your looks come first on the wall. They are kept in the studio, or in this browser when the studio is not running.",
+          "when": "You made a look you will want again on the next clip.",
+          "steps": [
+            "Grade a shot until you like it, then press **Save look** under the picture and give it a name.",
+            "Your looks sit first on the wall (the **Saved** shelf), made from your own frame: point to preview, click or drag onto the picture to use, **×** to forget.",
+            "**Export** writes them all to one `.irislooks` file; **Import** (or dropping that file on the page) brings them back on any computer."
+          ],
+          "ifNot": "Your looks vanished on another browser? They are kept in the studio on this computer, or in this browser when the studio is off — export the file to carry them."
         },
         {
           "title": "Kubrick, Dark and the ARRI Alexa",
           "label": "New looks",
-          "text": "Four Kubrick films (2001: A Space Odyssey, The Shining, A Clockwork Orange and Eyes Wide Shut, next to Barry Lyndon), the series Dark, and the ARRI Alexa. The Alexa is a camera, not a film: gentle highlights, natural skin and soft contrast, so it changes an AI clip only a little."
+          "text": "Four Kubrick films (2001: A Space Odyssey, The Shining, A Clockwork Orange and Eyes Wide Shut, next to Barry Lyndon), the series Dark, and the ARRI Alexa. The Alexa is a camera, not a film: gentle highlights, natural skin and soft contrast, so it changes an AI clip only a little.",
+          "when": "You want one of those specific, recognisable looks (or the Alexa's gentle digital cleanliness).",
+          "steps": [
+            "In the preset wall's **Movies** shelf, open the Kubrick group (2001, The Shining, A Clockwork Orange, Eyes Wide Shut, Barry Lyndon), Dark, or Alexa.",
+            "Click a tile to see it play on your frame for three seconds, then **Use it** or Undo back."
+          ],
+          "ifNot": "The Alexa barely changed your clip? That's correct behaviour: it is a camera look — gentle highlights, natural skin, soft contrast — so it changes an AI clip only a little."
         },
         {
           "title": "Looks that change one part",
           "label": "One part",
-          "text": "A few looks also change one part on its own: the greens turn gold in O Brother, Where Art Thou?, skin is warmed in Moonlight, warm lamps stay warm in The Girl with the Dragon Tattoo. That part shows in **Things**, where you can change it or switch it off."
+          "text": "A few looks also change one part on its own: the greens turn gold in O Brother, Where Art Thou?, skin is warmed in Moonlight, warm lamps stay warm in The Girl with the Dragon Tattoo. That part shows in **Things**, where you can change it or switch it off.",
+          "when": "A look whose magic is in one element: gold greens, warm skin, lamps that stay warm.",
+          "steps": [
+            "Apply the look as usual. The part it changes appears as its own layer in **Things** on the left.",
+            "Click that layer to change how strong the effect is on that part, or switch it off with its eye."
+          ],
+          "ifNot": "Don't see the part? Look in the Layers list — looks that change one part add a layer there, named for the part."
         },
         {
           "title": "Recipes are starting points",
           "label": "Honest",
-          "text": "Each look is made by eye from what its cinematographer or the lab said about it, and tried on real AI clips: day and night, faces, skies and greens. It is a starting point to change, not the real film's grade. Every look also has ready words for the AI tab."
+          "text": "Each look is made by eye from what its cinematographer or the lab said about it, and tried on real AI clips: day and night, faces, skies and greens. It is a starting point to change, not the real film's grade. Every look also has ready words for the AI tab.",
+          "when": "Setting expectations before you fall in love with a tile.",
+          "steps": [
+            "Each look is made by eye from what its cinematographer or lab said about it, tried on real AI clips (day and night, faces, skies, greens).",
+            "Treat the result as a starting point: tune it with the big sliders, then save your version as a My look.",
+            "Every look also has ready words for the AI tab when the change is really about light."
+          ]
         }
       ]
     },
@@ -122,30 +294,71 @@
       "items": [
         {
           "title": "Tweak",
-          "text": "The few sliders most people need: brightness, warmth, green or pink, contrast, darkest parts, colour, gentle colour, glow, dark corners and strength. The words at the ends say what you will see. **Put these back** resets them."
+          "text": "The few sliders most people need: brightness, warmth, green or pink, contrast, darkest parts, colour, gentle colour, glow, dark corners and strength. The words at the ends say what you will see. **Put these back** resets them.",
+          "when": "Most grading: a handful of big sliders, no menus to learn.",
+          "steps": [
+            "The big sliders sit at the top of **Colour** (and a few in **Film**): brightness, warmth, green or pink, contrast, darkest parts, colour, gentle colour, glow, dark corners and strength. The words at the ends of each slider say what you'll see.",
+            "Drag one at a time and watch the picture — or judge in Wipe.",
+            "**Put these back** resets them all. **More controls** opens the rest when you want it."
+          ],
+          "ifNot": "Lost which slider did what? The line above the picture names the last change, and History lists them all."
         },
         {
           "title": "Sliders",
-          "text": "Drag, or type a number. Double-click a slider to put it back where it was. Arrow keys move it; Delete puts it back."
+          "text": "Drag, or type a number. Double-click a slider to put it back where it was. Arrow keys move it; Delete puts it back.",
+          "when": "Making a small, precise adjustment — or undoing exactly one slider.",
+          "steps": [
+            "Drag the slider, or click its number and type a value.",
+            "Arrow keys nudge it; **double-click** or **Delete** puts it back where the look was picked (not to zero — Reset means “as picked” here).",
+            "While dragging, **Esc** cancels the drag and restores the value from before it."
+          ],
+          "ifNot": "Reset went to a non-zero value? That's deliberate: sliders reset to the preset's own value, so a film look keeps its character."
         },
         {
           "title": "Expert",
-          "text": "Every part of the look in the order the picture goes through it: Camera, Lens, Film, Colour and contrast, Colour table, Frame. Each one folds open, says what it does and has its own **Reset**. **Show a line under every control** explains each one."
+          "text": "Every part of the look in the order the picture goes through it: Camera, Lens, Film, Colour and contrast, Colour table, Frame. Each one folds open, says what it does and has its own **Reset**. **Show a line under every control** explains each one.",
+          "when": "You know exactly which part of the chain you want: camera, lens, film, colour, table, frame.",
+          "steps": [
+            "Open **More controls** inside Film or Colour to unfold the groups in the order the picture goes through them.",
+            "Each group folds open, says what it does in a plain line, and has its own **Reset**.",
+            "Turn on **Show a line under every control** if you want every control explained while you work."
+          ]
         },
         {
           "title": "Film",
-          "text": "**Use the film simulation** runs the picture through real film: grain, a red glow around bright lights, and bright parts that roll off softly. The film type, its size, the light it got, the lab's development and printing lights are all here, each with a plain line under its trade name."
+          "text": "**Use the film simulation** runs the picture through real film: grain, a red glow around bright lights, and bright parts that roll off softly. The film type, its size, the light it got, the lab's development and printing lights are all here, each with a plain line under its trade name.",
+          "when": "You want the actual film behaviour: grain that follows brightness, halation, soft highlight roll-off — not a filter laid on top.",
+          "steps": [
+            "In **Film**, tick **Use the film simulation**.",
+            "Choose the film stock, its size, the light it got, the lab's development and the printing lights — each choice carries one plain line explaining its trade.",
+            "Then shape the result with Grain, Halation and the highlight recovery controls."
+          ],
+          "ifNot": "Nothing changes? The simulation must be switched on, and a layer with a look of its own overrides the shot's film (see Film in a layer)."
         },
         {
           "title": "Light on the film",
           "label": "Film light",
           "short": "With the lab correcting, more light on the film gives richer colour and finer grain, not a brighter picture.",
-          "text": "With the lab correcting brightness (the normal case), more light on the film does **not** make the picture brighter: the lab prints it back to normal, so colours get richer and grain finer. Less light gives grey blacks and bigger grain. Turn the correction off and the same slider makes the picture brighter or darker."
+          "text": "With the lab correcting brightness (the normal case), more light on the film does **not** make the picture brighter: the lab prints it back to normal, so colours get richer and grain finer. Less light gives grey blacks and bigger grain. Turn the correction off and the same slider makes the picture brighter or darker.",
+          "when": "Your film look is too pale or too contrasty and exposure tweaks seem to do nothing.",
+          "steps": [
+            "With the lab correcting brightness (the normal case), more light on the film does **not** brighten the picture: the lab prints it back to normal, so colours get richer and grain finer. Less light gives grey blacks and bigger grain.",
+            "Use this slider for richness/grain, not brightness.",
+            "Turn the lab's brightness correction off and the same slider becomes a plain exposure control."
+          ],
+          "ifNot": "Brighter slider, same brightness? That's the lab correcting, working as designed — judge the colour and grain change instead."
         },
         {
           "title": "Colour wheels, colours, curves",
           "label": "Colour",
-          "text": "Three wheels tint the dark, middle and bright parts: drag the dot toward a colour, farther out for more. Eight colours can each be shifted, made stronger or weaker, brighter or darker; greys are left alone. Curves change how each brightness comes out."
+          "text": "Three wheels tint the dark, middle and bright parts: drag the dot toward a colour, farther out for more. Eight colours can each be shifted, made stronger or weaker, brighter or darker; greys are left alone. Curves change how each brightness comes out.",
+          "when": "Colour work beyond the big sliders: separate control of shadows, mids and highlights.",
+          "steps": [
+            "Drag each wheel's dot toward a colour (farther out = stronger) to tint darks, middles or brights.",
+            "Shift individual colours (red through magenta) for strength or brightness; greys are left alone.",
+            "Curve points change how each brightness level comes out — raise the middle for a gentler gamma, steepen for punch."
+          ],
+          "ifNot": "Skin went wrong while fixing the sky? Work per-range: leave the mids wheel alone and grade only brights/darks, or use a Skin layer instead."
         }
       ]
     },
@@ -155,66 +368,153 @@
         {
           "title": "The layer list",
           "label": "Layers",
-          "text": "The list on the left. **Whole shot** at the bottom is the look of the whole picture; each layer above it changes one part. Near things go on top, far things lower down. Drag a layer up or down to change the order (Alt+Up or Alt+Down does the same). The eye shows or hides a layer, double-click renames it, the cross deletes it with what is inside it. Ctrl+Z brings it back."
+          "text": "The list on the left. **Whole shot** at the bottom is the look of the whole picture; each layer above it changes one part. Near things go on top, far things lower down. Drag a layer up or down to change the order (Alt+Up or Alt+Down does the same). The eye shows or hides a layer, double-click renames it, the cross deletes it with what is inside it. Ctrl+Z brings it back.",
+          "when": "Your grade stops being one look for everything: each part of the picture gets its own say.",
+          "steps": [
+            "The list on the left: **Whole shot** at the bottom is the look of the whole picture; each layer above it changes one part. Near things sit on top.",
+            "Drag a layer up or down to change the order (Alt+Up / Alt+Down does the same). The eye shows or hides it, double-click renames, the cross deletes it with what's inside (Ctrl+Z brings it back).",
+            "Click a layer to edit it on the right; click **Whole shot** to go back to the full picture."
+          ],
+          "ifNot": "Layers confuse the order? The rule is simple: the picture goes through the list like a camera chain — near (top) last. Hide layers one by one to see what each does."
         },
         {
           "title": "Change only one part",
-          "text": "**Add**, then **Skin**, **Sky**, **Greens**, **Pick a colour** (then click it on the picture) or **An area** (an oval you place on the picture). Click a layer to change it on the right: **Colour**, **Film** and **Effects**, like the whole shot."
+          "text": "**Add**, then **Skin**, **Sky**, **Greens**, **Pick a colour** (then click it on the picture) or **An area** (an oval you place on the picture). Click a layer to change it on the right: **Colour**, **Film** and **Effects**, like the whole shot.",
+          "when": "Skin is too orange but the sky is perfect — grade the skin alone.",
+          "steps": [
+            "Press **Add**, then choose **Skin**, **Sky**, **Greens**, **Pick a colour** (then click that colour on the picture), or **An area** (an oval you place and size). With a person or thing chosen, the new layer lands inside it.",
+            "Click the new layer, then adjust its **Colour**, **Film** and **Effects** on the right, exactly like the whole shot.",
+            "Hide the layer with its eye to compare with/without."
+          ],
+          "ifNot": "The change hits the whole picture? You are editing Whole shot — click the layer in the list first (its name shows at the top of the panel)."
         },
         {
           "title": "Picture, Depth, Selection",
           "label": "See the selection",
-          "text": "Above the picture. **Depth** shows how far away things are: near is light, far is dark. **Selection** shows what the chosen layer takes, over a dimmed picture. **Picture** goes back. D and S on the keyboard do the same."
+          "text": "Above the picture. **Depth** shows how far away things are: near is light, far is dark. **Selection** shows what the chosen layer takes, over a dimmed picture. **Picture** goes back. D and S on the keyboard do the same.",
+          "when": "Seeing what the machine thinks is near/far, or what your layer actually took.",
+          "steps": [
+            "Above the picture: **Picture** is the graded view, **Depth** shows distance (near light, far dark, with a Near/Far key), **Selection** shows what the chosen layer takes over a dimmed picture.",
+            "Press **D** for Depth, **S** for Selection, and again to go back to Picture."
+          ],
+          "ifNot": "Depth is blank or says it needs WanGP? Distances are worked out when a clip opens if WanGP is running; the chip under the picture shows progress with a Stop button. Without WanGP, press Depth again to start them."
         },
         {
           "title": "Light only a face",
           "label": "A face",
-          "text": "Add **Skin**, then in **Fine tune the selection** tick **Only inside an oval** and place the oval around the face. Drag the oval to move it; the squares change its size and the dot turns it."
+          "text": "Add **Skin**, then in **Fine tune the selection** tick **Only inside an oval** and place the oval around the face. Drag the oval to move it; the squares change its size and the dot turns it.",
+          "when": "Warmth or softness for a face only, without touching the room.",
+          "steps": [
+            "**Add → Skin** to make a skin layer (with a person chosen, it goes inside them).",
+            "In **Fine tune the selection**, tick **Only inside an oval** and place the oval around the face: drag to move, corner squares to size, the dot to turn.",
+            "Now grade with the layer's Colour/Film sliders — only the oval changes."
+          ],
+          "ifNot": "Skin layer catches the whole body? The oval limits it — shrink and centre the oval on the face."
         },
         {
           "title": "Fine tune the selection",
           "label": "Fine tune",
-          "text": "Which colours are taken, the edge, **Everything else** to change all but the selection, and the oval. A person the AI found starts with a sharp, slightly tight edge, so no halo shows round the hair."
+          "text": "Which colours are taken, the edge, **Everything else** to change all but the selection, and the oval. A person the AI found starts with a sharp, slightly tight edge, so no halo shows round the hair.",
+          "when": "A layer's edge halos, or catches too much/too little.",
+          "steps": [
+            "In the layer's **Selection** tab: **Which colours** decides what is taken, the **Edge** sliders set tightness and softness (AI-found parts start sharp and slightly tight so no halo shows round hair).",
+            "**Everything else** flips the layer to change all but the selection.",
+            "Nudge Edge by small amounts and judge at 100% zoom on hair and hands."
+          ],
+          "ifNot": "A bright halo round the hair after fog/blur? Tighten the Edge (negative) a little — the defaults were measured for exactly this."
         },
         {
           "title": "A person or thing found by the AI",
           "label": "AI things",
-          "text": "**Add**, **Click a person or thing**: click it on the picture (Alt-click or right-click takes away), then Done. The AI follows it through the shot and shows how far it got, with Stop. Click inside a layer you already have to make a layer inside it (his tie inside him): it only changes inside that layer, and hides with it. Each layer can have its own light (Relight) and its own look. The AI runs inside WanGP, so these need WanGP running on this computer. A mask made on another clip has no effect."
+          "text": "**Add**, **Click a person or thing**: click it on the picture (Alt-click or right-click takes away), then Done. The AI follows it through the shot and shows how far it got, with Stop. Click inside a layer you already have to make a layer inside it (his tie inside him): it only changes inside that layer, and hides with it. Each layer can have its own light (Relight) and its own look. The AI runs inside WanGP, so these need WanGP running on this computer. A mask made on another clip has no effect.",
+          "when": "You need one person/object held through the whole shot, even as they move.",
+          "steps": [
+            "**Add → Click a person or thing**, then click it on the picture (Alt-click or right-click takes away), then Done. The AI follows it through the shot — progress and Stop show in the layer, and a chip under the picture tracks it too.",
+            "Click inside an existing layer to nest: a tie inside the man changes only inside him, and hides with him.",
+            "Each such layer can carry its own light (Relight), look, film and blur. Needs WanGP running on this computer; a mask made on another clip does nothing here."
+          ],
+          "ifNot": "The follow lost them at a cut? Click once per shot — tracking deliberately doesn't cross cuts."
         },
         {
           "title": "Behind this, By distance",
           "label": "Distances",
-          "text": "When a clip opens and WanGP is running, the AI works out how far away everything is. **Behind this** makes a layer of everything farther away than the chosen person. **By distance** takes a band of distances, for example the far part of the shot."
+          "text": "When a clip opens and WanGP is running, the AI works out how far away everything is. **Behind this** makes a layer of everything farther away than the chosen person. **By distance** takes a band of distances, for example the far part of the shot.",
+          "when": "Grade or blur everything behind a person in one move, following them as the camera moves.",
+          "steps": [
+            "First make a person layer with the AI (previous entry).",
+            "**Add → Behind this**: everything farther than that person (measured every frame) becomes the new layer. Or **An area → By distance** for a fixed band of distances, e.g. only the far part of the shot.",
+            "Grade/blur that layer; the person stays clear, even pushing in."
+          ],
+          "ifNot": "The cut slides as the camera moves? Use Behind this (measured from the person each frame) rather than a fixed distance band, which cannot track a moving camera."
         },
         {
           "title": "Film in a layer",
           "label": "Film in a layer",
-          "text": "Choose a layer, then **Film**. **Grain**, **Halation** and **Highlight recovery** change the film look inside that layer only: more or less grain (it follows the brightness like the film's own grain), more or less of the red glow round bright lights, more or less detail brought back in very bright parts. They need the film on for the shot. **Lens in this layer** adds **Glow**, **Mist** and **Streak** from the bright parts of that layer; the glow spreads out of it as light does. **Put these sliders back** gives the layer the whole shot's film again. A layer with a look of its own takes all of this from that look."
+          "text": "Choose a layer, then **Film**. **Grain**, **Halation** and **Highlight recovery** change the film look inside that layer only: more or less grain (it follows the brightness like the film's own grain), more or less of the red glow round bright lights, more or less detail brought back in very bright parts. They need the film on for the shot. **Lens in this layer** adds **Glow**, **Mist** and **Streak** from the bright parts of that layer; the glow spreads out of it as light does. **Put these sliders back** gives the layer the whole shot's film again. A layer with a look of its own takes all of this from that look.",
+          "when": "Grain or glow that belongs to one part only — a clean face in a grainy shot, glow on a lamp-lit jacket.",
+          "steps": [
+            "Choose the layer, open its **Film** tab: **Grain**, **Halation** and **Highlight recovery** change the shot's film inside that layer only (grain +100 = one more usual amount; it follows brightness like the film's own grain).",
+            "**Lens in this layer** (Glow, Mist, Streak) works even with the film off; glow and streak spread out of the layer as light does.",
+            "**Put these sliders back** returns the layer to the shot's film. A layer with a look of its own ignores these — the look decides."
+          ],
+          "ifNot": "Sliders do nothing? The film three need the shot's film switched on (the panel says so); the lens three work either way."
         },
         {
           "title": "Effects",
           "label": "Effects",
-          "text": "**Add effect** puts an effect card on the whole shot (**Lens blur**, **Tilt-shift**, **Near and far**, **Fog and haze**) or on one layer (**Blur**). Each card has a switch (nothing is lost when it is off) and a cross to take it away. The cards sit in the order the picture goes through them, like in a camera, so they do not move."
+          "text": "**Add effect** puts an effect card on the whole shot (**Lens blur**, **Tilt-shift**, **Near and far**, **Fog and haze**) or on one layer (**Blur**). Each card has a switch (nothing is lost when it is off) and a cross to take it away. The cards sit in the order the picture goes through them, like in a camera, so they do not move.",
+          "when": "Adding photographic atmosphere or focus effects as switchable cards, in camera order.",
+          "steps": [
+            "On the whole shot, **Add effect** offers **Lens blur**, **Tilt-shift**, **Near and far**, **Fog and haze**; on a layer, **Blur** (with Kind: Lens, Radial, Zoom, Directional).",
+            "Each card has a switch (off loses nothing) and a cross to remove; Ctrl+Z brings a removed card back.",
+            "Cards stay in the fixed order the picture goes through them — they don't reorder, like a real camera chain."
+          ],
+          "ifNot": "An effect seems missing? Effects live in two places: whole-shot cards in **Effects**, and a layer's own Blur on that layer. Click the layer first."
         },
         {
           "title": "Lens blur",
           "label": "Lens blur",
-          "text": "Things nearer or farther than the **Focus** go soft, like a real lens. It needs the distances of the shot. It starts focused on the person the AI found and keeps them sharp (**Keep sharp**), so their edge does not blur into the background. **Pick the focus on the picture** and click what should be sharp. **Sharp zone** is how deep the sharp part is. **Shape of the lights** changes how lights out of focus look (round, blades, a ring, tall ovals, swirl, cat eye); **Bright points** makes small lamps and sparkles into clear discs. **Focus pull** moves the focus during the shot, from Focus to End focus."
+          "text": "Things nearer or farther than the **Focus** go soft, like a real lens. It needs the distances of the shot. It starts focused on the person the AI found and keeps them sharp (**Keep sharp**), so their edge does not blur into the background. **Pick the focus on the picture** and click what should be sharp. **Sharp zone** is how deep the sharp part is. **Shape of the lights** changes how lights out of focus look (round, blades, a ring, tall ovals, swirl, cat eye); **Bright points** makes small lamps and sparkles into clear discs. **Focus pull** moves the focus during the shot, from Focus to End focus.",
+          "when": "Shallow focus: sharp subject, melting background, with real bokeh shapes.",
+          "steps": [
+            "In **Effects**, add **Lens blur**. It needs the shot's distances (worked out when the clip opens; the card says how far it got) and starts focused on the person the AI found, keeping them sharp.",
+            "**Pick the focus on the picture** and click what must be sharp; **Sharp zone** sets how deep the sharp part is.",
+            "Shape the out-of-focus lights under **Shape of the lights** (round, blades, ring, tall oval, swirl, cat eye; **Bright points** makes lamps into clear discs), or move focus during the shot with **Focus pull**."
+          ],
+          "ifNot": "The kept-sharp person still smears? Keep sharp follows the mask exactly — a strand the mask missed will soften. Tighten the layer's Edge."
         },
         {
           "title": "Tilt-shift",
           "label": "Tilt-shift",
-          "text": "A sharp band across the picture, soft above and below, so the scene looks like a small model. It needs no distances. **Sharp band** moves the band up or down, **Band height** makes it taller, **Band angle** (under More) turns it."
+          "text": "A sharp band across the picture, soft above and below, so the scene looks like a small model. It needs no distances. **Sharp band** moves the band up or down, **Band height** makes it taller, **Band angle** (under More) turns it.",
+          "when": "The miniature look: one sharp band, soft above and below, no distances needed.",
+          "steps": [
+            "Add **Tilt-shift** in Effects.",
+            "**Sharp band** moves the band, **Band height** makes it taller, **Band angle** (under More) turns it."
+          ]
         },
         {
           "title": "Near and far",
           "label": "Near and far",
-          "text": "Grades near things and far things apart, like two looks with a soft change between them. It needs the distances of the shot. **Where far begins** moves the change (or **Pick where far begins on the picture**), **Blend** makes it softer. **Near** and **Far** each have brightness, contrast, colour, warmth and green or pink. It starts with far things a little darker and greyer."
+          "text": "Grades near things and far things apart, like two looks with a soft change between them. It needs the distances of the shot. **Where far begins** moves the change (or **Pick where far begins on the picture**), **Blend** makes it softer. **Near** and **Far** each have brightness, contrast, colour, warmth and green or pink. It starts with far things a little darker and greyer.",
+          "when": "Near and far parts of the same shot graded like two different setups, blending softly between.",
+          "steps": [
+            "Add **Near and far** (needs the shot's distances). It starts with far things half a stop darker and a little greyer.",
+            "**Where far begins** moves the change (or **Pick where far begins on the picture**), **Blend** softens it.",
+            "Grade **Near** and **Far** separately: brightness, contrast, colour, warmth, green or pink."
+          ],
+          "ifNot": "The split crawls as the camera moves? A fixed distance cut can't follow a pushing camera — use a Behind-this layer instead, which is measured from its part every frame."
         },
         {
           "title": "Fog and haze",
           "label": "Fog and haze",
-          "text": "Fog and haze in the air, thicker far away when the shot has distances. Near things and a person the AI found stay clear. The fog sits over the film look and the grade, and the film's grain lies over the fog, so a dark look does not swallow it. **Shape of the fog**: **Low fog** (thicker low in the frame, with a **Horizon**) and **Patches** (thicker and thinner patches that drift slowly). **Light in the fog**: **Pick the light on the picture**, then **Toward the light** (the fog is brighter there), **Glow round lights** and **Light rays**. **Backlight** puts a warm rim of light round a layer where fog is behind it."
+          "text": "Fog and haze in the air, thicker far away when the shot has distances. Near things and a person the AI found stay clear. The fog sits over the film look and the grade, and the film's grain lies over the fog, so a dark look does not swallow it. **Shape of the fog**: **Low fog** (thicker low in the frame, with a **Horizon**) and **Patches** (thicker and thinner patches that drift slowly). **Light in the fog**: **Pick the light on the picture**, then **Toward the light** (the fog is brighter there), **Glow round lights** and **Light rays**. **Backlight** puts a warm rim of light round a layer where fog is behind it.",
+          "when": "Atmosphere that thickens with distance, over the film look, leaving the subject clear.",
+          "steps": [
+            "Add **Fog and haze** in Effects (needs distances for the distance falloff). Set its amount and colour; a person the AI found stays clear, and the grain lies over the fog.",
+            "**Shape of the fog**: Low fog (with Horizon) or drifting Patches. **Light in the fog**: pick the light on the picture, then Toward the light, Glow round lights, Light rays. **Backlight** puts a warm rim round a chosen layer where fog is behind it."
+          ],
+          "ifNot": "Fog looks muddy under a dark look? It shouldn't anymore — fog sits after the film/grade. If the subject fogs too, keep-sharp/fog-keep follows an AI person layer: make one (Click a person or thing)."
         }
       ]
     },
@@ -225,42 +525,92 @@
         {
           "title": "Repaint with the AI",
           "label": "Repaint",
-          "text": "At the top of **AI**. The AI repaints the frame you are on in about half a minute and keeps every shape where it is. Then the whole clip follows at once."
+          "text": "At the top of **AI**. The AI repaints the frame you are on in about half a minute and keeps every shape where it is. Then the whole clip follows at once.",
+          "when": "The frame needs light or colour that no slider can reach, in about half a minute.",
+          "steps": [
+            "Open the **AI** tab. In “What should change?”, say the change in words (the current look can write them for you).",
+            "Press **Preview**: the repainted first frame fills the picture with an “AI preview” badge — nothing is applied yet. **Try again** repaints.",
+            "Press **Apply to shot**: the whole shot is redone from that frame and lands as an AI layer you can blend (eye, Strength, where it shows)."
+          ],
+          "ifNot": "Face drifted to a different person? Say the change bigger and clearer, and name what must stay (the same person). Fine skin detail rarely survives the video redo — Ripple carries looks and things, not pores."
         },
         {
           "title": "In the look I picked, or in my own words",
           "label": "Two choices",
-          "text": "**In the look I picked** fills in ready words for that look; you may change them. **In my own words** starts empty. Then press **Repaint this frame**. **Go further with the AI** on a picked look brings you here with its words."
+          "text": "**In the look I picked** fills in ready words for that look; you may change them. **In my own words** starts empty. Then press **Repaint this frame**. **Go further with the AI** on a picked look brings you here with its words.",
+          "when": "You want the AI's words to start from your chosen film look, or from a blank page.",
+          "steps": [
+            "Pick **In the look I picked**: ready words for that look fill the box — edit them freely.",
+            "Or pick **In my own words** and write from empty.",
+            "Then **Repaint this frame** (now under Preview). On a picked look, **Go further with the AI** brings you here with its words ready."
+          ]
         },
         {
           "title": "Describe the light, not the lamp",
           "label": "Words",
-          "text": "Write the glow, not its source: a candle, lamp, fire, neon sign, the sun or a window named in the words tends to be painted into the picture. Those words are changed into the glow they give; **What is sent** shows the exact words."
+          "text": "Write the glow, not its source: a candle, lamp, fire, neon sign, the sun or a window named in the words tends to be painted into the picture. Those words are changed into the glow they give; **What is sent** shows the exact words.",
+          "when": "Your relight words keep painting the lamp, candle or window into the picture.",
+          "steps": [
+            "Write the glow, not its source: “warm light from the left”, “soft blue-hour light”, not “a candle at left”.",
+            "Named sources (candle, lamp, fire, neon, sun, window) tend to be painted in; the app rewrites them to the glow they give.",
+            "Check **What is sent** before repainting to see the exact words."
+          ],
+          "ifNot": "A lamp still appears? Remove the named object entirely and describe only direction, colour and softness of light."
         },
         {
           "title": "When the AI is off",
           "label": "Off",
-          "text": "The AI works when this tool runs inside the studio, next to WanGP on this computer. Elsewhere the buttons are off and one line says so; you can still read and edit the words."
+          "text": "The AI works when this tool runs inside the studio, next to WanGP on this computer. Elsewhere the buttons are off and one line says so; you can still read and edit the words.",
+          "when": "The AI buttons are greyed out and you want them back.",
+          "steps": [
+            "AI works when this tool runs inside the studio next to WanGP on this computer (the installed page or the hosted page connected to it).",
+            "Greyed out with one line saying why: start WanGP with the Crisálida Studio plugin on, allow local network access if the browser asks, then reload.",
+            "Odds and ends still work offline: you can read and edit the words, match a picture, use colour tables and save normal-colour video."
+          ]
         },
         {
           "title": "Redraw the shot",
           "label": "Redraw",
-          "text": "Only when a colour change cannot carry the edit, for example when the light itself moved. The AI draws the shot again from the repainted first frame: about a minute per 3 seconds, a little softer detail, your sound kept, opened as a new clip."
+          "text": "Only when a colour change cannot carry the edit, for example when the light itself moved. The AI draws the shot again from the repainted first frame: about a minute per 3 seconds, a little softer detail, your sound kept, opened as a new clip.",
+          "when": "Only when the edit moves the light or the room itself — a colour table cannot carry it.",
+          "steps": [
+            "Repaint the first frame first (previous entries), judge it, then **Apply to shot**.",
+            "The shot is redrawn from that frame (about a minute per 3 seconds, a little softer detail, sound kept) and lands as an AI layer — blend it with Strength or limit where it shows.",
+            "Undo/History takes the whole redo back; the AI video file stays in WanGP's outputs."
+          ],
+          "ifNot": "Letters/signs drift after a second? Ripple carries clothing and light, not lettering. Keep text edits in the frame repaint only, and expect them to settle, not hold."
         },
         {
           "title": "Make it look like a picture I have",
           "label": "Match a picture",
-          "text": "No AI needed. Drop any still you like. The look moves toward it with ordinary settings, and the panel says what changed."
+          "text": "No AI needed. Drop any still you like. The look moves toward it with ordinary settings, and the panel says what changed.",
+          "when": "You have a still whose colour you love and want this clip to move toward it — no AI needed.",
+          "steps": [
+            "In **Match** (under More in the AI tab), drop the still on the picture box or click to choose it.",
+            "Iris compares clip and picture and moves the look toward it with ordinary settings you can then change; the panel says what changed."
+          ],
+          "ifNot": "Result overshot? The matched settings are normal sliders — walk the ones the panel names back a little, or Undo."
         },
         {
           "title": "Edit one frame anywhere, the whole clip follows",
           "label": "Edit a frame",
-          "text": "No AI needed. **Save this frame**, change only its colours in any app, keeping the same size, and drop it back. Its colours become a colour table for the whole clip, at once."
+          "text": "No AI needed. **Save this frame**, change only its colours in any app, keeping the same size, and drop it back. Its colours become a colour table for the whole clip, at once.",
+          "when": "You graded one frame in another app and want the whole clip to follow — no AI needed.",
+          "steps": [
+            "Pick the frame, press **Save this frame**, and edit only its colours in any app, keeping the same size.",
+            "Drop the edited copy back on the matching step. Its colours become a colour table fitted to the whole clip at once."
+          ]
         },
         {
           "title": "Colour tables",
           "label": ".cube files",
-          "text": "**Open a .cube file** to use a colour table from another app. **Save this look's colours as a .cube** keeps the colours of this look (not grain, glow, dark corners, bars or parts) for other apps."
+          "text": "**Open a .cube file** to use a colour table from another app. **Save this look's colours as a .cube** keeps the colours of this look (not grain, glow, dark corners, bars or parts) for other apps.",
+          "when": "Carrying colours between apps with a standard .cube file.",
+          "steps": [
+            "**Open a .cube file** (or drop it on the box) to use a colour table from another app as the look's table.",
+            "**Save this look's colours as a .cube** keeps this look's colours for other apps — grain, glow, dark corners, bars and parts are not included.",
+            "Set the table's place in the chain with its position control; turning it off leaves the rest of the look intact."
+          ]
         }
       ]
     },
@@ -270,15 +620,34 @@
       "items": [
         {
           "title": "Shots",
-          "text": "The strip under the picture shows one picture per shot. The cuts come from the studio for its clips, or are found on this page. **One look for the whole clip** or **A look for each shot**; **Use this look on every shot** copies the look on screen to all of them."
+          "text": "The strip under the picture shows one picture per shot. The cuts come from the studio for its clips, or are found on this page. **One look for the whole clip** or **A look for each shot**; **Use this look on every shot** copies the look on screen to all of them.",
+          "when": "Different shots, different looks — or the opposite, one look everywhere.",
+          "steps": [
+            "The strip under the picture shows one picture per shot (cuts come from the studio, or are found on this page).",
+            "Choose **One look for the whole clip** or **A look for each shot**; **Use this look on every shot** copies the look on screen to all of them.",
+            "Bars over the shots show which look each uses; pull a bar's edge to cover more shots, or right-click a shot/bar for rename, copy, delete and putting another look on it."
+          ],
+          "ifNot": "A look lands on the wrong shots? Bars are the map: the lit bar is the look you're editing; faded shots use other looks."
         },
         {
           "title": "Save video",
-          "text": "Writes every frame at the clip's own size and frame rate, with each shot's own look, and copies the sound untouched. **Cancel** stops it; nothing is saved then. Works on MP4 and MOV clips."
+          "text": "Writes every frame at the clip's own size and frame rate, with each shot's own look, and copies the sound untouched. **Cancel** stops it; nothing is saved then. Works on MP4 and MOV clips.",
+          "when": "Writing the finished graded clip, sound kept.",
+          "steps": [
+            "Press **Save video** (Ctrl+Enter). You choose where the file goes first; then every frame renders at the clip's own size and frame rate, each shot with its own look, sound copied untouched.",
+            "Progress and Cancel sit under the picture; the look locks while saving so the file gets exactly what you chose.",
+            "Only MP4 and MOV clips can be saved this way. HDR clips save as HDR10 through the studio (choose the destination at the end, after the two passes)."
+          ],
+          "ifNot": "Save says a mask is not loaded? The card names the part: load it (WanGP on), or save without it from that card — never silently."
         },
         {
           "title": "Save picture",
-          "text": "The picture on screen, graded, at full size, as a PNG."
+          "text": "The picture on screen, graded, at full size, as a PNG.",
+          "when": "A single graded still at full size, e.g. to edit elsewhere or share.",
+          "steps": [
+            "Go to the frame you want, press **Save picture**.",
+            "The picture on screen is written as a PNG at full size with the look applied."
+          ]
         },
         {
           "title": "Projects",
@@ -286,7 +655,14 @@
           "keys": [
             "Ctrl+S",
             "Ctrl+O"
-          ]
+          ],
+          "when": "Keeping a clip + its looks so you can reopen them next week, on another browser, or share them.",
+          "steps": [
+            "**Save project** (Ctrl+S; Shift+click or Ctrl+Shift+S for a new name/file) writes a `.grade` project: with the studio running it lands in your projects folder and is listed at **Open project**; elsewhere it's a download — keep it with your projects.",
+            "**Open project** lists saved projects first (newest first), then files from this computer. Opening a project brings its looks onto its clip; if the clip isn't open, the project waits and says which clip to open.",
+            "Meanwhile your work is kept automatically and restored on the home screen under **Continue** — but the named project file is the one that travels."
+          ],
+          "ifNot": "Open shows no projects? The studio is not answering (status pill, top right): start WanGP with the plugin on. On the website, allow local network access once, then reload."
         }
       ]
     },
@@ -296,32 +672,71 @@
       "items": [
         {
           "title": "D and T",
-          "text": "D is film made for daylight; T (tungsten) is film made for ordinary lamp light. The number is how sensitive it is: higher needs less light and shows more grain."
+          "text": "D is film made for daylight; T (tungsten) is film made for ordinary lamp light. The number is how sensitive it is: higher needs less light and shows more grain.",
+          "when": "Decoding a film stock name in a list you don't recognise.",
+          "steps": [
+            "**D** = film made for daylight; **T** (tungsten) = made for ordinary lamp light. Pick the one matching your scene's light.",
+            "The number is sensitivity: higher needs less light and shows more grain.",
+            "If the image looks colour-shifted, the wrong D/T choice is the usual cause — flip it and compare in Wipe."
+          ]
         },
         {
           "title": "Super 8, Super 16, Super 35, IMAX",
           "label": "Film sizes",
-          "text": "How big each frame of film is, from under 6 mm wide to about 70 mm. Smaller film shows bigger grain and softer detail."
+          "text": "How big each frame of film is, from under 6 mm wide to about 70 mm. Smaller film shows bigger grain and softer detail.",
+          "when": "Choosing the film size behind a stock name.",
+          "steps": [
+            "The number is how big each frame of film is, from under 6 mm wide (Super 8) to about 70 mm (IMAX).",
+            "Smaller film shows bigger grain and softer detail; larger formats are finer and cleaner.",
+            "For a miniature/home-movie feel choose Super 8; for clean large-format images choose the big sizes."
+          ]
         },
         {
           "title": "Push and pull",
-          "text": "Developing film longer (push: harder contrast, more grain) or shorter (pull: softer, finer grain) than normal."
+          "text": "Developing film longer (push: harder contrast, more grain) or shorter (pull: softer, finer grain) than normal.",
+          "when": "A stock list mentions pushed or pulled development.",
+          "steps": [
+            "**Push** = developed longer than normal: harder contrast, more grain, usable in less light.",
+            "**Pull** = developed shorter: softer, finer grain, gentler contrast.",
+            "These are lab choices baked into some presets — you don't set them directly; pick the preset whose description matches."
+          ]
         },
         {
           "title": "Bleach bypass",
-          "text": "Leaving silver in the film: less colour, harder contrast, heavier blacks."
+          "text": "Leaving silver in the film: less colour, harder contrast, heavier blacks.",
+          "when": "The hard, desaturated silver-retained look (think harsh daylight thrillers).",
+          "steps": [
+            "Choose a bleach-bypass preset or print choice in **Film**.",
+            "Expect less colour, harder contrast and heavier blacks; then ease contrast back with the Colour sliders if faces go muddy."
+          ]
         },
         {
           "title": "Printer lights",
-          "text": "The red, green and blue lights a lab used to make a print. More red light gives a more cyan print."
+          "text": "The red, green and blue lights a lab used to make a print. More red light gives a more cyan print.",
+          "when": "The lab's R/G/B printing adjustments in the Film step.",
+          "steps": [
+            "More red light gives a more cyan print; the three lights balance the print's colours, like a darkroom enlarger dial.",
+            "Move one light at a time in small steps and judge in Wipe — printer-light changes are powerful and global."
+          ]
         },
         {
           "title": "Halation",
-          "text": "The red glow around bright lights that real film makes."
+          "text": "The red glow around bright lights that real film makes.",
+          "when": "Understanding the red glow around bright lights in a film look.",
+          "steps": [
+            "Real film makes this glow; the simulation recreates it from the picture's bright parts.",
+            "Raise **Halation** for a dreamier glow round windows and lamps; lower it for a cleaner, more digital highlight."
+          ],
+          "ifNot": "Glow spreads round faces? Halation follows bright areas of the whole picture — reduce it, or pre-soften highlights with Highlight recovery."
         },
         {
           "title": "Scopes",
-          "text": "Under the picture, folded away: **Brightness** (a waveform), **Red green blue** (the same per colour), **Colours** (a vectorscope; the line is where skin sits) and **Levels** (a histogram)."
+          "text": "Under the picture, folded away: **Brightness** (a waveform), **Red green blue** (the same per colour), **Colours** (a vectorscope; the line is where skin sits) and **Levels** (a histogram).",
+          "when": "Checking brightness/colour numerically instead of by eye (a shot that's too dark on a bad screen).",
+          "steps": [
+            "Open **Scopes** under the picture (remembered, one graph at a time, place beside/on/under the picture).",
+            "**Brightness** (waveform), **Red green blue** per colour, **Colours** (vectorscope — skin sits on its line) and **Levels** (histogram) show what's really there while you grade."
+          ]
         }
       ]
     }
@@ -454,7 +869,7 @@
     }
   ],
   "cli": {
-    "intro": "Film Lab from the command line, for you or your AI. Open Film Lab first. Each command runs inside the open page, so you see every change, and Undo takes it back.",
+    "intro": "Iris from the command line, for you or your AI. Open Iris first. Each command runs inside the open page, so you see every change, and Undo takes it back.",
     "groups": [
       {
         "title": "Commands",

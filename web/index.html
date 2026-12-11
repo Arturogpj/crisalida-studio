@@ -64,6 +64,8 @@
   .leaf .foot { display: flex; align-items: center; gap: 10px; margin-top: 22px; font: 400 10px/1.5 var(--cr-ui); letter-spacing: .3em; text-transform: uppercase; color: var(--cr-ivory-3); }
   .leaf .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--cr-ivory-4); }
   .leaf.is-live .dot { background: var(--cr-morpho); }
+  .leaf .cont { color: var(--cr-ivory-2); letter-spacing: .08em; text-transform: none; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16em; }
+  .leaf .cont:empty { display: none; }
   .leaf .go { margin-left: auto; color: var(--cr-ivory); opacity: 0; transform: translateX(-8px); transition: opacity .5s ease, transform .6s var(--cr-ease); white-space: nowrap; }
   .leaf .go svg { width: 30px; height: 10px; margin-left: 10px; vertical-align: middle; overflow: visible; }
   .leaf .go path { fill: none; stroke: var(--cr-gold-hi); stroke-width: 1.2; }
@@ -180,7 +182,7 @@
         <span class="role">${esc(t.role)}</span>
         <h2>${esc(t.name)}</h2>
         <p class="line">${esc(t.line)}</p>
-        <span class="foot"><i class="dot"></i><span class="state">&nbsp;</span><span class="go">Open${ARROW}</span></span>
+        <span class="foot"><i class="dot"></i><span class="state">&nbsp;</span><span class="cont" data-cont></span><span class="go">Open${ARROW}</span></span>
       </a>`).join('');
   } } finally { $('page').classList.add('is-ready'); }   // whatever happens above, the page is never left dark
 
@@ -219,6 +221,16 @@
     }
   }
   refresh();
+  /* Continue lines: the newest project of each tool, so the start page answers "where was I?" */
+  const ago = (ms) => { const s = (Date.now() - ms) / 1000; if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago'; if (s < 129600) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; };
+  (async () => {
+    for (const leaf of document.querySelectorAll('.leaf')) {
+      const data = await json(`api/hub/files/${leaf.dataset.tool}`).catch(() => null);
+      const f = data?.files?.[0];
+      const el = leaf.querySelector('[data-cont]');
+      if (el && f) el.textContent = `Last: ${String(f.name).replace(/\.[^.]+$/, '')} · ${ago(f.modified)}`;
+    }
+  })();
   setInterval(() => { if (!document.hidden) refresh(); }, 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
@@ -228,12 +240,15 @@
      inside the plugin, so nothing ever fails to open. The hosted start page needs none of this: its links already go to the domain. */
   const HERE = ['127.0.0.1', 'localhost'].includes(location.hostname) || embedded;
   const DOMAIN = { script: 'calliope', score: 'euterpe', refine: 'morpho', grade: 'iris' };
+  const domainOnline = {};   // probed once on load, not on every click
+  const probe = (sub) => (domainOnline[sub] ??= fetch(`https://${sub}.crisalida.pictures/shared/brand.json`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(2500) }).then(() => true, () => false));
+  if (HERE) Object.values(DOMAIN).forEach((sub) => { probe(sub); });
   if (HERE) document.addEventListener('click', async (event) => {
     const leaf = event.target.closest?.('.leaf');
     const sub = leaf && DOMAIN[leaf.dataset.tool];
     if (!sub || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || leaf.classList.contains('is-missing')) return;
     event.preventDefault();
-    const online = await fetch(`https://${sub}.crisalida.pictures/shared/brand.json`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(2500) }).then(() => true, () => false);
+    const online = await probe(sub);
     const target = online ? `https://${sub}.crisalida.pictures/` : leaf.href;
     if (embedded) window.open(target, '_blank', 'noopener'); else location.href = target;
   });

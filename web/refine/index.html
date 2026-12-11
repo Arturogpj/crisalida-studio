@@ -14,28 +14,36 @@
 <div class="cr-grain" aria-hidden="true"></div>
 
 <header class="top">
-  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a>
+  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a><a class="top-fly-label" href="../index.html">Studio</a>
   <div class="mark">
     <span class="word" id="wordmark">Morpho</span>
     <span class="cr-cap role" id="role">Refine</span>
   </div>
   <span class="rule" aria-hidden="true"></span>
   <span class="project" id="projectName" title="Project">Untitled</span>
-  <span class="dirty" id="dirty" hidden>not saved</span>
+  <span class="dirty" id="dirty" hidden title="Your notes are kept automatically on this computer. This named project file is not written yet.">not saved to a file yet</span>
   <nav class="actions" aria-label="Project">
+    <button class="tb status-pill" type="button" id="statusPill" title="Studio connection">Studio …</button>
     <span class="preview-tag cr-cap" id="previewTag" hidden title="WanGP is not running this page: renders are simulated">Preview</span>
-    <button class="tb" type="button" id="openBtn">Open</button>
-    <button class="tb" type="button" id="saveBtn">Save</button>
+    <button class="tb" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button class="tb" type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+    <button class="tb" type="button" id="historyBtn" title="See everything you did and jump back to any step">History</button>
+    <button class="tb" type="button" id="openBtn">Open project</button>
+    <button class="tb" type="button" id="saveBtn">Save project</button>
     <crisalida-help tool="refine" inline size="30"></crisalida-help>
   </nav>
 </header>
+<div class="namebar" id="nameBar" hidden>
+  <span>This project has no name yet. Your notes are kept automatically, but give it a name so you can find it later.</span>
+  <button class="tb" type="button" id="nameBarSave">Give it a name</button>
+</div>
 
 <main class="work">
   <section class="stagecol" aria-label="Picture">
     <div class="viewbar">
       <div class="seg" role="tablist" aria-label="View">
         <button type="button" role="tab" id="viewPicture" aria-selected="true">Picture</button>
-        <button type="button" role="tab" id="viewCompare" aria-selected="false" disabled>Compare</button>
+        <button type="button" role="tab" id="viewCompare" aria-selected="false" disabled title="Render first, then compare here">Compare</button>
       </div>
       <div class="seg" id="pickSeg" aria-label="Clicking the picture">
         <button type="button" id="pickThings" aria-pressed="true" title="Clicking the picture places the chosen thing's box">Things</button>
@@ -144,6 +152,15 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<dialog class="dlg" id="historyDlg" aria-label="History">
+  <form method="dialog">
+    <p class="cr-cap dlg-title">History — click a step to go back to it</p>
+    <p class="dlg-note">Steps after the one you pick go grey. Going back and then making a new change drops those later steps. This list lasts while this page is open; your notes are still kept automatically.</p>
+    <ul class="projects" id="historyList"></ul>
+    <div class="dlg-row"><button class="tb" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
 <dialog class="dlg" id="openDlg" aria-label="Open a project">
   <form method="dialog">
     <p class="cr-cap dlg-title">Open a project</p>
@@ -160,7 +177,7 @@
   <form method="dialog" id="saveForm">
     <p class="cr-cap dlg-title">Save the project</p>
     <label class="field"><span class="cr-cap">Name</span><input id="saveName" autocomplete="off" spellcheck="false" required></label>
-    <p class="dlg-note">Saved as a <span class="mono" id="saveExt">.morpho</span> file in your Refine projects folder.</p>
+    <p class="dlg-note">Saved as a <span class="mono" id="saveExt">.morpho</span> file in your Refine projects folder.<br><span id="saveDir"></span></p>
     <div class="dlg-row">
       <button class="cr-btn" value="save" id="saveGo">Save</button>
       <button class="tb" value="cancel" formnovalidate>Cancel</button>

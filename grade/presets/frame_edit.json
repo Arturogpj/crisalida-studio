@@ -1,32 +1,38 @@
 {
- "_about": "One MiniMax H3 image edit of ONE frame, colour and light only. Every number of the frame edit lives here, none in the code. The words sent to the AI are frame_edit_prompt.txt ({words} = what the person typed, {reference} = frame_edit_reference.txt when a reference picture is given, else nothing). First numbers from the AI-TESTS report of 2026-12-07 (pigeon clip 1280x704: 27-28 s per edit with the model loaded, 49 s when it must load).",
+ "_about": "One Ideogram 4.6 image edit of ONE frame (2026-12-10: Ideogram replaced MiniMax H3 here; the owner preferred its light and looks in the side-by-side tests, docs/film-lab-screens/ideogram-vs-h3). Every number lives here, none in the code. The words sent are frame_edit_prompt.txt for a colour/light edit, or frame_edit_change_prompt.txt for a major edit (clothes, objects); {words} = what the person typed, {reference} = frame_edit_reference.txt when a reference picture is given. Measured: 25 s per edit with the model loaded, 42 s when it must load (RTX 4080 SUPER). The old MiniMax settings are kept, unused, in frame_edit_minimax_backup.json.",
  "settings": {
-  "model_type": "minimax_h3_image_pruned_int8_convrot",
+  "model_type": "ideogram4_6",
   "image_mode": 1,
   "video_prompt_type": "KI",
-  "num_inference_steps": 6,
-  "guidance_phases": 1,
-  "guidance_scale": 1.0,
-  "sample_solver": "euler",
+  "num_inference_steps": 12,
+  "guidance_scale": 0,
   "batch_size": 1,
+  "prompt_enhancer": "",
+  "multi_prompts_gen_type": "FG",
   "activated_loras": [],
-  "seed": 123456
+  "seed": 123456,
+  "custom_settings": {
+   "ideogram_mu": 1.25,
+   "ideogram_std": 2.25,
+   "ideogram_alpha": 0.25,
+   "ideogram_snapback": "0"
+  }
  },
  "resolutions": [
-  "2720x1536",
-  "2560x1600",
-  "2400x1792",
-  "2048x2048",
-  "1792x2400",
-  "1600x2560",
-  "1536x2720",
-  "3072x1312"
+  "2048x848",
+  "2048x1152",
+  "1920x1280",
+  "1664x1664",
+  "1280x1920",
+  "1152x2048",
+  "848x2048"
  ],
- "_resolutions": "The size asked for: the one whose shape is closest to the frame's (2720x1536 for a 16:9 frame, as in the AI tests). The model answers at its own size anyway (2752x1504 JPG for a 1280x704 frame); align brings it back.",
+ "_resolutions": "Ideogram sizes (multiples of 16, about 1.7-2.8 MP): the one whose shape is closest to the frame's. 2048x848 for a 2.4:1 frame took 25 s. align brings the answer back to the frame's own size.",
  "words_max": 1200,
  "needs_files": [
-  "ckpts/MiniMax-H3-Image-pruned_rank8_int8_convrot.safetensors",
-  "ckpts/minimax_h3_image/minimax_h3_image_vae_fp16.safetensors"
+  "ckpts/Ideogram4_6_Transformer_int8_convrot.safetensors",
+  "ckpts/Qwen3-VL-8B-Instruct/Qwen3-VL-8B-Instruct_int8_convrot.safetensors",
+  "ckpts/flux2_vae.safetensors"
  ],
  "align": {
   "_about": "Stretch the whole answer to the frame size (INTER_AREA), then refine with ECC (MOTION_AFFINE) on log gradient-magnitude pictures of the frame and the stretched edit, applied with WARP_INVERSE_MAP. If ECC fails or moves more than the limits, fallback_affine is used: the placement measured on all 5 H3 edits of the AI tests (scale x 0.997, y 1.010, shift x -0.3 px, y -3.25 px after the stretch, the same every time within 0.6 px). Residual after ECC: median 0.19-0.31 px, max 0.4-1.06 px.",
@@ -66,7 +72,12 @@
   "format": "png"
  },
  "words_rules": [
-  "Do not name a visible light source (candle, lamp, torch, window, fire): H3 then PAINTS one into the picture even when told not to. Write the light as a glow or a direction instead ('a soft warm amber glow on the figure', 'cold blue light from the left'). light_words.json does this to the person's words before they are sent.",
-  "Words describe colour and light only; the template already asks to keep every shape."
- ]
+  "Colour edits: do not name a visible light source (candle, lamp, torch, window, fire); write the light as a glow or a direction. light_words.json does this to the person's words before they are sent (a rule from the H3 tests, kept).",
+  "Major edits (clothes, objects): the person's words go to frame_edit_change_prompt.txt as they are, and the redo of the shot then uses Ripple's major settings (regrade.json major)."
+ ],
+ "snapback": {
+  "colour": "0",
+  "change": "1",
+  "_about": "Snapback copies the untouched pixels back from the frame. Off for colour and light (it would partly undo a change that touches the whole picture), on for a major edit (only the changed thing is new)."
+ }
 }

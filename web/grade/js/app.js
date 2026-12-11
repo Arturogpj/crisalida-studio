@@ -9,6 +9,7 @@ import { createTimeline } from './timeline.js';
 import { mountMyLooks } from './mylooks.js';
 import { createMattes, needsDepth } from './mattes.js';
 import { fetchMatte } from './ai.js';
+import { createAiLayers } from './ailayers.js';
 
 const $ = (id) => document.getElementById(id);
 const here = (path) => new URL(path, document.baseURI).href;
@@ -111,6 +112,17 @@ function call(name, ...args) {
 // Masks from files (mattes.js): the same prepareFrame feeds the screen here and Save video (save.js prepare), so they agree.
 store.mattes = createMattes({ fetchBundle: fetchMatte });
 const usesFiles = (L) => !!(L && ((L.things || []).some((t) => t.mask && (t.mask.type === 'ai' || t.mask.type === 'depth')) || (L.air && L.air.on && (L.air.fog > 0 || L.air.haze > 0)) || needsDepth(L)));
+// AI layers (ailayers.js): shots the AI redid, over the clip; the same prepare feeds the screen and Save video.
+// the redone shots live in Iris's own results folder: read them through Iris's file route (Morpho's may not read there)
+async function gradeFile(path) {
+  try {
+    const r = await fetch('../api/grade/file?path=' + encodeURIComponent(path), { cache: 'no-store' });
+    if (!r.ok) { let e = ''; try { const j = await r.json(); e = j.error || j.detail || ''; } catch (_) { /* */ } return { ok: false, error: e || "The AI's video could not be read." }; }
+    const name = String(path).split(/[\\/]/).pop() || 'ai.mp4';
+    return { ok: true, file: new File([await r.blob()], name, { type: r.headers.get('content-type') || 'video/mp4' }) };
+  } catch (e) { return { ok: false, error: 'The studio is not answering.' }; }
+}
+store.ai = createAiLayers(store, { clipFile: gradeFile, fileUrl: (p) => '../api/grade/file?path=' + encodeURIComponent(p), call });
 function syncMattes() { store.mattes.setProject(store.project, store.project && store.project.clip); }
 function syncPartLooks() { const map = {}; for (const it of store.looks()) map[it.id] = it.look; call('setPartLooks', map); }
 function syncShots() { call('setShots', (store.project && store.project.shots) || []); }   // a focus pull runs over its shot
@@ -119,10 +131,14 @@ function draw() {
   if (!store.engine || store.busy.export) return;
   if (!store.clip) { call('render', { frame: 0, still: true }); return; }
   const L = store.shown(), opts = { frame: store.frame, still: store.clip.kind === 'image' }, depthView = store.view.show === 'depth';
-  if (!usesFiles(L) && !depthView) { call('render', opts); return; }
-  // the masks of this frame first (decoded frames are kept, so this is quick while playing), then the picture
+  const aiHere = !opts.still && store.ai.active(store.frame);
+  if (!usesFiles(L) && !depthView && !aiHere) { call('render', opts); return; }
+  // the masks and AI layers of this frame first (decoded frames are kept, so this is quick while playing), then the picture
   const my = ++drawSeq;
-  const ready = store.mattes.prepareFrame(store.engine, L, store.frame, { playing: !!store.playing, depth: depthView }).catch((e) => console.warn('[grade] masks', e));
+  const ready = Promise.all([
+    usesFiles(L) || depthView ? store.mattes.prepareFrame(store.engine, L, store.frame, { playing: !!store.playing, depth: depthView }) : null,
+    aiHere ? store.ai.prepare(store.frame, { playing: !!store.playing }) : null,
+  ]).catch((e) => console.warn('[grade] masks / AI layers', e));
   Promise.race([ready, new Promise((r) => setTimeout(r, 120))]).then(() => {
     if (my !== drawSeq || store.busy.export) return;
     call('render', { frame: store.frame, still: opts.still });
@@ -360,7 +376,7 @@ function paintClipNote() {
 }
 
 // ---------- projects
-function setDirty(on) { dirty = !!on && !!store.clip; $('dirty').hidden = !dirty; }
+function setDirty(on) { dirty = !!on && !!store.clip; const d = $('dirty'); d.hidden = !dirty; d.title = 'Your work is kept automatically while you work and restored when you come back. This dot means the named project file is not written yet — press Save project (Ctrl+S).'; }
 function paintTitle() {
   const name = projectName || (store.clip ? stem(store.clip.name) : '') || 'Untitled';
   $('projectName').textContent = name;
@@ -393,6 +409,8 @@ async function openProjectObject(obj, name, modified) {
 async function showOpen() {
   const dlg = $('openDlg');
   $('openHub').hidden = !store.hub.ok;
+  const hubNote = $('openHubNote');
+  if (hubNote) { hubNote.hidden = store.hub.ok; hubNote.textContent = 'Your saved projects live in the studio on this computer, which is not answering right now. Start WanGP with the plugin on, or open a project file from this computer below.'; }
   if (store.hub.ok) {
     const list = $('projectList');
     list.innerHTML = '<li class="none">Reading your projects</li>';
@@ -421,6 +439,16 @@ $('clipFile').addEventListener('change', (e) => { const f = e.target.files[0]; e
 // A project is saved where the person says, the first time. After that, Save writes to that same file with no questions,
 // for that project only. Save as (Ctrl+Shift+S) asks again. A browser with no "Save as" window gets a name box and a download.
 let projectHandle = null;
+/** A human project name to suggest: the look's name, else the clip's name cleaned up (no take codes, seeds or (2)s). */
+function suggestProjectName() {
+  const lookName = store.current && store.current() && store.current().name;
+  if (lookName && !/^untitled/i.test(lookName)) return lookName;
+  const cleaned = stem(store.clip.name)
+    .replace(/[_\-]+/g, ' ').replace(/\(\d+\)/g, ' ').replace(/\bseed\d+\b/gi, ' ')
+    .replace(/\bp\d+v\d+t\d+\b/gi, ' ').replace(/\b\d{4}[- ]\d{2}[- ]\d{2}.*$/, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : 'My Iris look';
+}
 async function writeHandle(handle, body) { const w = await handle.createWritable(); await w.write(body); await w.close(); }
 async function saveProject(ask) {
   if (!store.clip) { toast('Open a clip first: a project is a clip and its look.'); return; }
@@ -431,7 +459,7 @@ async function saveProject(ask) {
   }
   if (window.showSaveFilePicker) {
     let handle = null;
-    try { handle = await window.showSaveFilePicker({ suggestedName: (projectName || stem(store.clip.name)) + ext(), types: [{ description: 'Project', accept: { 'application/json': [ext()] } }] }); }
+    try { handle = await window.showSaveFilePicker({ suggestedName: (projectName || suggestProjectName()) + ext(), types: [{ description: 'Project', accept: { 'application/json': [ext()] } }] }); }
     catch (e) { if (e && e.name === 'AbortError') return; handle = null; }
     if (handle) {
       try {
@@ -442,9 +470,9 @@ async function saveProject(ask) {
       } catch (e) { console.warn('[grade] save', e); toast('That place could not be written to. Pick another.', 'bad'); return; }
     }
   }
-  $('saveName').value = projectName || stem(store.clip.name);
+  $('saveName').value = projectName || suggestProjectName();
   $('saveExt').textContent = ext();
-  $('saveWhere').innerHTML = `This browser has no "Save as" window, so the <span class="mono">${esc(ext())}</span> file goes to your downloads folder.`;
+  $('saveWhere').innerHTML = `This browser will download the <span class="mono">${esc(ext())}</span> project file to your Downloads folder. Keep it with your projects — you can reopen it any time with <b>Open project</b> → “A project file from this computer”.`;
   $('saveDlg').showModal();
 }
 $('saveForm').addEventListener('submit', (e) => {
@@ -502,24 +530,42 @@ function autosave() {
   }, 300);
 }
 function showLast(text) { const el = $('emptyLast'); el.textContent = text || ''; el.hidden = !text; }
+// The page opens on its home (choose a clip, a project, or continue) — it never throws you into the last clip.
+// restoreLast only prepares the Continue button; opening anything is the user's click.
+let resumeData = null;
+async function resumeLast() {
+  if (!resumeData) return;
+  const {kind, opts} = resumeData;
+  if (kind === 'sample') await openClip('sample:' + resumeData.sample, opts);
+  else if (kind === 'path') { const ok = await openClip(resumeData.path, opts); if (ok) store.say('Back where you left off.'); }
+  else if (kind === 'file') { const ok = await openClip(resumeData.file, opts); if (ok) store.say('Back where you left off.'); }
+}
 async function restoreLast() {
   const kv = await hub.kvGet();
   const last = kv.ok && kv.data && kv.data.last;
   if (!last || !last.project || !last.project.source) return;
   const src = last.project.source, opts = { project: last.project, projectName: last.name || '', projectModified: last.modified || 0, frame: last.frame | 0, dirty: !!last.dirty };
-  if (src.sample) { await openClip('sample:' + src.sample, opts); return; }
-  if (src.path && store.hub.ok) { const ok = await openClip(src.path, opts); if (ok) store.say('Back where you left off.'); return; }
+  const offerContinue = (name) => {
+    const b = $('continueBtn');
+    if (!b) return;
+    b.textContent = `Continue: ${name}${last.dirty ? ' — unsaved changes kept' : ''}`;
+    b.hidden = false;
+  };
+  if (src.sample) { resumeData = {kind: 'sample', sample: src.sample, opts}; offerContinue(src.sample.replace(/^sample-/, '').replace(/\.[^.]+$/, '')); return; }
+  if (src.path && store.hub.ok) { resumeData = {kind: 'path', path: src.path, opts}; offerContinue(src.name || src.path.split(/[\\/]/).pop()); return; }
   if (src.name) {
     const kept = await lastFile();
     if (kept && kept.file && kept.name === src.name) {
       const f = kept.file instanceof File ? kept.file : new File([kept.file], kept.name, { type: kept.file.type || '' });
-      const ok = await openClip(f, opts); if (ok) { store.say('Back where you left off.'); return; }
+      resumeData = {kind: 'file', file: f, opts}; offerContinue(src.name); return;
     }
     pendingProject = { project: last.project, matchName: src.name, name: last.name || '', modified: last.modified || 0, dirty: !!last.dirty };
     projectName = last.name || ''; paintTitle();
-    showLast(`Last time you were working on ${src.name}. Open it again and its look comes back.`);
+    showLast(`Last time you were working on ${src.name}, but that clip file is not kept on this page. Open it again and its look comes back.`);
   }
 }
+$('continueBtn')?.addEventListener('click', () => resumeLast());
+$('emptyOpenProject')?.addEventListener('click', () => showOpen());
 
 // ---------- store actions the panels use
 store.openClip = (fileOrPath) => openClip(fileOrPath);
@@ -569,13 +615,15 @@ async function saveVideo() {
     const chk = await store.mattes.ensure(used);
     if (!chk.ok && !(await askMaskGuard(chk.failed))) return { ok: false, cancelled: true, error: 'Not saved: a mask is not loaded.' };
   }
+  if (!projectName) store.say('Tip: this look has no named project yet — Save project (top right) keeps these settings to reopen later. Your work is kept automatically meanwhile.');
   timeline.pause();
   saveAbort = new AbortController();
   store.setBusy('export', true, { progress: 0 });
-  paintSaving(true, 0, 'Starting');
+  paintSaving(true, 0, (clip.info && clip.info.hdr) ? 'Starting — you will choose where to save at the end, after the two passes' : 'Starting');
   let r;
   const hdrClip = !!(clip.info && clip.info.hdr === true), aiMod = hdrClip ? await optional('ai', './ai.js') : null;
-  const prepare = (i, look) => store.mattes.prepareFrame(store.engine, look, i);   // the masks of frame i, right before it is drawn
+  // the masks and AI layers of frame i, right before it is drawn
+  const prepare = (i, look) => Promise.all([store.mattes.prepareFrame(store.engine, look, i), store.ai.prepare(i, { exact: true })]);
   const hdrWay = hdrClip && aiMod && typeof aiMod.hdrFinish === 'function' && store.hub && store.hub.ok;
   try {
     if (hdrWay) {
@@ -725,7 +773,41 @@ function setShow(show) {
   paintShow();
 }
 store.setShow = (show) => setShow(show);
-store.on('maskjob', (d) => { if (d && d.key === 'depth') paintViewNote(); });
+let activeJobKey = null, activeJobText = '';
+function paintJobChip() {
+  const chip = $('jobChip'), txt = $('jobText');
+  if (!chip || !activeJobKey) { if (chip) chip.hidden = true; return; }
+  chip.hidden = false;
+  txt.textContent = activeJobText || (activeJobKey === 'depth' ? 'Working out distances in the background — fog, blur and By-distance parts use these. This can take a minute or two.'
+    : 'Following the part through the shot in the background.');
+}
+store.on('maskjob', (d) => {
+  if (!d) return;
+  if (d.key === 'depth') paintViewNote();
+  if (d.job) { activeJobKey = d.key; activeJobText = d.job.text ? d.job.text + ' — working in the background.' : ''; }
+  else if (activeJobKey === d.key) { activeJobKey = null; activeJobText = ''; }
+  paintJobChip();
+});
+$('jobStop')?.addEventListener('click', async () => {
+  if (!activeJobKey) return;
+  const J = await import('./panels/maskjobs.js'); J.stop(activeJobKey);
+});
+$('historyBtn')?.addEventListener('click', () => {
+  const list = $('historyList'), h = store.historyLabels ? store.historyLabels() : { undo: [], redo: [] };
+  const esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let html = '';
+  if (h.undo.length) html += `<li><button class="tb" type="button" data-jump="0">Before any changes — the picture as you opened it</button></li>`;
+  h.undo.forEach((label, i) => { html += `<li><button class="tb" type="button" data-jump="${i + 1}" ${i === h.undo.length - 1 ? 'aria-current="true"' : ''}>${i === h.undo.length - 1 ? '● ' : ''}${esc2(label)}</button></li>`; });
+  if (h.redo.length) {
+    html += '<li class="dlg-note" style="margin-top:10px">Done again:</li>';
+    h.redo.forEach((label, j) => { html += `<li><button class="tb" type="button" data-redo="${j + 1}" style="opacity:.55">${esc2(label)}</button></li>`; });
+  }
+  list.innerHTML = html || '<li class="dlg-note">Nothing yet. Everything you change will appear here.</li>';
+  list.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => { store.jumpHistory(Number(b.dataset.jump)); $('historyDlg').close(); }));
+  list.querySelectorAll('[data-redo]').forEach((b) => b.addEventListener('click', () => { store.jumpHistory(h.undo.length + Number(b.dataset.redo)); $('historyDlg').close(); }));
+  $('historyDlg').showModal();
+});
+$('statusPill')?.addEventListener('click', () => location.reload());
 store.on('project', () => { if (store.view.show === 'depth') paintViewNote(); });
 async function mountPanel(el, file, what) {
   try {
@@ -875,6 +957,7 @@ window.addEventListener('keydown', (e) => {
   const t = e.target;
   if (!store.clip || store.busy.export || document.querySelector('dialog[open]')) return;
   if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|file|color)$/i.test(t.type)))) return;
+  if (t && t.closest && t.closest('button')) return;   // Space presses a focused button; it must not also play/pause
   if (t && t.closest && t.closest('[data-modal]')) return;
   e.preventDefault(); e.stopPropagation(); spaceTook = true;
   if (!e.repeat) { if (t && t.tagName === 'SELECT') t.blur(); timeline.toggle(); }
@@ -886,6 +969,7 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || store.busy.export) return;
   if (ctrl && (k === 's' || k === 'S')) { e.preventDefault(); saveProject(e.shiftKey); return; }
   if (ctrl && (k === 'o' || k === 'O')) { e.preventDefault(); showOpen(); return; }
+  if (ctrl && k === 'Enter') { e.preventDefault(); saveVideo(); return; }
   // Space plays the clip also when a list (a select) has the focus: the lists of the Film step must not swallow it
   if (k === ' ' && !ctrl && !e.altKey && t && t.tagName === 'SELECT' && store.clip && !(t.closest && t.closest('[data-modal]'))) { e.preventDefault(); t.blur(); timeline.toggle(); return; }
   if (typing(t)) return;
@@ -894,7 +978,7 @@ document.addEventListener('keydown', (e) => {
   if (ctrl && (k === 'y' || k === 'Y')) { e.preventDefault(); store.redo(); return; }
   if (ctrl || e.altKey || inModal) return;   // a layer over the picture that acts like a dialog keeps its own keys
   const onSlider = t && (t.type === 'range' || t.getAttribute && t.getAttribute('role') === 'slider');
-  if (k === ' ') { if (!store.clip) return; e.preventDefault(); timeline.toggle(); return; }
+  if (k === ' ') { if (!store.clip) return; if (t && t.closest && t.closest('button')) return; e.preventDefault(); timeline.toggle(); return; }
   if ((k === 'ArrowLeft' || k === 'ArrowRight') && !onSlider && !(t && t.closest && t.closest('[role=tablist]'))) {
     if (!store.clip || store.clip.kind !== 'video') return;
     e.preventDefault(); timeline.step((k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); return;
@@ -921,13 +1005,15 @@ store.on('look', (d) => {
 // a look shown for a moment (the wall): on the picture only; never "not saved", never autosaved
 store.on('preview', () => { call('setLook', store.shown()); viewer.request(); });
 store.on('frame', () => { if (!store.playing) autosave(); });
-store.on('project', (d) => { syncMattes(); syncShots(); if (d && (d.mattes || d.looks)) { syncPartLooks(); viewer.request(); } if (!(d && (d.shots || d.replaced))) setDirty(true); autosave(); });
+// stopped playing: the AI layers stop too, on the exact frame
+store.on('play', (d) => { if (!(d && d.playing) && store.ai.list().length) store.ai.prepare(store.frame | 0, {}).then(() => store.requestRender()); });
+store.on('project', (d) => { store.ai.sync(); syncMattes(); syncShots(); if (d && (d.mattes || d.looks)) { syncPartLooks(); viewer.request(); } if (!(d && (d.shots || d.replaced))) setDirty(true); autosave(); });
 store.on('view', paintViewButtons);
 store.on('say', showSay);
 store.on('toast', (d) => toast(d.text, d.kind));
 store.on('undo', () => { const busy = !!store.busy.export; $('undoBtn').disabled = busy || !store.canUndo; $('redoBtn').disabled = busy || !store.canRedo; });
 store.on('source', () => { paintBottom(); paintViewButtons(); if (store.chooseLayer) store.chooseLayer(null); setShow('picture'); });
-window.addEventListener('beforeunload', (e) => { if (store.busy.export) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (store.busy.export || activeJobKey) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- boot
 async function boot() {
@@ -950,6 +1036,12 @@ async function boot() {
   if (state.tool.line) $('emptyLine').textContent = state.tool.line;
   paintTitle();
   paintClips();
+  const pill = $('statusPill');
+  if (pill) {
+    if (!state.ok) { pill.textContent = 'Studio not here'; pill.title = 'This page cannot reach the studio on this computer, so AI, masks and HDR saving are off — colour work still works and projects save as files you download. Start WanGP with the Crisálida Studio plugin on, then click to reload. From the website, allow local network access first.'; }
+    else if (!state.wangp) { pill.textContent = 'WanGP off'; pill.title = 'The studio pages are here but WanGP is not running, so renders and AI are off. Start WanGP, switch on the Crisálida Studio plugin, then click to reload.'; }
+    else { pill.textContent = 'Studio ✓'; pill.title = 'Connected to the studio on this computer. Click to reload.'; }
+  }
   if (!state.ok) store.say('The studio is not here: projects are saved as files on this computer.');
 
   const pl = await optional('pairlut', './pairlut.js');

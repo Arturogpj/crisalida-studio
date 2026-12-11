@@ -1,0 +1,1 @@
+Edit image 1: {words}. Keep everything else exactly the same: the same framing, poses, objects, light and texture.

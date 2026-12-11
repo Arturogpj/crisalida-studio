@@ -6,7 +6,7 @@ import { h, fill, currentLook, explainReady, ctl, stageWords, term, commit, setL
 import { bindSlider, createSlider } from "./slider.js";
 import { createWheel } from "./wheel.js";
 import { createCurve } from "./curve.js";
-import { PARAMS, STOCKS, FORMATS, BANDS, WHEELS, BAND_RANGE, neutral, diff } from "../look.js";
+import { PARAMS, STOCKS, PRINTS, FORMATS, BANDS, WHEELS, BAND_RANGE, neutral, diff } from "../look.js";
 
 // v3 keys: every person starts with only the first part open and the lines under the controls off
 const OPEN_KEY = "grade-expert-open-v3", LINES_KEY = "grade-expert-lines-v3";
@@ -132,10 +132,19 @@ export function mount(el, store, opt) {
     summaries(L);
   }
 
+  const PRINT_LINE = {
+    classic: "Iris's own cinema print, the one every look has used so far.",
+    "2383": "Kodak 2383, the print most films were shown on. Warm, amber highlights and rich colour. From Kodak's data sheet.",
+    "2393": "Kodak 2393 Premier, the print for premieres: deeper blacks and more punch. From Kodak's data sheet.",
+    "3513": "Fuji 3513DI, Fuji's cinema print: a heavier cyan dye, so less warm than Kodak. From Fuji's data sheet.",
+    "3521": "Fuji 3521XD, Fuji's high-density print: the deepest blacks. From Fuji's film manual, on 3513DI's dyes.",
+  };
   function filmStage(L) {
     const STOCK_FB = { "50D": "Made for daylight. Slow film: the finest grain, rich colour.", "250D": "Made for daylight. A little faster, a little more grain.",
       "200T": "Made for lamp light: warm lamps look normal, daylight looks blue. Fine grain.", "500T": "Made for lamp light: warm lamps look normal, daylight looks blue. Fast film, the most grain, for night and dark rooms.",
-      "500T_noremjet": "The same fast lamp-light film without its black backing, so bright lights get a strong red halo." };
+      "500T_noremjet": "The same fast lamp-light film without its black backing, so bright lights get a strong red halo.",
+      "eterna500": "Like Fuji's Eterna: soft contrast and quiet colour. Gentle on faces, open shadows.",
+      "doublex": "Like Kodak's Double-X: real black and white film. One silver layer sees every colour, with crisp, lively grain." };
     const stockLine = v => term(v) || STOCK_FB[v] || "";
     const fmtLine = v => { const f = FORMATS[v]; return f ? `${f[0]}: a frame ${f[1]} mm wide. ${term(f[0]) || (f[1] < 15 ? "Small film, big grain." : f[1] > 40 ? "Large film, very fine grain." : "")}` : ""; };
     const stockLabels = Object.fromEntries(STOCKS);
@@ -158,9 +167,14 @@ export function mount(el, store, opt) {
       h("p.pn-sub", { text: "Shooting and the lab" }),
       slider("film.stops", L), check("film.comp", L), push, slider("film.bleach", L),
       h("p.pn-sub", { text: "Printing" }),
+      choice("film.print", L, Object.fromEntries(PRINTS), v => PRINT_LINE[v] || ""),
       slider("film.pR", L), slider("film.pG", L), slider("film.pB", L), slider("film.dens", L),
       h("p.pn-sub", { text: "Grain, light and projection" }),
       slider("film.grain", L), slider("film.hal", L), slider("film.hi", L), slider("film.weave", L), slider("film.flicker", L),
+      h("p.pn-sub", { text: "Print wear: a print that has been projected" }),
+      slider("film.dust", L), slider("film.scratch", L), slider("film.hair", L),
+      h("p.pn-sub", { text: "Light that got in: the camera and the roll" }),
+      slider("film.leak", L), slider("film.flash", L),
     ];
   }
 

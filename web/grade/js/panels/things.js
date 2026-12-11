@@ -220,23 +220,74 @@ export function mount(el, store) {
     const eye = h("button.pn-eye", { type: "button", "aria-pressed": String(!before), "aria-label": before ? "Show the look of the whole shot" : "Hide the look of the whole shot (Before)",
       title: before ? "Show it" : "Hide it (B)", "data-help": "Hides the whole look to compare with the untouched picture, the same as Before (B).", "data-help-label": "Show or hide",
       on: { click: () => { if (store.setShow && store.view.show !== "picture") store.setShow("picture"); if (!store.setView) return; if (before) store.setView({ mode: prevMode || "wipe" }); else { prevMode = store.view.mode; store.setView({ mode: "before" }); } } } }, h("i"));
-    const nm = h("button.lc-name", { type: "button", "aria-current": cur ? "true" : null, "data-help": "The look of the whole shot: colour, film and effects. Click to change it on the right.", "data-help-label": "Whole shot",
-      on: { click: () => choose(null) } }, h("span.lc-n", { text: "Whole shot" }), h("span.lc-s", { text: [(item && item.name) || "", fx ? fx + " effect" + (fx > 1 ? "s" : "") : ""].filter(Boolean).join(", ") || "the shot's look" }));
-    return h("li.lc-row.base" + (cur ? ".cur" : "") + (before ? ".hid" : ""), eye, nm, h("span.lc-x.none", { "aria-hidden": "true" }));
+    const nm = h("button.lc-name", { type: "button", "aria-current": cur ? "true" : null, "data-help": "Your video as it was shot. Click it to grade the whole picture on the right.", "data-help-label": "Original video",
+      on: { click: () => choose(null) } }, h("span.lc-n", { text: "Original video" }));
+    return h("li.lc-row.base" + (cur ? ".cur" : ""), h("span.lc-x.none", { "aria-hidden": "true" }), nm, h("span.lc-x.none", { "aria-hidden": "true" }));
   }
+  // ---- AI layers (ailayers.js): under "Whole shot", over your clip. Click one to open its strength and where it shows.
+  let aiOpen = null;
+  const shotNo = a => { const S = (store.project && store.project.shots) || []; const i = S.findIndex(x => a.start < x.end && x.start < a.end); return i < 0 ? 1 : i + 1; };
+  const onShot = a => { const f = store.frame | 0; return f >= a.start && f < a.end; };
+  // owner, 11 Dec: the name is their own words; the line under it says what it is and when it was made
+  function aiMade(a) {
+    const t = parseInt(String(a.id || "").replace(/^ai-/, ""), 36);
+    const d = Number.isFinite(t) && t > 1.5e12 ? new Date(t) : null;
+    return d ? "made " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "AI edit";
+  }
+  const aiTitle = a => { const w = String(a.words || "").trim().replace(/\s+/g, " "); const n = w || String(a.name || "").replace(/^AI:\s*/, "");
+    return "AI edit" + (n ? ": " + n : ""); };
+  function aiRows(L) {
+    const A = store.ai ? store.ai.list() : [];
+    return A.slice().reverse().flatMap(a => {
+      const st = store.ai.state(a.id), here = onShot(a), open = aiOpen === a.id;
+      const sub = st === "loading" ? "loading the AI's video" : st !== "ok" ? st : !here ? `on shot ${shotNo(a)}` : a.mask ? (a.invert ? "everywhere but a part" : "only in a part") + (a.amount < 100 ? `, ${Math.round(a.amount)}%` : "") : a.amount < 100 ? `${Math.round(a.amount)}%` : aiMade(a);
+      const eye = h("button.pn-eye", { type: "button", "aria-pressed": String(!!a.on), "aria-label": (a.on ? "Hide " : "Show ") + a.name, title: a.on ? "Hide it: your original shows" : "Show it",
+        "data-help": "Shows or hides the AI's version. Hidden, your original clip shows. Nothing is lost.", "data-help-label": "Show or hide",
+        on: { click: e => { e.stopPropagation(); store.ai.update(a.id, { on: !a.on }); } } }, h("i"));
+      const nm = h("button.lc-name", { type: "button", title: a.words || a.name, "aria-expanded": String(open),
+        "data-help": "The AI's version of a shot, over your clip. Click to set how strong it is and where it shows.", "data-help-label": a.name,
+        on: { click: () => { aiOpen = open ? null : a.id; render(true); } } }, h("span.lc-n", { text: aiTitle(a) }), h("span.lc-s", { text: sub }));
+      const x = h("button.lc-x", { type: "button", "aria-label": "Remove " + a.name, title: "Remove it (the video stays in WanGP's outputs)",
+        "data-help": "Removes this AI layer. Your clip is untouched; the AI's video stays in WanGP's outputs.", "data-help-label": "Remove",
+        on: { click: e => { e.stopPropagation(); if (aiOpen === a.id) aiOpen = null; store.ai.remove(a.id); } } }, h("i"));
+      const row = h("li.lc-row.ai" + (a.on ? "" : ".hid") + (open ? ".cur" : ""), { "data-ai": a.id }, eye, nm, x);
+      if (!open) return [row];
+      // settings: strength, and where it shows
+      const amt = h("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(a.amount)), "aria-label": "Strength of " + a.name });
+      const amtV = h("b", { text: Math.round(a.amount) + "%" });
+      amt.addEventListener("input", () => { amtV.textContent = amt.value + "%"; store.ai.update(a.id, { amount: +amt.value }, { live: true }); });
+      amt.addEventListener("change", () => store.ai.update(a.id, { amount: +amt.value }));
+      const parts = (L.things || []).map((t, i) => [t.id, nameOf(t, i)]);
+      const where = h("select.pn-select", { "aria-label": "Where " + a.name + " shows" },
+        h("option", { value: "", text: "The whole frame" }),
+        ...parts.flatMap(([id, n]) => [h("option", { value: "in:" + id, text: "Only in " + n }), h("option", { value: "out:" + id, text: "Everywhere but " + n })]));
+      where.value = a.mask ? (a.invert ? "out:" : "in:") + a.mask : "";
+      where.addEventListener("change", () => { const v = where.value; store.ai.update(a.id, v ? { mask: v.slice(v.indexOf(":") + 1), invert: v.startsWith("out:") } : { mask: null, invert: false }); });
+      const go = !here ? h("button.pn-link", { type: "button", text: `Go to shot ${shotNo(a)}`, on: { click: () => store.setFrame && store.setFrame(a.start, { from: "ai" }) } }) : null;
+      const box = h("li.lc-aiset", { "data-ai-set": a.id },
+        h("label.lc-ai-l", h("span", { text: "Strength" }), amtV), amt,
+        h("label.lc-ai-l", h("span", { text: "Where it shows" })), where,
+        h("p.lc-ai-note", { text: parts.length ? "Add a part (+ Add, click a person or thing) to keep the AI's change only there." : "To keep the AI's change only on a person or thing, add it as a part first: + Add, click a person or thing." }),
+        a.words ? h("p.lc-ai-note", { text: "Asked: " + a.words }) : null, go);
+      return [row, box];
+    });
+  }
+
   let prevMode = "";
   function render(force) {
     const L = currentLook(store), T = L.things, has = !!store.clip;
     const s = [has, store.layer || "", T.map(t => [t.id, t.name, t.on, t.parent || "", t.behind || "", t.kind, t.look || "", t.mask ? t.mask.ref : "", store.mattes ? store.mattes.partState(t) : "", !!JOBS.jobOf("follow:" + t.id)].join(":")).join("|"),
       JOBS.shotHasDepth(store), !!JOBS.jobOf("depth"), clk ? clk.id : "", store.view && store.view.mode, (store.current && store.current() || {}).name, (L.fx || []).join(), L.air.fog > 0 || L.air.haze > 0,
-      (store.looks ? store.looks() : []).map(x => x.id + x.name).join()].join("#");
+      (store.looks ? store.looks() : []).map(x => x.id + x.name).join(),
+      store.ai ? JSON.stringify(store.ai.list().map(a => [a.id, a.name, a.on, a.amount, a.mask, a.invert, store.ai.state(a.id), (store.frame | 0) >= a.start && (store.frame | 0) < a.end])) : "", aiOpen || ""].join("#");
     addBtn.disabled = !has;
     empty.hidden = has; list.hidden = !has;
     if (renaming || drag) return;
     if (!force && s === sig) return;
     sig = s;
     const focusId = document.activeElement && list.contains(document.activeElement) ? (document.activeElement.closest(".lc-row") || {}).dataset : null;
-    fill(list, rowsOrder(T).map(([i, d]) => row(T[i], i, d, L)), baseRow(L));
+    const A = store.ai ? store.ai.list() : [];
+    fill(list, ...(A.length ? aiRows(L) : []), ...rowsOrder(T).map(([i, d]) => row(T[i], i, d, L)), baseRow(L));   // the AI layer covers the picture: it sits on top (owner, 11 Dec)
     if (focusId && focusId.id) { const b = list.querySelector(`.lc-row[data-id="${CSS.escape(focusId.id)}"] .lc-name`); if (b) b.focus(); }
     if (ovalFor && !T.some(t => t.id === ovalFor && t.shape)) setOval(null);
   }
@@ -247,7 +298,7 @@ export function mount(el, store) {
     const y0 = e.clientY, pid = e.pointerId, src = e.currentTarget;
     drag = { id: t.id, parent: t.parent || "", moved: false, li, line: null, at: -1 };
     const blocks = () => {   // the rows of this level, each with the rows inside it, top to bottom
-      const rows = [...list.querySelectorAll(".lc-row:not(.base)")], out = [];
+      const rows = [...list.querySelectorAll(".lc-row:not(.base):not(.ai):not(.clip)")], out = [];
       for (let k = 0; k < rows.length; k++) {
         const r = rows[k]; if ((r.dataset.parent || "") !== drag.parent) continue;
         const d = +getComputedStyle(r).getPropertyValue("--d") || 0; let e2 = k + 1;
@@ -581,6 +632,7 @@ export function mount(el, store) {
     offs.push(store.on("project", d => { if (!(d && d.mattes)) setOval(null); render(true); }));
     offs.push(store.on("source", () => { stopPick(); stopClick(true); setOval(null); menuOpen(false); render(true); }));
     offs.push(store.on("shot", () => render(false)));
+    offs.push(store.on("ai", () => render(true)));
     offs.push(store.on("mattes", () => render(false)));
     offs.push(store.on("view", () => render(false)));
     offs.push(store.on("layer", () => { if (ovalFor && ovalFor !== store.layer) setOval(null); render(false); }));

@@ -21,14 +21,3 @@ or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 
 The script helper asks Crisálida's server for short passages from screenwriting books. Only the craft topic is sent
 (subtext, structure and so on), or your question when no topic fits. Your script is never sent there.
-
-## Let your AI help you in the studio
-
-Claude Code, Gemini CLI, OpenCode, Antigravity or any AI that can run commands can work beside you in the tool you
-have open. Every command runs in your open page, so you see each change and can undo it.
-
-1. Open a tool (for example https://euterpe.crisalida.pictures) with WanGP running.
-2. Give your AI the folder `skill/crisalida-studio` from this plugin. It teaches it the commands and the rules
-   (look first, one change at a time, ask before any render).
-3. The command is `node "<WanGP>/app/plugins/crisalida-studio/cli/crisalida.mjs"` (Node 18 or newer).
-   Try `… status`, then `… score help`.

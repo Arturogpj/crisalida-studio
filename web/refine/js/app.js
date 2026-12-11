@@ -46,8 +46,99 @@ const multiShot = () => (state.source?.shots.length || 0) > 1;
 function markDirty() {
   state.dirty = true;
   $('dirty').hidden = false;
+  $('dirty').textContent = state.project.name ? 'unsaved changes — kept here for now' : 'not named yet — kept here for now';
+  updateNameBar();
+  scheduleHistory();
   rememberLast();
 }
+function updateNameBar() {
+  const bar = $('nameBar');
+  if (bar) bar.hidden = !(state.source && !state.project.name);
+}
+$('nameBarSave')?.addEventListener('click', () => save());
+
+// ---------- history: click a step to go back to it (linear, capped, this page only) ----------
+const HISTORY_MAX = 50;
+let historyStack = [], lastHistoryClip = null;       // [{label, snap}] oldest first; current point = historyIndex
+let historyIndex = -1, historyTimer = 0, restoringHistory = false;
+const snapNow = () => JSON.stringify({
+  clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, how: state.how,
+  ticked: state.source?.shots?.map((s) => !!s.ticked) || null,
+});
+function inferLabel(prev, cur) {
+  const a = JSON.parse(prev), b = JSON.parse(cur);
+  if (a.mode !== b.mode) return `Changed to ${MODE_NAMES[b.mode] || b.mode}`;
+  if (a.size !== b.size) return `Changed size to ${SIZE_NAMES[b.size] || b.size}`;
+  if (a.how !== b.how) return `Changed to ${HOW_NAMES[b.how] || b.how}`;
+  if (JSON.stringify(a.ticked) !== JSON.stringify(b.ticked)) return 'Changed which shots are ticked';
+  const ta = a.notes?.things || [], tb = b.notes?.things || [];
+  if (tb.length > ta.length) return 'Added a thing';
+  if (tb.length < ta.length) return 'Removed a thing';
+  if (JSON.stringify(a.notes?.squares) !== JSON.stringify(b.notes?.squares)) return 'Wrote square words';
+  if (JSON.stringify(ta.map((t) => t.keys)) !== JSON.stringify(tb.map((t) => t.keys))) return 'Moved a thing';
+  if (ta.some((t, i) => t.name !== tb[i]?.name || t.text !== tb[i]?.text || t.photo !== tb[i]?.photo)) return 'Edited a thing';
+  return 'Edited notes';
+}
+function scheduleHistory() {
+  if (restoringHistory || !state.clip || !state.notes) return;
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    const snap = snapNow();
+    const cur = historyStack[historyIndex];
+    if (cur?.snap === snap) return;
+    // a new edit after jumping back drops the steps after the jump point
+    historyStack = historyStack.slice(0, historyIndex + 1);
+    const label = cur ? inferLabel(cur.snap, snap) : 'Opened the clip';
+    const now = Date.now();
+    if (historyStack.length && now - (historyStack[historyStack.length - 1].at || 0) < 1500
+        && ['Edited notes', 'Wrote square words', 'Moved a thing', 'Edited a thing'].includes(label)) {
+      historyStack[historyStack.length - 1] = { label, snap, at: now };   // typing/dragging = one step
+    } else {
+      historyStack.push({ label, snap, at: now });
+      if (historyStack.length > HISTORY_MAX) historyStack.splice(0, historyStack.length - HISTORY_MAX);
+    }
+    historyIndex = historyStack.length - 1;
+    paintHistoryButtons();
+  }, 700);
+}
+function paintHistoryButtons() {
+  const u = $('undoBtn'), r = $('redoBtn');
+  if (u) u.disabled = historyIndex <= 0;
+  if (r) r.disabled = historyIndex >= historyStack.length - 1;
+}
+function applySnap(snap) {
+  const s = JSON.parse(snap);
+  restoringHistory = true;
+  try {
+    state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how;
+    if (Array.isArray(s.ticked) && state.source) s.ticked.forEach((t, i) => { if (state.source.shots[i]) state.source.shots[i].ticked = t; });
+    if (!selectedThing() && state.sel?.kind === 'thing') state.sel = null;
+    pushNotes(); renderDescribe(); renderQuality(); renderRender(); renderStrip(); renderSums(); stage.drawOverlay();
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
+  } finally { restoringHistory = false; }
+  paintHistoryButtons();
+}
+function jumpHistory(index) {
+  if (index < 0 || index >= historyStack.length || index === historyIndex) return;
+  historyIndex = index;
+  applySnap(historyStack[index].snap);
+  markDirtyLight();
+}
+function markDirtyLight() {   // undo/redo/jump: dirty, but do not record a new history step
+  state.dirty = true;
+  const d = $('dirty'); if (d) { d.hidden = false; d.textContent = state.project.name ? 'unsaved changes — kept here for now' : 'not named yet — kept here for now'; }
+}
+$('undoBtn')?.addEventListener('click', () => jumpHistory(historyIndex - 1));
+$('redoBtn')?.addEventListener('click', () => jumpHistory(historyIndex + 1));
+$('historyBtn')?.addEventListener('click', () => {
+  const list = $('historyList');
+  list.innerHTML = historyStack.length
+    ? historyStack.map((h, i) => `<li><button class="tb" type="button" data-hist="${i}" ${i === historyIndex ? 'aria-current="true"' : ''} style="${i > historyIndex ? 'opacity:.4' : ''}">${i === historyIndex ? '● ' : ''}${esc(h.label)}</button></li>`).join('')
+    : '<li class="dlg-note">Nothing yet. Your edits will appear here, newest at the bottom.</li>';
+  list.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => { jumpHistory(Number(b.dataset.hist)); $('historyDlg').close(); }));
+  $('historyDlg').showModal();
+});
+$('statusPill')?.addEventListener('click', () => location.reload());
 
 // ---------- the stage ----------
 const stage = initStage(state, {
@@ -230,6 +321,7 @@ async function openShot(index, { frame = null } = {}) {
   state.frames = data.frames;
   state.clipInfo = data.clip_info;
   state.notes = data.notes;
+  if (lastHistoryClip !== state.clip) { lastHistoryClip = state.clip; historyStack = []; historyIndex = -1; paintHistoryButtons(); scheduleHistory(); }
   state.frame = frame ?? Math.floor(data.frames / 2);
   if (state.sel?.kind === 'thing' && !state.notes.things.some((t) => t.id === state.sel.id)) state.sel = null;
   if (!state.sel && state.notes.things.length && state.mode !== 'hdr') state.sel = { kind: 'thing', id: state.notes.things[state.notes.things.length - 1].id };
@@ -615,7 +707,8 @@ function renderRender() {
       (running ? '<div class="row" style="margin-top:16px"><button class="cr-btn cr-btn--quiet stop" type="button" id="stopBtn">Stop</button></div>' : '') +
       (job.state === 'error' ? `<p class="err">${esc(job.error)}</p>` : '') +
       (['done', 'stopped'].includes(job.state) && job.message ? `<p class="done">${esc(job.message)}</p>` : '') +
-      (job.state === 'done' && job.result ? '<div class="row" style="margin-top:14px"><button class="tb" type="button" id="cmpBtn">Compare before and after</button></div>' : '') + '</div>';
+      (job.state === 'done' && job.result?.file ? `<p class="done">Saved as ${esc(job.result.file.split('/').pop().split('\\').pop())} in WanGP’s outputs folder.</p>` : '') +
+      (job.state === 'done' && job.result?.file ? `<div class="row" style="margin-top:14px"><button class="tb" type="button" id="cmpBtn">Compare before and after</button> <a class="tb" href="${esc(fileUrl(job.result.file))}" download>Download finished film</a></div>` : '') + '</div>';
   }
   // (the progress and Stop sit right under the button, so they are in view on a short window; the explanations come after)
   html += `<p class="hint-s" style="margin:14px 0 0">${hint}</p>`;
@@ -624,7 +717,7 @@ function renderRender() {
   if (kept.length) {
     html += '<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Recent results</span></div><ul class="results">' +
       kept.map((r, i) => `<li><span class="rn" title="${esc(r.file)}">${esc(r.file.split('/').pop().split('\\').pop())}</span><span class="rd">${ago(r.created * 1000)}</span>` +
-        `<button class="tb" type="button" data-result="${i}">Compare</button></li>`).join('') + '</ul></div>';
+        `<button class="tb" type="button" data-result="${i}">Compare</button><a class="tb" href="${esc(fileUrl(r.file))}" download>Download</a></li>`).join('') + '</ul></div>';
   }
   body.innerHTML = html;
   $('goBtn')?.addEventListener('click', startRender);
@@ -640,6 +733,11 @@ function renderRender() {
 let polling = 0;
 async function startRender() {
   if (!state.source) { toast('Put your video in step 1 first.'); return; }
+  if (!state.project.name) {
+    toast('Give this project a name first, so this work is easy to find again. Your notes are already kept automatically.');
+    save(true);
+    return;
+  }
   await saving;
   const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how }));
   if (!data) return null;
@@ -653,10 +751,19 @@ async function stopRender() {
   await attempt(() => post('stop', { id: state.job?.id }));
   poll();
 }
+let pollMisses = 0;
 function poll() {
   clearTimeout(polling);
+  pollMisses = 0;
   const tick = async () => {
     const data = await get(state.job ? `job/${state.job.id}` : 'job').catch(() => null);
+    if (!data) {
+      pollMisses += 1;
+      if (pollMisses === 20) toast('The studio stopped answering while checking the render. The render may still be running in WanGP — press Stop to check again, or reload this page.', true);
+      polling = setTimeout(tick, 1500);
+      return;
+    }
+    pollMisses = 0;
     if (data?.job) {
       const was = state.job?.state;
       state.job = data.job;
@@ -723,6 +830,7 @@ const ext = () => state.brand?.tools?.refine?.ext || '.morpho';
 function setProjectName(name) {
   state.project.name = name;
   $('projectName').textContent = name || 'Untitled';
+  updateNameBar();
   document.title = `${name ? name + ' · ' : ''}${state.brand?.tools?.refine?.name || 'Morpho'} · ${state.brand?.tools?.refine?.role || 'Refine'}`;
 }
 async function openDialog() {
@@ -773,6 +881,7 @@ async function save(askName = false) {
   if (!state.project.name || askName) {
     $('saveName').value = state.project.name || state.source.name.replace(/\.[^.]+$/, '');
     $('saveExt').textContent = ext();
+    hubJSON('GET', 'files/refine').then((d) => { const el = $('saveDir'); if (el && d?.dir) el.textContent = `Folder: ${d.dir}`; }).catch(() => {});
     $('saveDlg').showModal();
     $('saveName').select();
     return;
@@ -793,6 +902,7 @@ async function save(askName = false) {
   state.project.modified = done.modified || Date.now();
   state.dirty = false;
   $('dirty').hidden = true;
+  $('projectName').title = `Saved as a project file at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   rememberLast();
   toast(`Saved as ${name}.`);
 }
@@ -835,6 +945,7 @@ document.addEventListener('keydown', (event) => {
   if (mod && event.key.toLowerCase() === 's') { event.preventDefault(); save(event.shiftKey); return; }
   if (mod && event.key.toLowerCase() === 'o') { event.preventDefault(); openDialog(); return; }
   if (mod && event.key === 'Enter') { event.preventDefault(); startRender(); return; }
+  if (mod && event.key.toLowerCase() === 'z' && !typing) { event.preventDefault(); jumpHistory(historyIndex + (event.shiftKey ? 1 : -1)); return; }
   if (document.querySelector('dialog[open]')) return;
   if (event.altKey && /^[1-5]$/.test(event.key)) { event.preventDefault(); openStep(Number(event.key)); document.querySelector(`.step[data-step="${event.key}"] .step-head`).focus(); return; }
   if (typing || mod || event.altKey) return;
@@ -889,7 +1000,19 @@ async function boot() {
   state.status = status;
   state.preview = !!status?.preview;
   $('previewTag').hidden = !state.preview;
-  if (status && !status.ok) toast(status.detail, true);
+  const pill = $('statusPill');
+  if (!status) {
+    pill.textContent = 'Studio not answering';
+    pill.title = 'This page cannot reach the studio on this computer. Start WanGP with the Crisálida Studio plugin switched on, then click here to reload. If you opened this page from the website, allow local network access in your browser first.';
+    toast('The studio is not answering. Start WanGP on this computer, then reload this page.', true);
+  } else if (!status.ok || state.preview) {
+    pill.textContent = state.preview ? 'Preview — WanGP off' : 'WanGP not ready';
+    pill.title = `${status.detail || 'WanGP is not ready.'} Start WanGP → switch on the Crisálida Studio plugin → restart WanGP if you just switched it on. Click here to reload.`;
+    if (status.detail) toast(status.detail, true);
+  } else {
+    pill.textContent = 'Studio ✓';
+    pill.title = 'Connected to the studio on this computer. Click to reload.';
+  }
   state.settings = settings;
   renderQuality();
   get('known').then((d) => { state.known = d.things || []; }).catch(() => {});

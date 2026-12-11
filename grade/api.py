@@ -2,7 +2,10 @@
 
     GET  status                                   {ok, detail, version, wangp, frame_edit, regrade, busy, job, template, light_words}
     POST upload?name=           raw body       -> {path, name}            kept in <data>/grade/uploads
-    POST frame-edit  {image, words, reference?, seed?}       -> {id}      image / reference: paths returned by upload
+    POST frame-edit  {image, words, references?, caption?, seed?, major?}  -> {id}   image / references: paths returned by upload
+                     (at most 3 references, image 2..4; "reference" alone still works). caption: a finished Ideogram
+                     {"instruction_caption": ...} JSON text, sent as it is instead of the words inside the template.
+    GET  caption-guide                         -> {text}   Ideogram's own guide for turning words into a caption
     POST regrade     {source, start, frames, still, words?, height?}  -> {id}      source: an upload or a hub clip; still: an upload
     GET  job/{id}                              -> {id, kind, state, stage, progress, message, note, result, error, seconds}
     POST stop  {id}                            -> {stopping, job}
@@ -98,6 +101,7 @@ def get_status():
     running = current()
     return dict(status(), busy=running is not None, job=running["id"] if running else None,
                 template=store.text("frame_edit_prompt.txt"), reference_template=store.text("frame_edit_reference.txt"),
+                change_template=store.text("frame_edit_change_prompt.txt"),
                 light_words=store.light_rules())
 
 
@@ -162,9 +166,40 @@ def frame_edit(body: dict = Body(...)):
     preset = store.preset("frame_edit")
     request = {"image": str(store.our_picture(body.get("image"), "frame")),
                "words": _words(body.get("words"), int(preset["words_max"])),
-               "reference": str(store.our_picture(body["reference"], "reference picture")) if body.get("reference") else None,
-               "seed": _int(body["seed"], "The seed", 0, 2 ** 31 - 1) if body.get("seed") not in (None, "") else None}
+               "references": _references(body),
+               "caption": _caption(body.get("caption")),
+               "seed": _int(body["seed"], "The seed", 0, 2 ** 31 - 1) if body.get("seed") not in (None, "") else None,
+               "major": body.get("major") is True}
     return {"id": start("frame-edit", request)["id"]}
+
+
+def _references(body: dict) -> list[str]:
+    given = body.get("references")
+    if given is None:
+        given = [body["reference"]] if body.get("reference") else []
+    if not isinstance(given, list) or len(given) > 3:
+        raise ValueError("Give at most three reference pictures.")
+    return [str(store.our_picture(r, "reference picture")) for r in given if r]
+
+
+def _caption(text) -> str | None:
+    """A finished caption from the words helper: a JSON object with an instruction_caption inside."""
+    if text in (None, ""):
+        return None
+    import json
+    try:
+        data = json.loads(str(text))
+    except ValueError:
+        raise ValueError("The detailed version of the words is not readable. Make it again.")
+    if not isinstance(data, dict) or not isinstance(data.get("instruction_caption"), dict) or len(str(text)) > 20000:
+        raise ValueError("The detailed version of the words is not readable. Make it again.")
+    return json.dumps(data, ensure_ascii=False)
+
+
+@router.get("/caption-guide")
+@plain
+def caption_guide():
+    return {"text": store.caption_guide()}
 
 
 @router.post("/regrade")
@@ -178,7 +213,8 @@ def regrade(body: dict = Body(...)):
                "start": _int(body.get("start", 0), "The first frame of the shot"),
                "frames": _int(body.get("frames"), "The length of the shot", 2, 10 ** 6),
                "still": str(store.our_picture(body.get("still"), "edited frame")),
-               "words": _words(body.get("words"), 1200, required=False)}
+               "words": _words(body.get("words"), 1200, required=False),
+               "major": body.get("major") is True}
     if body.get("height") not in (None, "", 0):
         request["height"] = _int(body.get("height"), "The size of the redo", 240, 1088)
     if request["frames"] > int(preset["frames"]["max"]):

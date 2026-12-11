@@ -1,0 +1,72 @@
+{
+ "_about": "One MiniMax H3 image edit of ONE frame, colour and light only. Every number of the frame edit lives here, none in the code. The words sent to the AI are frame_edit_prompt.txt ({words} = what the person typed, {reference} = frame_edit_reference.txt when a reference picture is given, else nothing). First numbers from the AI-TESTS report of 2026-12-07 (pigeon clip 1280x704: 27-28 s per edit with the model loaded, 49 s when it must load).",
+ "settings": {
+  "model_type": "minimax_h3_image_pruned_int8_convrot",
+  "image_mode": 1,
+  "video_prompt_type": "KI",
+  "num_inference_steps": 6,
+  "guidance_phases": 1,
+  "guidance_scale": 1.0,
+  "sample_solver": "euler",
+  "batch_size": 1,
+  "activated_loras": [],
+  "seed": 123456
+ },
+ "resolutions": [
+  "2720x1536",
+  "2560x1600",
+  "2400x1792",
+  "2048x2048",
+  "1792x2400",
+  "1600x2560",
+  "1536x2720",
+  "3072x1312"
+ ],
+ "_resolutions": "The size asked for: the one whose shape is closest to the frame's (2720x1536 for a 16:9 frame, as in the AI tests). The model answers at its own size anyway (2752x1504 JPG for a 1280x704 frame); align brings it back.",
+ "words_max": 1200,
+ "needs_files": [
+  "ckpts/MiniMax-H3-Image-pruned_rank8_int8_convrot.safetensors",
+  "ckpts/minimax_h3_image/minimax_h3_image_vae_fp16.safetensors"
+ ],
+ "align": {
+  "_about": "Stretch the whole answer to the frame size (INTER_AREA), then refine with ECC (MOTION_AFFINE) on log gradient-magnitude pictures of the frame and the stretched edit, applied with WARP_INVERSE_MAP. If ECC fails or moves more than the limits, fallback_affine is used: the placement measured on all 5 H3 edits of the AI tests (scale x 0.997, y 1.010, shift x -0.3 px, y -3.25 px after the stretch, the same every time within 0.6 px). Residual after ECC: median 0.19-0.31 px, max 0.4-1.06 px.",
+  "work_width": 640,
+  "ecc_iterations": 200,
+  "ecc_epsilon": 1e-05,
+  "ecc_min_score": 0.35,
+  "max_scale_change": 0.06,
+  "max_shift_share": 0.04,
+  "max_shear": 0.02,
+  "fallback_affine": [
+   [
+    0.997,
+    0.0,
+    -0.3
+   ],
+   [
+    0.0,
+    1.01,
+    -3.25
+   ]
+  ],
+  "fallback_affine_for_size": [
+   1280,
+   704
+  ],
+  "_fallback": "fallback_affine is in pixels of fallback_affine_for_size; its shift is scaled to the frame's own size.",
+  "measured_affine_after_stretch": {
+   "scale_x": 0.997,
+   "scale_y": 1.01,
+   "shift_x_px": -0.3,
+   "shift_y_px": -3.25,
+   "formula": "aligned(x,y) = stretched(0.997*x - 0.3, 1.010*y - 3.25)"
+  }
+ },
+ "result": {
+  "format": "png"
+ },
+ "words_rules": [
+  "Do not name a visible light source (candle, lamp, torch, window, fire): H3 then PAINTS one into the picture even when told not to. Write the light as a glow or a direction instead ('a soft warm amber glow on the figure', 'cold blue light from the left'). light_words.json does this to the person's words before they are sent.",
+  "Words describe colour and light only; the template already asks to keep every shape."
+ ]
+}

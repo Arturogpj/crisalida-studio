@@ -10,7 +10,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--cr-black); color: var(--cr-ivory); font: 300 var(--g-fs-body)/1.55 var(--cr-ui); -webkit-font-smoothing: antialiased; overflow: hidden; min-width: 1180px; }
+body { background: var(--cr-black); color: var(--cr-ivory); font: 300 var(--g-fs-body)/1.55 var(--cr-ui); -webkit-font-smoothing: antialiased; overflow: hidden; min-width: 980px; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
@@ -90,7 +90,11 @@ body:not(.has-clip) .stage canvas, body:not(.has-clip) .stage .hit { visibility:
 /* the wipe line: 1 px of gold, a 28 px invisible grip, grabbed at any zoom */
 .wipe { position: absolute; left: 0; top: 0; width: 1px; height: 100px; margin-left: -.5px; background: var(--cr-gold); z-index: 3; cursor: ew-resize; touch-action: none; will-change: transform; }
 .wipe::before { content: ''; position: absolute; left: -14px; right: -14px; top: 0; bottom: 0; }
-.wipe::after { content: ''; position: absolute; left: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--cr-gold); opacity: 0; transition: opacity .2s ease; }
+.wipe::after { content: ''; position: absolute; left: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--cr-gold); opacity: .45; transition: opacity .2s ease; }
+.jobchip { display: flex; align-items: center; gap: 14px; padding: 6px 2px; color: var(--cr-ivory-2); font-size: var(--g-fs-small); }
+.jobchip[hidden] { display: none; }
+.top-fly-label { font: 400 var(--g-fs-label)/1 var(--cr-ui); letter-spacing: .24em; text-transform: uppercase; color: var(--cr-ivory-3); padding: 10px 4px; flex: none; }
+.top-fly-label:hover { color: var(--cr-gold); }
 .wipe:hover::after, .stage.wiping .wipe::after, .wipe:focus-visible::after { opacity: 1; }
 .wipe:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--cr-gold-hi); }
 .ptag { position: absolute; z-index: 2; font: 400 var(--g-fs-label)/1 var(--cr-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--cr-ivory); text-shadow: 0 0 4px #000, 0 0 10px #000; pointer-events: none; opacity: .85; }

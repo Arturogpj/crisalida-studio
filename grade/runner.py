@@ -1,4 +1,4 @@
-"""The grade tool's AI jobs: one frame edit (MiniMax H3 image) or one shot re-rendered from its edited first frame (LTX + Ripple).
+"""The grade tool's AI jobs: one frame edit (Ideogram 4.6) or one shot re-rendered from its edited first frame (LTX + Ripple).
 
 Jobs run in a thread and join WanGP's own queue in-process, exactly as Morpho's refine/runner.py does: the same WanGPSession
 object (Morpho's, when Morpho is loaded), the same own_renders counter around each submit, the same progress callbacks and the
@@ -21,6 +21,9 @@ from . import masks, mattes, media, store
 KINDS = ("frame-edit", "regrade", "hdr-finish", "mask-click", "mask-follow", "depth")
 _lock = threading.RLock()
 _jobs: dict[str, dict] = {}
+_turn = threading.Lock()   # the graphics card does one AI job at a time: a new job waits its turn instead of being refused
+_WHAT = {"frame-edit": "the preview", "regrade": "the redo of a shot", "hdr-finish": "the HDR finish", "mask-click": "finding a part",
+         "mask-follow": "following a part through the shot", "depth": "working out distances"}
 _live = {"api_session": None}   # WanGP's own session, handed over by grade.session(host, api_session)
 
 NO_WANGP = "The AI models run inside WanGP, and WanGP is not running here, so nothing was rendered."
@@ -65,6 +68,9 @@ def stop(job_id=None):
             return False
         record["_stop"] = True
         record["stage"] = "Stopping"
+        if record["state"] == "queued" and record.get("_job") is None and record.get("_proc") is None:   # still waiting its turn: gone at once
+            record.update(state="cancelled", stage="Stopped", message="Stopped. Nothing was changed.", finished=time.time(), seconds=0.0)
+            return True
         active, process = record.get("_job"), record.get("_proc")
     if active is not None and not getattr(active, "done", True):
         try:
@@ -91,13 +97,14 @@ def start(kind: str, request: dict) -> dict:
                 running["_version"] = running.get("_version", 0) + 1
                 return _public(running)
             running = None                     # that one is just finishing: this click gets its own job, which waits its turn
-        if running is not None:
-            raise GradeError("The AI is already working on one job for this page. Wait for it to finish, or stop it.")
+        waiting_for = _WHAT.get(running["kind"], "another job") if running is not None else ""
         if morpho_busy():
             raise GradeError("Morpho is rendering right now, and the graphics card does one thing at a time. Try again when it has finished.")
         record = {"id": uuid.uuid4().hex[:10], "kind": kind, "state": "queued", "stage": "Waiting", "progress": 0.0, "message": "",
                   "note": "", "result": None, "error": None, "started": time.time(), "finished": None, "seconds": None,
                   "_stop": False, "_job": None, "_proc": None, "_request": request, "_version": 0, "_taking": True}
+        if waiting_for:   # owner, 11 Dec: "no button to stop" -> it waits its turn and says for what
+            record["stage"] = record["message"] = f"Waiting for the AI to finish {waiting_for} first"
         _jobs[record["id"]] = record
         while len(_jobs) > 30:
             _jobs.pop(next(iter(_jobs)))
@@ -106,6 +113,14 @@ def start(kind: str, request: dict) -> dict:
 
 
 def _run(record):
+    with _turn:
+        if record["_stop"]:
+            record.update(state="cancelled", stage="Stopped", message="Stopped. Nothing was changed.", finished=time.time(), seconds=0.0)
+            return
+        _run_now(record)
+
+
+def _run_now(record):
     record["state"] = "running"
     folder = store.JOBS / record["id"]
     try:
@@ -248,12 +263,17 @@ def _frame_edit(record, request, folder):
     still = folder / "frame.png"
     media.write_png(frame, still)                     # a clean PNG copy: the page may have sent any picture type
     refs = [str(still).replace("\\", "/")]
-    if request.get("reference"):
-        reference = folder / "reference.png"
-        media.write_png(media.read_picture(request["reference"]), reference)
+    given = request.get("references") or ([request["reference"]] if request.get("reference") else [])
+    for n, path in enumerate(given[:3], start=2):
+        reference = folder / f"reference{n}.png"
+        media.write_png(media.read_picture(path), reference)
         refs.append(str(reference).replace("\\", "/"))
     settings = dict(preset["settings"])
-    settings.update(prompt=store.edit_words(request["words"], reference=len(refs) > 1), image_refs=refs,
+    major = bool(request.get("major"))
+    snap = (preset.get("snapback") or {}).get("change" if major else "colour")
+    if snap is not None and isinstance(settings.get("custom_settings"), dict):
+        settings["custom_settings"] = dict(settings["custom_settings"], ideogram_snapback=str(snap))
+    settings.update(prompt=request.get("caption") or store.edit_words(request["words"], reference=len(refs) - 1, major=major), image_refs=refs,
                     resolution=media.nearest_resolution(width, height, preset["resolutions"]))
     if request.get("seed") is not None:
         settings["seed"] = int(request["seed"])
@@ -324,7 +344,10 @@ def _regrade(record, request, folder):
     settings.update(resolution=f"{size[0]}x{size[1]}", video_length=plan["render"], video_guide=str(guide).replace("\\", "/"))
     if abs(info["fps"] - float(preset["fps_model"])) > 0.01:
         settings["force_fps"] = preset["force_fps_other"]
-    if preset.get("prompt_add_words") and str(request.get("words") or "").strip():
+    major = preset.get("major") if request.get("major") else None
+    if major:  # clothes or objects changed in the first frame: Ripple needs more strength and the words (regrade.json major)
+        settings["loras_multipliers"] = str(major.get("loras_multipliers") or settings.get("loras_multipliers"))
+    if (preset.get("prompt_add_words") or (major and major.get("add_words"))) and str(request.get("words") or "").strip():
         settings["prompt"] = f"{settings['prompt']} {str(request['words']).strip()}"
     if not paths.INSIDE_WANGP:
         record["guide"] = built["path"].replace("\\", "/")

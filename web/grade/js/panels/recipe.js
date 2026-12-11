@@ -24,6 +24,8 @@ export const LISTS = [
     { t: "Kodak 200T", line: "For lamp light. Lamps look normal, daylight looks blue. Fine grain.", set: { "film.stock": "200T" } },
     { t: "Kodak 500T", line: "For lamp light, fast. The most grain. Night and dark rooms. Many films use it for everything.", set: { "film.stock": "500T" } },
     { t: "Kodak 500T, no backing", line: "The same night film without its black backing: a strong red glow around bright lights.", set: { "film.stock": "500T_noremjet" } },
+    { t: "Eterna 500", line: "Like Fuji's Eterna: soft contrast, quiet colour, open shadows. Gentle and cinematic.", set: { "film.stock": "eterna500" } },
+    { t: "Double-X", line: "Like Kodak's Double-X: real black and white film with crisp grain.", set: { "film.stock": "doublex" } },
   ] },
   { id: "lens", tab: "film", title: "Lens", line: "What the glass does to the light.", options: [
     { t: "Modern and sharp", line: "Nothing added. Clean edges, no glow.", set: lensSet(0, 0, 0, 0, 0, 0) },

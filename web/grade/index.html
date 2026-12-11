@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grade</title>
+<title>Iris · Grade</title>
 <link rel="icon" href="../shared/img/mark.svg">
 <link rel="stylesheet" href="../shared/crisalida.css">
 <link rel="stylesheet" href="./grade.css">
@@ -19,7 +19,7 @@
 <div class="cr-grain" aria-hidden="true"></div>
 
 <header class="top">
-  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a>
+  <a class="cr-fly top-fly" href="../index.html" aria-label="Back to the studio"><i class="l"></i><i class="r"></i></a><a class="top-fly-label" href="../index.html">Studio</a>
   <div class="mark">
     <span class="word" id="wordmark"></span>
     <span class="cr-cap role" id="role">Grade</span>
@@ -28,10 +28,12 @@
   <span class="project" id="projectName" title="Project">Untitled</span>
   <span class="dirty" id="dirty" hidden>not saved</span>
   <nav class="actions" aria-label="Project">
+    <button class="tb" type="button" id="statusPill" title="Studio connection">Studio …</button>
     <button class="tb" type="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
     <button class="tb" type="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+    <button class="tb" type="button" id="historyBtn" title="See everything you did and jump back to any step">History</button>
     <span class="rule" aria-hidden="true"></span>
-    <button class="tb" type="button" id="openBtn" title="Open a project, a clip or a picture (Ctrl+O)">Open</button>
+    <button class="tb" type="button" id="openBtn" title="Open a saved project (its look goes onto its clip), or a clip or picture (Ctrl+O)">Open project</button>
     <button class="tb" type="button" id="saveBtn" title="Save the project (Ctrl+S)">Save project</button>
     <crisalida-help tool="grade" inline size="36"></crisalida-help>
   </nav>
@@ -60,6 +62,10 @@
       </div>
       <p class="say" id="sayLine" aria-live="polite"></p>
     </div>
+    <div class="jobchip" id="jobChip" hidden>
+      <span id="jobText" role="status"></span>
+      <button class="tb small" type="button" id="jobStop">Stop</button>
+    </div>
 
     <div class="picrow">
     <div class="stage" id="stage">
@@ -78,6 +84,10 @@
           <h1 class="cr-display empty-title" id="emptyTitle"></h1>
           <p class="empty-line" id="emptyLine">Give your clip the look of a film you love, then change anything you like.</p>
           <button class="cr-btn" type="button" id="emptyChoose">Open a clip or a picture</button>
+          <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="cr-btn" type="button" id="continueBtn" hidden>Continue</button>
+            <button class="tb" type="button" id="emptyOpenProject" title="Saved projects, each with its clip's look">Open a project</button>
+          </div>
           <p class="empty-note">or drop one anywhere on this page</p>
           <p class="empty-last" id="emptyLast" hidden></p>
         </div>
@@ -174,7 +184,9 @@
 
 <dialog class="dlg" id="openDlg" aria-label="Open">
   <form method="dialog">
-    <p class="cr-cap dlg-title">Open</p>
+    <p class="cr-cap dlg-title">Open a project</p>
+    <p class="dlg-note">A project saves the look for a clip. Open one and its look goes onto its clip. You can also open a new clip or picture here.</p>
+    <p class="dlg-note" id="openHubNote" hidden></p>
     <div id="openHub">
       <p class="dlg-sub cr-cap">Your projects</p>
       <ul class="projects" id="projectList"></ul>
@@ -193,12 +205,22 @@
 <dialog class="dlg" id="saveDlg" aria-label="Save the project">
   <form method="dialog" id="saveForm">
     <p class="cr-cap dlg-title">Save the project</p>
-    <label class="field"><span class="cr-cap">Name</span><input id="saveName" autocomplete="off" spellcheck="false" required></label>
+    <label class="field"><span class="cr-cap">Project name</span><input id="saveName" autocomplete="off" spellcheck="false" required></label>
+    <p class="dlg-note">A project saves this look's settings for this clip — the clip itself is not copied. Reopen it any time with <b>Open project</b>. Your work is also kept automatically while you work, so nothing is lost before you save.</p>
     <p class="dlg-note" id="saveWhere">Saved as a <span class="mono" id="saveExt">.grade</span> file in your projects folder.</p>
     <div class="dlg-row">
       <button class="cr-btn" value="save" id="saveGo">Save</button>
       <button class="tb" value="cancel" formnovalidate>Cancel</button>
     </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="historyDlg" aria-label="History">
+  <form method="dialog">
+    <p class="cr-cap dlg-title">History — click a step to go back to it</p>
+    <p class="dlg-note">The first line is the picture before any changes. The newest step is at the bottom (●). Steps you have undone are listed under “Done again”. Making a new change drops the undone steps. Your work is also kept automatically while you work.</p>
+    <ul class="projects" id="historyList"></ul>
+    <div class="dlg-row"><button class="tb" value="cancel">Close</button></div>
   </form>
 </dialog>
 

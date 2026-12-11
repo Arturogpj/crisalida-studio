@@ -1,1 +1,1 @@
- <Picture 2> only shows the colours and light to aim for: take its palette, contrast and mood, never its content.
+ Match the colours and light of image 2: take only its palette, contrast and mood, never its content.

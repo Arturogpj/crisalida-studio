@@ -1,16 +1,15 @@
 // panels/match.js: the AI tab (its id stays "match"). Top to bottom:
-//  A  Repaint with the AI       -> ai.editFrame (MiniMax H3 inside WanGP) repaints the frame on screen, either into the picked
-//                                  look (its ready "ai" words from looks.js, which the person may edit) or into the person's
-//                                  own words. Then the result goes through B2: a colour table on every frame at once, a plain
-//                                  verdict, and ONLY when the table follows badly (the light itself moved) the AI redraw of
-//                                  the shot (Ripple), with its real cost. The words sent are shown, after the light-word rule.
-//                                  Off, with one plain line, when WanGP is not reachable; the words can still be read and edited.
+//  A  Change this shot with AI -> three steps (owner, 10 Dec). 1 Describe: words, up to three references, Improve prompt
+//                                  (the studio's AI writes Ideogram's caption). 2 Preview: ai.editFrame (Ideogram 4.6 in
+//                                  WanGP) on the shot's first frame, next to the original; Try again / Use this. 3 Apply to
+//                                  shot: the Ripple redo (regradeClip, always the edit setting). No colour-only switch.
+//  Under "More" (one layer behind):
 //  B1 a picture they have        -> match.analyse + matchLook (ordinary settings they can then change)
 //  B2 one frame edited anywhere  -> pairlut.fitPairLut -> a colour table laid on every frame. The decision is pairlut's
 //                                  `follows` / `quality` (how much of the edit the table leaves over), not changedShape.
 //  C  colour tables              -> open a .cube, save this look's colours as one.
 // The "Go further with the AI" button on a picked look (panels/looks.js) selects this tab and fires
-// window "grade:ai-look" { id, title, words }: the AI block then switches to "In the look I picked" with those words.
+// window "grade:ai-look" { id, title, words }: those words go in the Describe box.
 // The heavy sums (match: up to 1.6 s, pairlut: 0.7 s, 2 s on flat graphics) run in a module worker made from a Blob, so the
 // page never freezes; if the browser cannot make that worker they run here, after the "working" line has been painted.
 import { h, fill, mod, currentLook, edit, decodePicture, pixels, download, dropArea } from "./ui.js";
@@ -100,89 +99,150 @@ export function mount(el, store) {
   const offLine = () => status && status.wangp ? ((status.detail || "") + " So this is off.").trim() : OFF_LINE;
 
   // =====================================================================================================
-  // A. Repaint with the AI
+  // A. Change this shot with AI (owner, 10 Dec): three steps, one at a time. Describe (words, references,
+  // Improve prompt) -> Preview (the shot's first frame, Try again / Use this) -> Apply to shot (Ripple redoes it).
+  // No colour-only switch: the words say what changes.
   // =====================================================================================================
-  let choice = "look";                    // "look" | "own"
-  let picked = null;                      // { id, title, ai } of the picked library look, or null
-  let lookDirty = false;                  // the person changed the look's words: do not overwrite them
   const offBox = h("p.ai-off", { role: "status", hidden: true });
-  const tabLook = h("button.ai-choice-b", { type: "button", role: "radio", "aria-checked": "true", "data-k": "look" },
-    h("span.ai-choice-t", { text: "In the look I am editing" }), h("span.ai-choice-s", { text: "" }));
-  const tabOwn = h("button.ai-choice-b", { type: "button", role: "radio", "aria-checked": "false", "data-k": "own" },
-    h("span.ai-choice-t", { text: "In my own words" }), h("span.ai-choice-s", { text: "Describe it yourself" }));
-  const choiceRow = h("div.ai-choice", { role: "radiogroup", "aria-label": "What should the AI repaint the frame into?" }, tabLook, tabOwn);
+  const stepH = (n, t) => h("p.ai-step-h", h("span.pn-step-n", { text: String(n) }), h("span", { text: t }));
+  const words = h("textarea.pn-words.ai-words", { placeholder: EXAMPLE, "aria-label": "What should change in this shot?", rows: 4 });
+  const fromLook = h("button.pn-link", { type: "button", text: "Use my current look" });
 
-  const pickedLine = h("p.ai-picked");
-  const lookWords = h("textarea.pn-words.ai-words", { "aria-label": "The words the AI gets for this look. You can change them.", rows: 8 });
-  const putBack = h("button.pn-link.ai-putback", { type: "button", text: "Put the look's own words back", hidden: true });
-  const paneLook = h("div.ai-pane", { "data-k": "look" }, pickedLine,
-    h("label.ai-label", { text: "The words the AI gets. You may change them." }), lookWords, putBack);
+  // references (image 2..4)
+  const refs = [];                        // [{ blob, url }]
+  const refThumbs = h("div.ai-refs", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } });
+  const refInput = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+  const refAdd = h("button.pn-link", { type: "button", text: "Add references", on: { click: () => refInput.click() } });
+  refInput.addEventListener("change", () => { for (const f of refInput.files || []) addRef(f); refInput.value = ""; });
+  function addRef(f) { if (refs.length >= 3 || !/^image\//.test(f.type || "image/")) return; refs.push({ blob: f, url: URL.createObjectURL(f) }); showRefs(); }
+  function showRefs() {
+    fill(refThumbs, ...refs.map((r, i) => h("figure", { style: { margin: "8px 0 0", width: "96px" } },
+      h("img", { src: r.url, alt: "Reference " + (i + 1), style: { width: "96px", height: "64px", objectFit: "cover", borderRadius: "4px", display: "block" } }),
+      h("figcaption", { style: { fontSize: "12px", opacity: 0.8, display: "flex", justifyContent: "space-between" } },
+        h("span", { text: "image " + (i + 2) }),
+        h("button.pn-link", { type: "button", text: "Remove", "aria-label": "Remove image " + (i + 2), on: { click: () => { URL.revokeObjectURL(r.url); refs.splice(i, 1); showRefs(); } } })))));
+    refAdd.hidden = refs.length >= 3;
+    refHint.hidden = !refs.length;
+    changed();
+  }
+  const refHint = h("p.ai-note", { hidden: true, text: "Name them in your words: “the jacket from image 2”." });
+  // drop pictures anywhere on the box
+  words.addEventListener("dragover", e => { e.preventDefault(); });
+  words.addEventListener("drop", e => { const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); fs.forEach(addRef); } });
 
-  const ownWords = h("textarea.pn-words.ai-words", { placeholder: EXAMPLE, "aria-label": "Describe how the picture should look", rows: 4 });
-  const paneOwn = h("div.ai-pane", { "data-k": "own", hidden: true },
-    h("label.ai-label", { text: "How should the picture look? Colours, light, mood." }), ownWords,
-    h("p.ai-tip", { text: "Describe the light, not the lamp: “a warm amber glow on her face”, not “candlelight”." }));
+  // Improve prompt: the AI picked in the studio's AI menu writes it out the way Ideogram reads best
+  let better = null;                      // { caption, parts, seconds, from }
+  const improve = h("button.pn-link", { type: "button", text: "Improve prompt" });
+  const betterOut = h("div.ai-better-out", { hidden: true });
+  const betterUse = h("input", { type: "checkbox", checked: true, "aria-label": "Use the improved prompt" });
+  const keyNow = () => JSON.stringify([words.value.trim(), refs.map(r => r.url)]);
+  const usingBetter = () => !!(better && betterUse.checked && better.from === keyNow());
+  function showBetter() {
+    const P = better.parts, list = (title, items) => items.length ? [h("p.ai-label", { text: title }), h("ul", ...items.map(t => h("li", { text: t })))] : [];
+    fill(betterOut, h("label", { style: { display: "flex", gap: "8px", cursor: "pointer", alignItems: "center" } }, betterUse, h("b", { text: "Use the improved prompt" })),
+      P.goal ? h("p", { text: P.goal }) : null, ...list("Changes", P.change), ...list("Stays the same", P.keep),
+      ...list("Look", P.style), ...list("Look that stays", P.keepStyle));
+    betterOut.hidden = false;
+  }
+  improve.addEventListener("click", async () => {
+    const t = words.value.trim(); if (!t) { words.focus(); return; }
+    if (!AI || typeof AI.betterWords !== "function" || improve.disabled) return;
+    const img = await frameBlob(); if (!img) { fill(betterOut, h("p.pn-quiet", { text: "Open a clip or a picture first." })); betterOut.hidden = false; return; }
+    const key = keyNow();
+    improve.disabled = true; improve.textContent = "Improving… (the bar at the bottom shows what the AI is doing)";
+    window.dispatchEvent(new Event("crisalida:activity"));
+    const r = await AI.betterWords({ image: img, references: refs.map(x => x.blob), words: t, major: true });
+    improve.disabled = false; improve.textContent = "Improve prompt";
+    if (!r.ok) { better = null; fill(betterOut, h("p.pn-quiet", { text: r.error })); betterOut.hidden = false; return; }
+    better = { caption: r.caption, parts: r.parts, seconds: r.seconds, from: key }; betterUse.checked = true;
+    showBetter(); changed();
+  });
+  betterUse.addEventListener("change", changed);
 
-  const goAI = h("button.cr-btn.ai-go", { type: "button", text: "Repaint the first frame", disabled: true });
-  const stopAI = h("button.pn-link", { type: "button", text: "Cancel", hidden: true });
-  const whatHappens = h("div.ai-what",
-    h("p", { text: "1. The AI repaints the first frame of the shot you are on. About half a minute. Every shape stays where it is." }),
-    h("p", { text: "2. You look at it. Not happy? Change the words and press the button again." }),
-    h("p", { text: "3. Happy? Then the AI redoes the whole shot to match it. Your sound is kept. Your own clip is never touched." }));
-  const sentChanges = h("p.ai-changes", { hidden: true });
   const fullText = h("pre.pn-prompt.ai-prompt");
-  const sentFold = h("details.pn-ask.ai-sent", h("summary", { text: "What is sent" }),
-    h("p.ai-note", { text: "Your words go inside these fixed words, which keep the picture itself unchanged." }), sentChanges, fullText);
+  const sentFold = h("details.pn-ask.ai-sent", h("summary", { text: "Full prompt" }), fullText);
+
+  const goAI = h("button.cr-btn.ai-go", { type: "button", text: "Edit first frame", disabled: true });
+  const stopAI = h("button.pn-link", { type: "button", text: "Cancel", hidden: true });
   const aiProg = progress();
-  const aiOut = h("div.pn-result.ai-result");
   let aiCtl = null;
 
-  const aiBlock = h("section.ai-main", { "aria-labelledby": "ai-main-h" },
-    h("h2.ai-main-h", { id: "ai-main-h", text: "Redo this shot with the AI" }),
-    offBox, choiceRow, paneLook, paneOwn,
-    h("div.ai-go-row", goAI, stopAI), whatHappens, sentFold, aiProg.el, aiOut);
-
-  const wordsNow = () => (choice === "look" ? lookWords.value : ownWords.value).trim();
-  function setChoice(k, focus) {
-    choice = k === "own" ? "own" : "look";
-    for (const b of [tabLook, tabOwn]) { const on = b.dataset.k === choice; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle("is-on", on); }
-    paneLook.hidden = choice !== "look"; paneOwn.hidden = choice !== "own";
-    if (focus) (choice === "look" ? lookWords : ownWords).focus();
-    showWords();
+  // owner, 11 Dec: "make it simple stupid". Words -> Preview (big, in the main picture, marked as the first frame)
+  // -> Apply to shot (lands as a layer) or Discard. Nothing else on the surface.
+  const prevWrap = h("div.ai-result", { hidden: true });
+  const prevLine = h("p.ai-now");
+  const showAgain = h("button.pn-link", { type: "button", text: "Show the preview", hidden: true });
+  // owner, 11 Dec: the one edited frame (the one the video is made from) is always one click away
+  const thumbImg = h("img", { alt: "Your edited first frame" });
+  const thumb = h("button.ai-thumb", { type: "button", title: "Show it big" }, thumbImg, h("span", { text: "Edited first frame · click to see it big" }));
+  let thumbUrl = "";
+  const applyHost = h("div.pn-offer.ai-apply");
+  fill(prevWrap, prevLine, thumb, applyHost);
+  let pinPic = null;                      // the preview as a bitmap, kept to show it again
+  let viewBefore = null;                  // the viewer mode before the preview took the big picture
+  const stageEl = document.getElementById("stage");
+  const badge = h("div.ai-badge", { hidden: true, role: "status" });
+  if (stageEl) stageEl.appendChild(badge);
+  function pinOn() {
+    const e = store.engine; if (!pinPic || !e || typeof e.pin !== "function") return;
+    const go = async () => {
+      if (edited && (store.frame | 0) !== edited.frame && store.timeline) {
+        try { store.timeline.pause(); store.timeline.seek(edited.frame); } catch (x) { /* */ }
+        for (let i = 0; i < 40 && (store.frame | 0) !== edited.frame; i++) await new Promise(r => setTimeout(r, 50));
+      }
+      e.pin(pinPic);
+      try { if (store.view && store.view.mode !== "after" && typeof store.setView === "function") { if (viewBefore == null) viewBefore = store.view.mode; store.setView({ mode: "after" }); } } catch (x) { /* */ }
+      badge.textContent = `AI preview · first frame of the shot (frame ${((edited && edited.frame) | 0) + 1}) · not applied`;
+      badge.hidden = false; showAgain.hidden = true;
+    };
+    go();
   }
-  tabLook.addEventListener("click", () => setChoice("look", true));
-  tabOwn.addEventListener("click", () => setChoice("own", true));
-  choiceRow.addEventListener("keydown", e => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-    e.preventDefault(); e.stopPropagation(); setChoice(choice === "look" ? "own" : "look"); (choice === "look" ? tabLook : tabOwn).focus();
-  });
+  function pinOff() {
+    const e = store.engine; if (e && e.pinned && typeof e.pin === "function") e.pin(null);
+    badge.hidden = true;
+    if (viewBefore != null) { try { if (store.view && store.view.mode === "after") store.setView({ mode: viewBefore }); } catch (x) { /* */ } viewBefore = null; }
+    
+  }
+  showAgain.addEventListener("click", pinOn);
+  thumb.addEventListener("click", pinOn);
+  function discard() {
+    pinOff(); prevWrap.hidden = true; fill(applyHost); aiProg.reset && aiProg.reset();
+    try { if (pinPic && pinPic.close) pinPic.close(); } catch (x) { /* */ }
+    pinPic = null; edited = null;
+    if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = ""; } thumbImg.removeAttribute("src");
+  }
 
-  /** The name of the look as it was picked: the base (state.js keeps it next to the person's changes), else the look itself. */
+  const aiBlock = h("section.ai-main", { "aria-labelledby": "ai-main-h" },
+    h("h2.ai-main-h", { id: "ai-main-h", text: "Change this shot with AI" }), offBox,
+    h("label.ai-label", { text: "What should change?", for: "ai-words" }), words,
+    h("div.pn-row", { style: { gap: "16px", margin: "6px 0 0", flexWrap: "wrap" } }, refAdd, improve),
+    refInput, refThumbs, refHint, betterOut,
+    h("div.ai-go-row", goAI, stopAI), aiProg.el, prevWrap);
+  words.id = "ai-words";
+  refAdd.textContent = "+ Pictures";
+
+  let lastPrompt = null;
+  function changed() {
+    const t = words.value.trim();
+    if (better && better.from !== keyNow()) { better = null; betterOut.hidden = true; fill(betterOut); }
+    fullText.textContent = usingBetter() ? JSON.stringify(JSON.parse(better.caption), null, 2)
+      : AI && typeof AI.editWords === "function" ? AI.editWords(t || "your words", { major: true, reference: refs.length }) : t;
+    goAI.disabled = !aiOn() || !t || !!aiCtl;
+    goAI.title = !aiOn() ? OFF_LINE : !t ? "Write what should change first." : "";
+  }
+  words.addEventListener("input", changed);
+  const showWords = changed;
+
+  /** The name of the look as it was picked, and the words that describe it (its film, then the recipe as it stands). */
   function pickedName() {
     let b = null; try { b = typeof store.base === "function" ? store.base() : null; } catch (e) { b = null; }
     return String((b && b.name) || currentLook(store).name || "").trim();
   }
-  /** The library look that was picked (or null). */
   function lookOnClip() {
     if (!LIB || !Array.isArray(LIB.LOOKS)) return null;
     const name = pickedName();
     return name ? LIB.LOOKS.find(l => l.title === name) || null : null;
   }
-  function showPicked() {
-    const sub = tabLook.querySelector(".ai-choice-s");
-    if (picked) {
-      sub.textContent = picked.title;
-      fill(pickedLine, h("span", { text: "Described from your look: " }), h("b", { text: picked.title }));
-    } else {
-      const name = pickedName();
-      sub.textContent = name ? name : "None picked yet";
-      fill(pickedLine, h("span", { text: name
-        ? `“${name}” changes nothing yet, so there is nothing to describe. Pick a preset in Film, or write your own words.`
-        : "No look yet. Pick a preset in Film, or write your own words." }));
-    }
-    putBack.hidden = !(picked && picked.ai && lookWords.value.trim() !== picked.ai);
-  }
-  /** The words for the look being edited: what its film is known for, then the recipe as it stands now, part by part. */
   function builtWords(l) {
     const L = currentLook(store), parts = [];
     const tidy = t => String(t || "").trim().replace(/[.\s]+$/, "");
@@ -201,54 +261,25 @@ export function mount(el, store) {
     if (L.lens && L.lens.vignette >= 15) parts.push("darker corners");
     return parts.join("; ");
   }
-  let lastAuto = "";
-  /** Follow the look on the clip, unless the person already changed the words. */
-  let lastName = null;                    // the picked look's name last time: only a new pick moves the words
-  function syncPicked(force) {
-    const name = pickedName();
-    lastName = name;
-    const l = lookOnClip();
-    const it = typeof store.current === "function" ? store.current() : null;
-    const auto = builtWords(l);
-    picked = auto ? { id: (l && l.id) || "", title: (it && it.name) || (l && l.title) || name || "This look", ai: auto } : null;
-    if (!lookDirty || force || lookWords.value.trim() === lastAuto) { lookWords.value = auto; lookDirty = false; }
-    lastAuto = auto;
-    showPicked(); showWords();
-  }
-  lookWords.addEventListener("input", () => { lookDirty = !!(picked ? lookWords.value.trim() !== picked.ai : lookWords.value.trim()); showPicked(); showWords(); });
-  ownWords.addEventListener("input", showWords);
-  putBack.addEventListener("click", () => { if (!picked) return; lookWords.value = picked.ai; lookDirty = false; showPicked(); showWords(); lookWords.focus(); });
+  function syncLook() { const t = builtWords(lookOnClip()); fromLook.hidden = !t; return t; }
+  fromLook.addEventListener("click", () => { const t = syncLook(); if (!t) return; words.value = t; changed(); words.focus(); });
 
-  /** "Go further with the AI" from a picked look. */
+  /** "Go further with the AI" from a picked look: its words go in the box. */
   function takeAsk(d) {
     if (!d) return;
     const l = LIB && LIB.LOOKS ? (LIB.LOOKS.find(x => x.id === d.id) || LIB.LOOKS.find(x => x.title === d.title)) : null;
-    const words = String(d.words || (l && l.ai) || "").trim();
-    picked = { id: d.id || (l && l.id) || "", title: d.title || (l && l.title) || "This look", ai: (l && l.ai) || words };
-    lookWords.value = words; lookDirty = !!(picked.ai && words !== picked.ai);
-    setChoice("look"); showPicked();
+    const w = String(d.words || (l && l.ai) || "").trim();
+    if (w) { words.value = w; changed(); }
     if (typeof aiBlock.scrollIntoView === "function") aiBlock.scrollIntoView({ block: "start", behavior: "smooth" });
   }
   const onAsk = e => { pendingAsk = null; takeAsk((e && e.detail) || {}); };
   if (pendingAsk) { const d = pendingAsk; pendingAsk = null; takeAsk(d); }
   window.addEventListener("grade:ai-look", onAsk);
 
-  function showWords() {
-    const t = wordsNow();
-    const lw = AI && typeof AI.lightWords === "function" ? AI.lightWords(t) : { text: t, changes: [] };
-    if (lw.changes.length) {
-      sentChanges.hidden = false;
-      sentChanges.textContent = "Changed before sending: " + lw.changes.map(([a, b]) => `“${a}” becomes “${b}”`).join(", ") + ". The AI paints any light source it is told about into the picture.";
-    } else sentChanges.hidden = true;
-    fullText.textContent = AI && typeof AI.editWords === "function" ? AI.editWords(t || "your words") : t;
-    goAI.disabled = !aiOn() || !t || !!aiCtl;
-    goAI.title = !aiOn() ? OFF_LINE : !t ? "Write or pick the words first." : "";
-  }
-
-  goAI.addEventListener("click", async () => {
-    const t = wordsNow(); if (!t) { (choice === "look" ? lookWords : ownWords).focus(); return; }
+  async function preview() {
+    const t = words.value.trim(); if (!t) { words.focus(); return; }
     if (!aiOn() || aiCtl) return;
-    if (isClip()) {      // the redo of a shot starts from its first frame, so that is the frame that gets repainted
+    if (isClip()) {      // the shot is redone from its first frame, so that is the frame that gets the preview
       const S = store.project && store.project.shots, sh = S && S[store.shot | 0], first = sh ? sh.start : 0;
       if ((store.frame | 0) !== first && store.timeline) {
         try { store.timeline.pause(); store.timeline.seek(first); } catch (e) { /* */ }
@@ -257,19 +288,25 @@ export function mount(el, store) {
       }
     }
     const img = await frameBlob(); if (!img) { aiProg.fail("Open a clip or a picture first."); return; }
-    aiCtl = new AbortController(); goAI.disabled = true; stopAI.hidden = false; fill(aiOut);
-    aiProg.busy("Sending the frame to the AI. This takes about half a minute.");
+    aiCtl = new AbortController(); goAI.disabled = true; stopAI.hidden = false; discard();
+    aiProg.busy("Making the preview. About half a minute.");
+    window.dispatchEvent(new Event("crisalida:activity"));
+    const caption = usingBetter() ? better.caption : undefined, ripWords = caption && better.parts.goal ? better.parts.goal : t;
     let r;
-    try { r = await AI.editFrame({ image: img, words: t }, { onProgress: p => aiProg.set(typeof p === "number" ? p : p && p.progress, p && p.message), signal: aiCtl.signal }); }
+    try { r = await AI.editFrame({ image: img, words: t, major: true, references: refs.map(x => x.blob), caption }, { onProgress: p => aiProg.set(typeof p === "number" ? p : p && p.progress, p && p.message), signal: aiCtl.signal }); }
     catch (e) { r = { ok: false, error: (e && e.message) || "The AI did not answer." }; }
-    stopAI.hidden = true; aiCtl = null; showWords();
+    stopAI.hidden = true; aiCtl = null; changed();
     if (!r || !r.ok) { aiProg.fail(r && r.cancelled ? "Cancelled. Nothing was changed." : (r && r.error) || "The AI did not answer."); return; }
-    aiProg.done(`Repainted in ${Math.round(r.seconds || 0)} s. Laying its colours on the clip.`);
-    const label = choice === "look" && picked ? "AI: " + picked.title : "AI: " + t.slice(0, 40);
-    await useEdited(r.image, label, aiOut, null, t);
-    aiOut.prepend(h("div.pn-ref", h("img.pn-ai-img", { src: URL.createObjectURL(r.image), alt: "The frame as the AI repainted it" }),
-      h("p.ai-note", { text: "The AI's frame. Drag it out to keep it; the studio keeps a copy in its results folder." })));
-  });
+    aiProg.reset();
+    edited = { blob: r.image, frame: store.frame | 0, shot: store.shot | 0, follows: false, host: applyHost, words: ripWords, major: true };
+    try { if (pinPic && pinPic.close) pinPic.close(); pinPic = await createImageBitmap(r.image); } catch (x) { pinPic = null; }
+    prevLine.textContent = "";
+    if (thumbUrl) URL.revokeObjectURL(thumbUrl); thumbUrl = URL.createObjectURL(r.image); thumbImg.src = thumbUrl;
+    prevWrap.hidden = false; pinOn(); renderOffer(applyHost, { discard });
+    goAI.textContent = "Regenerate edited frame";
+    if (typeof prevWrap.scrollIntoView === "function") prevWrap.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  goAI.addEventListener("click", preview);
   stopAI.addEventListener("click", () => aiCtl && aiCtl.abort());
 
   async function renderAI() {
@@ -280,7 +317,8 @@ export function mount(el, store) {
     const on = aiOn();
     offBox.hidden = on; offBox.textContent = on ? "" : offLine();
     aiBlock.classList.toggle("is-off", !on);
-    showWords(); refreshOffers();
+    improve.disabled = !on;
+    changed(); refreshOffers();
   }
 
   // =====================================================================================================
@@ -411,8 +449,10 @@ export function mount(el, store) {
 
   // ---- the AI redraw of the shot: only offered when the table follows badly ----
   let rgCtl = null;
-  function renderOffer(host) {
+  function renderOffer(host, { discard: onDiscard } = {}) {
     if (!host || !host.isConnected) return;
+    if (rgCtl && host.dataset.running === "1") return;      // a redo is running here: keep its progress on screen
+    if (onDiscard) host._discard = onDiscard; else onDiscard = host._discard;
     const ready = !!(status && status.regrade && AI && typeof AI.regradeClip === "function");
     const shots = store.project && store.project.shots, sh = shots && shots[store.shot | 0];
     const total = (store.clip && store.clip.info && store.clip.info.frames) || 0;
@@ -421,10 +461,10 @@ export function mount(el, store) {
     if (!ready) why = offLine();
     else if (!isClip()) why = "A redo needs a clip. A still picture is open now.";
     else if (!edited || edited.frame !== start) {
-      why = `The redo starts from the shot's first frame (${start + 1}); the frame you repainted is ${((edited && edited.frame) | 0) + 1}. Repaint again: it goes to the first frame by itself.`;
+      why = `The shot is redone from its first frame (${start + 1}); this preview is frame ${((edited && edited.frame) | 0) + 1}. Press Preview again: it goes to the first frame by itself.`;
       if (typeof store.setFrame === "function") goStart = h("button.pn-link", { type: "button", text: `Go to frame ${start + 1}`, on: { click: () => store.setFrame(start, { from: "match" }) } });
     }
-    const go = h("button.cr-btn.pn-btn", { type: "button", text: "Good. Redo the whole shot", disabled: !!why });
+    const go = h("button.cr-btn.pn-btn", { type: "button", text: onDiscard ? "Regenerate video from edited first frame" : "Apply to shot", disabled: !!why });
     // the size of the redo: smaller is faster. Never more than 1080.
     let tall = 720; try { const t = +localStorage.getItem("grade-redo-height"); if ([480, 720, 1080].includes(t)) tall = t; } catch (e) { /* */ }
     const srcTall = (store.clip && store.clip.info && store.clip.info.height) || 0;
@@ -435,36 +475,45 @@ export function mount(el, store) {
     const stop = h("button.pn-link", { type: "button", text: "Cancel", hidden: true });
     const prog = progress();
     const secs = Math.max(1, Math.round(frames / ((store.clip && store.clip.info && store.clip.info.fps) || 24)));
+    const mins = () => Math.max(1, Math.round(secs / 3 * (tall <= 480 ? 0.6 : tall >= 1080 ? 2 : 1)));
+    const drop = onDiscard ? h("button.pn-link.ai-discard", { type: "button", text: "Discard edited frame" }) : null;
+    const when = h("span.ai-when");
+    const sayWhen = () => { when.textContent = `about ${mins()} min`; };
+    sayWhen(); sizeSel.addEventListener("change", sayWhen);
+    if (drop) drop.addEventListener("click", () => onDiscard());
     go.addEventListener("click", async () => {
       if (!edited || go.disabled) return;
-      rgCtl = new AbortController(); go.disabled = true; stop.hidden = false; prog.busy("Sending the shot to the AI. About a minute or more.");
-      let r;
+      const words = edited.words || "", still = edited.blob, major = !!edited.major;
+      rgCtl = new AbortController(); host.dataset.running = "1"; go.disabled = true; if (drop) drop.disabled = true; stop.hidden = false;
+      prog.busy("Sending the shot to the AI.");
+      window.dispatchEvent(new Event("crisalida:activity"));
+      let r, jobId = "";
       try {
         const clip = store.clip || {};
-        r = await AI.regradeClip({ file: clip.file, path: clip.path, start, frames, still: edited.blob, words: edited.words || "", height: tall },
-          { onProgress: p => prog.set(typeof p === "number" ? p : p && p.progress, p && (p.message || p.stage)), signal: rgCtl.signal });
+        r = await AI.regradeClip({ file: clip.file, path: clip.path, start, frames, still, words, height: tall, major },
+          { onProgress: p => prog.set(typeof p === "number" ? p : p && p.progress, p && (p.message || p.stage)), signal: rgCtl.signal, download: false,
+            onJob: id => { jobId = id; if (store.ai && store.ai.watch) store.ai.watch({ id, start, end: start + frames, words }); } });
       } catch (e) { r = { ok: false, error: (e && e.message) || "The AI did not answer." }; }
-      stop.hidden = true; go.disabled = false; rgCtl = null;
-      if (!r || !r.ok) { prog.fail(r && r.cancelled ? "Cancelled. Nothing was changed." : (r && r.error) || "The AI did not answer."); return; }
+      stop.hidden = true; go.disabled = false; if (drop) drop.disabled = false; rgCtl = null; host.dataset.running = "";
+      if (!r || !r.ok) { if (jobId && store.ai && r && r.cancelled) store.ai.forget(jobId); prog.fail(r && r.cancelled ? "Cancelled. Nothing was changed." : (r && r.error) || "The AI did not answer."); return; }
+      if (jobId && store.ai) store.ai.forget(jobId);
+      // the redone shot becomes a layer over this shot (ailayers.js): your clip stays underneath, one eye away
+      const layer = store.ai && (store.ai.list().find(a => a.path === r.path) || store.ai.add({ path: r.path, start, end: start + frames, words }));
+      if (!layer) { prog.fail("The AI's shot is ready but could not be added as a layer."); return; }
+      if (onDiscard) { const e = store.engine; if (e && e.pinned) e.pin(null); }
+      badge.hidden = true;
       const t = r.seconds || 0;
-      prog.done(`Redone in ${t >= 90 ? Math.round(t / 60) + " min" : Math.round(t) + " s"}.`);
-      const keep = h("button.cr-btn.pn-btn", { type: "button", text: "Keep it: open the new shot" });
-      const drop = h("button.cr-btn.cr-btn--quiet.pn-btn", { type: "button", text: "Throw it away" });
-      const res = h("div.ai-keep", h("p.ai-label", { text: "The new shot is ready" }),
-        h("p.ai-note", { text: "Keep it and it opens here as a new clip, with your sound. Your own clip stays on your disk, untouched." }), h("div.pn-row", keep, drop));
-      keep.addEventListener("click", async () => { try { await store.openClip(r.file); } catch (e) { prog.fail("The new shot could not be opened."); } });
-      drop.addEventListener("click", () => { res.remove(); prog.done("Thrown away. Nothing was changed."); });
-      host.append(res);
+      prog.done(`Applied in ${t >= 90 ? Math.round(t / 60) + " min" : Math.round(t) + " s"}. It's a layer now: turn off its eye in Layers to see your original.`);
+      const rm = h("button.pn-link", { type: "button", text: "Remove it" });
+      rm.addEventListener("click", () => { store.ai.remove(layer.id); rm.remove(); prog.done("Removed. Your shot is back as it was."); });
+      host.append(rm);
     });
     stop.addEventListener("click", () => rgCtl && rgCtl.abort());
-    fill(host, h("p.ai-label", { text: "Happy with the frame? Redo the whole shot" }),
-      h("p.ai-note", { text: "Not happy? Change the words above and repaint again. Nothing slow has run yet." }),
-      h("p.ai-note", { text: "The AI draws every frame of the shot again to match the repainted frame, so the new light moves with what is in the shot." }),
-      sizeRow,
-      h("p.ai-note", { text: `About a minute per 3 seconds of clip at 720p (this shot is about ${secs} s long). Fine detail gets a little softer.` }),
-      h("div.pn-row", go, stop), why ? h("p.pn-why", { text: why }) : null, goStart, prog.el);
+    fill(host, h("div.pn-row.ai-apply-row", go, when), h("div.pn-row", drop, stop),
+      why ? h("p.pn-why", { text: why }) : null, goStart, prog.el,
+      h("details.pn-ask", h("summary", { text: "Options" }), sizeRow));
   }
-  const refreshOffers = () => el.querySelectorAll(".pn-offer").forEach(o => { if (o.childNodes.length) renderOffer(o); });
+  const refreshOffers = () => el.querySelectorAll(".pn-offer").forEach(o => { if (o.childNodes.length && o.dataset.running !== "1") renderOffer(o); });
 
   // =====================================================================================================
   // C. colour tables
@@ -510,6 +559,7 @@ export function mount(el, store) {
       set(p, msg) { el2.hidden = false; if (Number.isFinite(p)) { const v = p > 1 ? p / 100 : p; bar.style.width = Math.round(v * 100) + "%"; pc.textContent = Math.round(v * 100) + "%"; } if (msg) t.textContent = msg; },
       done(msg) { line.classList.remove("busy"); bar.style.width = "100%"; t.textContent = msg; pc.textContent = ""; },
       fail(msg) { el2.hidden = false; line.classList.remove("busy"); bar.style.width = "0"; t.textContent = msg; pc.textContent = ""; },
+      reset() { el2.hidden = true; line.classList.remove("busy"); bar.style.width = "0"; t.textContent = ""; pc.textContent = ""; },
     };
   }
 
@@ -518,21 +568,21 @@ export function mount(el, store) {
     h("p.ai-note", { text: "HDR gives brighter lights and deeper darks on screens that can show them. The AI rebuilds the whole clip for that." }),
     h("p.ai-note", { text: "It runs in Refine, the studio's other tool. Save your video here first, then open it there and choose Convert to HDR." }),
     h("div.pn-row", h("a.cr-btn.cr-btn--quiet.pn-btn", { href: "../refine/", target: "_blank", rel: "noopener", text: "Open Refine in a new tab" })));
-  fill(el, aiBlock, hdrBlock,
-    h("div.ai-sep", h("span", { text: "Without the AI" })),
-    way1, way2, tables);
-  setChoice("look"); refreshBake(); showWords(); renderAI();
+  fill(el, aiBlock,
+    h("details.ai-more", h("summary", { text: "More: match a picture, colour tables, HDR" }), way1, way2, tables, hdrBlock));
+  refreshBake(); changed(); renderAI();
   mod("looks").then(m => {
     LIB = m && Array.isArray(m.LOOKS) ? m : null;
-    if (picked && picked.id) { const l = LIB && LIB.LOOKS.find(x => x.id === picked.id); if (l) picked.ai = l.ai || picked.ai; showPicked(); showWords(); }
-    else syncPicked(true);              // an early "Go further with the AI" already filled the words: keep them
+    syncLook();
     if (pendingAsk) { const d = pendingAsk; pendingAsk = null; takeAsk(d); }
   });
   if (store.on) {
     offs.push(store.on("shot", refreshOffers));
-    offs.push(store.on("look", d => { if (d && d.live) return; syncPicked(false); }));
-    offs.push(store.on("tab", d => { if (d && d.tab === "match") { syncPicked(false); if (!aiOn()) renderAI(); } }));
-    offs.push(store.on("source", () => { edited = null; el.querySelectorAll(".pn-offer").forEach(o => fill(o)); refreshBake(); }));
+    offs.push(store.on("look", d => { if (d && d.live) return; syncLook(); }));
+    offs.push(store.on("tab", d => { if (d && d.tab === "match") { syncLook(); if (!aiOn()) renderAI(); } }));
+    offs.push(store.on("frame", () => { if (store.engine && store.engine.pinned && edited && (store.frame | 0) !== edited.frame) pinOff(); }));
+    offs.push(store.on("tab", d => { if (d && d.tab !== "match" && store.engine && store.engine.pinned) pinOff(); }));
+    offs.push(store.on("source", () => { edited = null; pinOff(); discard(); el.querySelectorAll(".pn-offer").forEach(o => fill(o)); refreshBake(); }));
   }
-  return { destroy() { offs.forEach(f => typeof f === "function" && f()); window.removeEventListener("grade:ai-look", onAsk); if (aiCtl) aiCtl.abort(); if (rgCtl) rgCtl.abort(); } };
+  return { destroy() { pinOff(); offs.forEach(f => typeof f === "function" && f()); window.removeEventListener("grade:ai-look", onAsk); if (aiCtl) aiCtl.abort(); } };
 }

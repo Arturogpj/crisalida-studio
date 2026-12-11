@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import paths
+from . import activity, paths
 
 ROLES = ("main", "prompts")
 PROVIDERS = ("wangp", "lmstudio", "claude", "openrouter", "opencode", "opencodeapp")
@@ -188,17 +188,21 @@ def _run_on_wangp(texts: list[str], instructions: str, max_tokens: int, pictures
     """One turn on the graphics card: wait for what is running, answer, give the card back."""
     import shared.api as wangp_api
     from shared.deepy.plugin_jobs import DeepyClient
-    from shared.prompt_enhancer import in_process
     from shared.utils.process_locks import acquire_GPU_ressources, release_GPU_ressources
     deepy = DeepyClient("crisalida-studio")
-    with deepy.turn():                      # behind Deepy and the generation queue
-        with wangp_api._GENERATION_LOCK:    # behind renders started by the studio's own tools
-            state = deepy._service._state
-            acquire_GPU_ressources(state, "crisalida_ai", "Crisálida AI")
-            try:
-                answers = _look_and_answer(texts, instructions, max_tokens, pictures) if pictures else in_process.enhance(texts, instructions, max_tokens=max_tokens, seed=0)
-            finally:
-                release_GPU_ressources(state, "crisalida_ai")
+    activity.ai_begin("Studio AI")          # the activity line: waiting, loading, looking, writing (hub/activity.py)
+    try:
+        with deepy.turn():                      # behind Deepy and the generation queue
+            with wangp_api._GENERATION_LOCK:    # behind renders started by the studio's own tools
+                state = deepy._service._state
+                acquire_GPU_ressources(state, "crisalida_ai", "Crisálida AI")
+                try:
+                    activity.ai_say("Getting the model ready")
+                    answers = _answer(texts, instructions, max_tokens, pictures)
+                finally:
+                    release_GPU_ressources(state, "crisalida_ai")
+    finally:
+        activity.ai_end()
     return [str(a or "") for a in answers]
 
 
@@ -206,23 +210,30 @@ LOOK = ("Describe this picture for a film director who cannot see it: who and wh
         "the colours, the setting, and any writing you can read. Say only what you see.")
 
 
-def _look_and_answer(texts: list[str], instructions: str, max_tokens: int, pictures: list) -> list[str]:
-    """The same call WanGP makes for its own picture-aware prompt writing: the model looks at every picture, then answers with
-    what it saw in front of it. (WanGP's plugin shortcut, in_process.enhance, takes text only.)"""
+def _answer(texts: list[str], instructions: str, max_tokens: int, pictures: list | None) -> list[str]:
+    """The same calls WanGP makes for its own prompt writing (its plugin shortcut in_process.enhance, and with pictures its
+    picture-aware writing: the model looks at every picture, then answers with what it saw in front of it), with WanGP's
+    own progress hooks handed in, so the activity line shows the model loading, the pictures being read and the words
+    being written, as WanGP's own progress bar does."""
     from shared.prompt_enhancer.images import ImageContext
     from shared.remote_llm.config import is_remote_engine, resolve_role_engine
     wgp = next(m for m in (sys.modules.get("__main__"), sys.modules.get("wgp")) if hasattr(m, "process_prompt_enhancer"))
     local = not is_remote_engine(resolve_role_engine(wgp.server_config, "prompt_enhancer"))
-    seen = ImageContext(images=pictures, labels=[f"Picture {n}" for n in range(1, len(pictures) + 1)])
-    model_def = {"image_prompt_enhancer_vision_instructions": LOOK, "image_prompt_enhancer_vision_max_tokens": 400, "prompt_enhancer_video_duration": False}
+    seen = ImageContext(images=pictures, labels=[f"Picture {n}" for n in range(1, len(pictures) + 1)]) if pictures else None
+    from shared.prompt_enhancer.progress import EnhancementProgress
+    calls = {"stop_requested": lambda: False, "enhancement_progress": EnhancementProgress(activity.ai_step)}
     try:
         if local:
             if wgp.offloadobj is not None:
                 wgp.offloadobj.unload_all()
             wgp.offload_registry.unload_vram()
-            wgp.ensure_prompt_enhancer_loaded()
+            wgp.ensure_prompt_enhancer_loaded(progress=activity.ai_step)
+        if not pictures:
+            return wgp.process_prompt_enhancer("", {}, "T", texts, None, None, False, False, 0, prompt_enhancer_instructions=instructions,
+                                               text_encoder_max_tokens=max_tokens, enhancer_kwargs={"generation_callbacks": calls})
+        model_def = {"image_prompt_enhancer_vision_instructions": LOOK, "image_prompt_enhancer_vision_max_tokens": 400, "prompt_enhancer_video_duration": False}
         return wgp.process_prompt_enhancer("", model_def, "TI", texts, None, None, False, False, 0, prompt_enhancer_instructions=instructions,
-                                           text_encoder_max_tokens=max_tokens, enhancer_kwargs={"image_contexts": [seen] * len(texts)})
+                                           text_encoder_max_tokens=max_tokens, enhancer_kwargs={"image_contexts": [seen] * len(texts), "generation_callbacks": calls})
     finally:
         if local:
             wgp.release_prompt_enhancer()
@@ -242,6 +253,7 @@ def _work() -> None:
         same = lambda j: (j["instructions"], j["max_tokens"]) == (first["instructions"], first["max_tokens"]) and not j["pictures"] and not first["pictures"]
         batch = [first] + [j for j in held if same(j)]
         held = [j for j in held if all(j is not b for b in batch)]
+        activity.ai_queued(-len(batch))
         try:
             for job, answer in zip(batch, _run_on_wangp([j["text"] for j in batch], first["instructions"], first["max_tokens"], first["pictures"])):
                 job["answer"] = answer
@@ -304,6 +316,7 @@ def wangp_job(messages: list, max_tokens: int) -> dict:
             _worker.append(threading.Thread(target=_work, name="crisalida-ai", daemon=True))
             _worker[0].start()
     _jobs.put(job)
+    activity.ai_queued(+1)
     return job
 
 

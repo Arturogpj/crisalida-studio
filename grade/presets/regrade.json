@@ -95,5 +95,10 @@
   "1.0": "keeps the most detail (0.88 -> 0.84 of the source) but carries the look about 15% weaker at first",
   "1.2": "default: colour closest to the edited still on average, detail 0.86 -> 0.79",
   "1.35": "the LoRA author's value: strongest carry, detail 0.85 -> 0.78, colour overshoots by the end"
+ },
+ "major": {
+  "loras_multipliers": "1.35",
+  "add_words": true,
+  "_about": "A major edit (clothes, objects) in the first frame. Tested 2026-12-10 on the headshot: at 1.2 with no words Ripple fell back to the sweater from frame 2; at 1.35 with a sentence describing the jacket it held all 192 frames. 1.35 is the strength Ripple's makers recommend. Lettering (a shop sign) still drifted after about 1 s even at 1.35."
  }
 }

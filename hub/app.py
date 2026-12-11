@@ -34,7 +34,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
-from . import ai, paths, sidecar
+from . import activity, ai, paths, sidecar
 
 VERSION = "0.1.0"
 TOOLS = ("script", "score", "refine", "grade")
@@ -97,6 +97,12 @@ def _static(root: Path, relative: str) -> Response:
         raise HTTPException(404)
     # Always ask again (the answer is a quick "not changed" on this PC). Never "immutable": a rebuilt page can keep the
     # same hashed file name while its content changed, and a browser must not keep showing the old one.
+    if target.name == "index.html":   # every page gets the studio's activity line (shared/activity.js), built pages too
+        page = target.read_text(encoding="utf-8")
+        if "shared/activity.js" not in page and "</body>" in page:
+            src = "shared/activity.js" if target.parent.resolve() == paths.WEB_DIR.resolve() else "../shared/activity.js"
+            page = page.replace("</body>", f'<script type="module" src="{src}"></script>\n</body>', 1)
+        return Response(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
     return FileResponse(target, media_type=_MIME.get(target.suffix.lower()), headers={"Cache-Control": "no-cache"})
 
 
@@ -377,6 +383,12 @@ def create_app(backends: dict | None = None, *, hosts: tuple[str, ...] = (), sit
         return {"ok": True, "size": target.stat().st_size}
 
     # ── the studio's one AI choice ───────────────────────────────────────────────────────────────────────────────────────────
+    # ── what WanGP is doing now: the activity line on every page (hub/activity.py) ─────────────────────────────────────────
+    @app.get("/api/hub/activity")
+    def activity_get():
+        activity.watch()
+        return JSONResponse(activity.snapshot(), headers={"Cache-Control": "no-store"})
+
     @app.get("/api/hub/ai")
     def ai_get():
         return JSONResponse(ai.public(), headers={"Cache-Control": "no-store"})

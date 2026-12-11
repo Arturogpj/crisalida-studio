@@ -43,7 +43,30 @@ export const SHOT_FX = {
     build: fogBody,
   },
 };
-export const SHOT_FX_ORDER = ["blur", "tilt", "nearfar", "fog"];   // the order the picture goes through them
+SHOT_FX.handheld = {
+  name: "Handheld camera", line: "The camera held by a person: breathing, sway, the hand's tremor, footsteps. Motion blur follows the movement.",
+  on: "cam.on", sliders: ["cam.amount", "cam.energy", "cam.walk"], more: ["cam.breath", "cam.roll", "cam.rig", "cam.shutter"],
+  add(L) { L.cam.on = true; if (!(L.cam.amount > 0)) L.cam.amount = 30; },
+  clear(L) { L.cam.on = true; L.cam.amount = 0; },
+  build: handheldBody,
+};
+// starting points for the handheld camera: [name, what it is like, values]
+const HANDHELD = [
+  ["Shoulder rig", "A camera on the shoulder, standing: slow sway, little tremor.", { amount: 25, energy: 30, walk: 0, breath: 60, roll: 25, rig: 75, shutter: 180 }],
+  ["Documentary", "Bare hands, following people: alive, a little nervous.", { amount: 45, energy: 55, walk: 0, breath: 50, roll: 40, rig: 25, shutter: 180 }],
+  ["Walking", "The operator walks with the subject.", { amount: 40, energy: 45, walk: 70, breath: 40, roll: 35, rig: 50, shutter: 180 }],
+  ["Chaos", "Running, a fight, a war film: fast, crisp, jittery frames.", { amount: 80, energy: 85, walk: 40, breath: 20, roll: 60, rig: 0, shutter: 45 }],
+];
+function handheldBody(store, L, sliders, folds) {
+  const D = SHOT_FX.handheld;
+  const btns = HANDHELD.map(([name, line, v]) => h("button.pn-tb", { type: "button", text: name, "data-help": line, "data-help-label": name,
+    on: { click: () => edit(store, Lk => { Object.assign(Lk.cam, v); Lk.cam.on = true; }, "Handheld: " + name) } }));
+  const main = D.sliders.map(p => bindSlider(store, p, L)), more = D.more.map(p => bindSlider(store, p, L));
+  sliders.push(...main, ...more);
+  return [h("div.pn-row", { style: { flexWrap: "wrap", gap: "6px" } }, btns), main.map(x => x.el),
+    fold("More", "Breathing, tilt, the rig and the motion blur.", more.map(x => x.el), folds, "handheld.more")];
+}
+export const SHOT_FX_ORDER = ["blur", "tilt", "nearfar", "fog", "handheld"];   // the order the picture goes through them
 const SHAPE_WORDS = { round: "Round", blades: "Blades", ring: "Ring", oval: "Tall oval", swirl: "Swirl", cateye: "Cat eye" };
 const SHAPE_MORE = { blades: ["blur.blades", "blur.round", "blur.rot"], oval: ["blur.squeeze"], swirl: ["blur.swirl"], cateye: ["blur.cat"] };
 const say = (store, t) => { if (typeof store.say === "function") store.say(t); };

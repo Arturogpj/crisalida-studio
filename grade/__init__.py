@@ -1,4 +1,4 @@
-"""The grade tool's backend: the AI half of the colour page (one frame repainted in words by MiniMax H3 image, one shot re-rendered
+"""The grade tool's backend: the AI half of the colour page (one frame repainted in words by Ideogram 4.6, one shot re-rendered
 from its edited first frame by LTX with the Ripple LoRA), its job runner and its REST, inside the Crisalida hub plugin.
 
 The grading itself runs in the browser (web/grade/); this package only does what needs the models inside WanGP.
@@ -53,9 +53,9 @@ def status() -> dict:
         elif frame_edit:
             detail = "The AI can repaint a frame. Re-rendering a shot needs the Ripple LoRA, which is not on this PC."
         elif regrade:
-            detail = "The AI can re-render a shot. Repainting a frame needs the H3 image model, which is not on this PC."
+            detail = "The AI can re-render a shot. Repainting a frame needs the Ideogram 4.6 image model, which is not on this PC."
         else:
-            detail = "The AI models this needs (H3 image, Ripple) are not on this PC."
+            detail = "The AI models this needs (Ideogram 4.6, Ripple) are not on this PC."
         return dict(base, ok=True, detail=detail, frame_edit=frame_edit, regrade=regrade)
     except Exception as error:  # a broken preset must not take the page down
         return dict(base, ok=False, detail=f"The AI half could not read its settings: {error}")

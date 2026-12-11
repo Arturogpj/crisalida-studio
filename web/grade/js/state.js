@@ -413,6 +413,17 @@ export const store = {
     if (step.label) this.say('Done again: ' + plainLabel(step.label) + '.');
     return true;
   },
+  /** History panel: the undo steps (oldest first) and the redo steps (next redo first), in plain labels. */
+  historyLabels() {
+    return { undo: undoStack.map(s => plainLabel(s.label || 'A change')), redo: redoStack.map(s => plainLabel(s.label || 'A change')).reverse() };
+  },
+  /** Jump to the moment with exactly n undo steps behind it (0 = before the first change). */
+  jumpHistory(n) {
+    let guard = 0;
+    while (undoStack.length > n && guard++ < 1000) { if (!this.undo()) break; }
+    while (undoStack.length < n && redoStack.length && guard++ < 1000) { if (!this.redo()) break; }
+    this._undoFlags();
+  },
   _undoFlags() {
     const u = undoStack.length > 0, r = redoStack.length > 0;
     if (u !== this.canUndo || r !== this.canRedo) { this.canUndo = u; this.canRedo = r; emit('undo'); }
