@@ -165,14 +165,29 @@ def availability() -> dict:
     ok, why = runner.wangp_ready()
     if not ok:
         return {"click": False, "follow": False, "depth": False, "detail": why}
-    gone = {kind: missing(kind) for kind in ("click", "follow", "depth")}
-    can = {kind: not files for kind, files in gone.items()}
-    if all(can.values()):
-        detail = "Ready: click a person or thing, follow it through the shot, or work out distances."
-    else:
-        lost = sorted({os.path.basename(f) for files in gone.values() for f in files})
-        detail = "Some model files are not on this PC (" + ", ".join(lost) + "), so those buttons stay off."
-    return dict(can, detail=detail)
+    from ..hub import downloads
+    detail = "Ready: click a person or thing, follow it through the shot, or work out distances."
+    to_fetch = sum(entry[2] for kind in ("click", "follow", "depth") for entry in downloads.missing(kind))
+    if to_fetch:
+        detail += f" The first time you use each one, its model is downloaded ({downloads.size_words(to_fetch)} for all of them)."
+    depth_size = sum(entry[2] for entry in downloads.missing("depth"))   # the page then waits to be asked before it works out distances
+    return {"click": True, "follow": True, "depth": True, "depth_first": downloads.size_words(depth_size) if depth_size else "", "detail": detail}
+
+
+def fetch(kind: str, record) -> None:
+    """The model files of this kind, downloaded the first time it is used (before the graphics card is asked for)."""
+    from ..hub import downloads, gpu
+    if standin.active():
+        return
+    try:
+        downloads.ensure(kind, tell=lambda share, text: _tell(record, share, text), cancelled=lambda: _stopped(record))
+    except downloads.Stopped:
+        raise gpu.Stopped()
+    except downloads.DownloadError as error:
+        raise MaskError(str(error))
+    if missing(kind):
+        raise MaskError("The model for this is not on this PC (" + ", ".join(os.path.basename(f) for f in missing(kind)) + ").")
+    _tell(record, 0.0, WAITING)
 
 
 def refuse_unless_ready(kind: str) -> None:
@@ -185,9 +200,6 @@ def refuse_unless_ready(kind: str) -> None:
     ok, why = runner.wangp_ready()
     if not ok:
         raise MaskError(why)
-    files = missing(kind)
-    if files:
-        raise MaskError("The model for this is not on this PC (" + ", ".join(os.path.basename(f) for f in files) + ").")
 
 
 # ---- progress and stop (record = the runner's job record, or None for a click answered at once) ----
@@ -355,6 +367,7 @@ def click_job(record, request) -> dict | None:
     from . import runner
     session = get_session(request["session"])
     r = rules()["sam"]
+    fetch("click", record)
     started = time.time()
     with _gpu(record, r["need_gb"]):
         _tell(record, 0.3, "Finding what you clicked")
@@ -484,6 +497,7 @@ def follow_job(record, request) -> dict | None:
                     time.sleep(pace)
     else:
         refuse_unless_ready("follow")
+        fetch("follow", record)
         model_name = "MatAnyone"
         warmup = int(r["matanyone"].get("warmup", 10))
         last = {}
@@ -600,6 +614,7 @@ def depth_job(record, request) -> dict | None:
     standin_on = standin.active()
     if not standin_on:
         refuse_unless_ready("depth")
+        fetch("depth", record)
     size = max(2, int(r["piece_frames"]))
     try:
         for s, e in shots:

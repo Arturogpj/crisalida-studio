@@ -759,7 +759,7 @@ async function paintViewNote() {
   try {
     const J = await import('./panels/maskjobs.js'), job = J.jobOf('depth');
     if (job) text = job.text;
-    else if (!J.shotHasDepth(store)) { const st = await J.status(false); text = st.depth ? 'This shot has no distances yet. They are worked out when a clip opens; press Depth again to start.' : J.NO_HUB; }
+    else if (!J.shotHasDepth(store)) { const st = await J.status(false); text = !st.depth ? J.NO_HUB : st.depthFirst ? `This shot has no distances yet. Press Depth again to start. The first time, this downloads ${st.depthFirst}.` : 'This shot has no distances yet. They are worked out when a clip opens; press Depth again to start.'; }
   } catch (e) { text = ''; }
   if (store.view.show !== 'depth') return;
   depthState = text;

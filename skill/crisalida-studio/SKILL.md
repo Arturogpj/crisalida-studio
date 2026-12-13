@@ -38,6 +38,11 @@ It comes with the Crisálida Studio plugin for WanGP. WanGP must be running with
 - **GPU jobs: ask first, every time.** Renders, recordings and AI image jobs (Calliope takes, Euterpe `make` / `record`
   / `foley` / `moment-redo`, Morpho `render`, Iris `ai-repaint` / `ai-redo` / `ai-depth`) use the user's GPU and cannot
   be undone. Get a clear yes for each one. Where a `--dry` exists, use it first to show what would be sent.
+- **The first use of a function can download its AI model** (Euterpe `split` about 2 GB; Iris distances 1.3 GB, clicking and
+  following a person 1.4 GB, Ripple 0.7 GB; WanGP's own models too). Tell the user before, and let it finish: the job's status
+  says how far it is, and after Stop the next try continues it.
+- **Selling songs:** YuE2 (it writes every melody) is for non-commercial use only, ACE Music allows paid work with limits. If
+  the user asks, point them to "Can I sell my music?" in Euterpe's help.
 - Every page has a Stop for its jobs; from here it is `crisalida <tool> stop`.
 - The open project is the user's real work. Never save over a file, open another project or start a new one unless
   they asked.

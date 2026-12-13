@@ -245,7 +245,7 @@ export async function maskStatus() {
   const s = await aiStatus();
   if (!s.reached) return { ok: false, click: false, follow: false, depth: false, detail: NO_HUB, reached: false };
   const m = s.masks || {};
-  return { ok: !!(m.click || m.follow || m.depth), click: !!m.click, follow: !!m.follow, depth: !!m.depth, detail: String(m.detail || s.detail || ""), reached: true };
+  return { ok: !!(m.click || m.follow || m.depth), click: !!m.click, follow: !!m.follow, depth: !!m.depth, depthFirst: String(m.depth_first || ""), detail: String(m.detail || s.detail || ""), reached: true };
 }
 
 /** The bundle file of a mask or of distances, by its sha256. -> ArrayBuffer (rejects with a plain sentence) */

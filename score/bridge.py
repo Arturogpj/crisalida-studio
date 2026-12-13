@@ -461,7 +461,15 @@ def _listen_run(record, audio):
 
             offload_registry.unload_vram()  # whatever WanGP left in VRAM goes back to RAM first
             scoring = importlib.import_module("models.TTS.yue2.sheetsage2.scoring")
-            checkpoint = fl.locate_file(os.path.join("sheetsage2", "SheetSage2_MERT2_bf16.safetensors"))
+            name = os.path.join("sheetsage2", "SheetSage2_MERT2_bf16.safetensors")
+            if fl.locate_file(name, error_if_none=False) is None:
+                from models.TTS.yue2.yue2_handler import REPO_ID
+
+                from ..hub import downloads
+
+                record["statusText"] = "First time only: downloading the listener (1.4 GB). WanGP's window shows how far it is..."
+                downloads.wangp_files(lambda get: get(repoId=REPO_ID, sourceFolderList=["sheetsage2"], fileList=[[os.path.basename(name)]]))
+            checkpoint = fl.locate_file(name)
 
             def progress(step_idx=0, override_num_inference_steps=None, progress_title="Listening", **_):
                 total = override_num_inference_steps or 0
@@ -477,133 +485,6 @@ def _listen_run(record, audio):
     except Exception as exc:  # report, never crash WanGP
         _log(f"listen failed: {exc}")
         record.update(status="error", errors=[str(exc) or exc.__class__.__name__], finishedAt=time.time())
-
-
-def _models_dir():
-    """Where the stem-split models live (state dir / models), next to the pairing key."""
-    base = os.path.dirname(_config_file) if _config_file else os.path.join(_work or "", "..")
-    return os.path.join(base, "models")
-
-
-def _stems_submit(body):
-    """Split a finished recording into editable instrument layers (stemsplit prototype)."""
-    audio = _output_path(body.get("audio", ""))
-    detail = str(body.get("detail") or "normal")
-    presets = {"simple": ("big", 4), "normal": ("families", 10), "full": ("instruments", 0)}
-    grouping, max_stems = presets.get(detail, presets["normal"])
-    if body.get("grouping") in ("instruments", "families", "core", "big"):
-        grouping = str(body["grouping"])
-    if body.get("max_stems") is not None:
-        max_stems = int(body["max_stems"])
-    try:
-        gate_db = float(body.get("gate_db", 35) or 0)
-    except Exception:
-        gate_db = 35.0
-    job_id = uuid.uuid4().hex[:12]
-    record = {"id": job_id, "kind": "stems", "status": "running", "createdAt": time.time(),
-              "settings": {"model": "Mega53 + CLAP listener", "detail": detail, "grouping": grouping,
-                           "max_stems": max_stems, "gate_db": gate_db, "audio": body.get("audio", "")},
-              "progress": None, "statusText": "Starting...", "log": [], "files": [], "errors": []}
-    _register(record)
-    threading.Thread(target=_stems_run, args=(record, audio, grouping, max_stems, gate_db),
-                     name=f"holy-music-stems-{job_id}", daemon=True).start()
-    return record
-
-
-def _stems_run(record, audio, grouping, max_stems, gate_db):
-    try:
-        while _wangp_busy():
-            if record.get("cancel"):
-                record.update(status="cancelled", finishedAt=time.time())
-                return
-            record["statusText"] = "Waiting for WanGP to finish what it's doing..."
-            time.sleep(1)
-        with _gpu_gate:
-            try:
-                from shared.utils import offload_registry
-
-                offload_registry.unload_vram()
-            except Exception:
-                pass
-            models = _models_dir()
-            ckpt = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems_v1.ckpt")
-            cfg = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems.yaml")
-            clap = os.path.join(models, "laion--larger_clap_general")
-            if not (os.path.isfile(ckpt) and os.path.isfile(cfg) and os.path.isdir(clap)):
-                raise RuntimeError("Split models are not installed yet — run "
-                                   "tools/stemsplit/download_models.py --out " + models)
-            impl_dir = os.path.join(os.path.dirname(__file__), "stemsplit_impl")
-            if impl_dir not in sys.path:
-                sys.path.insert(0, impl_dir)
-            import soundfile as sf
-
-            import stemsplit as ss
-            from listener import ClapListener
-            from roformer_model import RoformerSeparator
-
-            x, sr = ss.read_audio(audio)
-            lite, vram_gb, chunk = False, 0.0, 10.0
-            try:
-                import torch
-
-                if torch.cuda.is_available():
-                    total = torch.cuda.get_device_properties(torch.cuda.current_device()).total_memory
-                    if total < 12 * 1024 ** 3:  # small cards: swapped estimators + 2s chunks + fp16 listener
-                        lite, vram_gb, chunk = True, 8.0, 2.0
-            except Exception:
-                pass
-            listener = ClapListener(clap, device="auto", dtype="fp16" if lite else "fp32")
-            separator = RoformerSeparator(ckpt, cfg, lite=lite, vram_gb=vram_gb, chunk_seconds=chunk)
-
-            def progress(msg=""):
-                if record.get("cancel"):
-                    raise RuntimeError("cancelled")
-                text = str(msg)
-                pct = 85 if "Listener" in text else 65 if "Separated" in text else 35 if "Instruments" in text else 50
-                record["progress"] = {"phase": text or "Splitting", "status": text or "Splitting",
-                                      "percent": pct, "step": None, "total": None}
-                record["statusText"] = text or "Splitting into layers..."
-
-            try:
-                result = ss.split_song(x, sr, separator,
-                                       ss.Options(gate_db=gate_db, grouping=grouping, max_stems=max_stems),
-                                       progress=progress, listener=listener)
-            finally:
-                separator.close()
-                listener.close()
-            try:
-                from shared.utils import offload_registry
-
-                offload_registry.unload_vram()
-            except Exception:
-                pass
-            outdir = os.path.join(_work, "stems", record["id"])
-            manifest = ss.save_split(result, os.path.basename(audio), sr, outdir)
-            files = []
-            for entry in manifest["stems"]:
-                path = os.path.join(outdir, entry["file"])
-                info = sf.info(path)
-                files.append({"audio": _rel(path), "name": entry["name"], "slug": entry["slug"],
-                              "level_db": entry["level_db"], "gain_db": entry.get("gain_db", 0),
-                              "muted": bool(entry.get("muted")), "gate_regions": entry.get("gate_regions", []),
-                              "duration": round(info.frames / info.samplerate, 3)})
-            record.update(status="done", statusText="Done", files=files,
-                          stems=manifest["stems"], dropped=manifest.get("dropped", []),
-                          warnings=manifest.get("warnings", []))
-    except Exception as exc:
-        cancelled = bool(record.get("cancel")) or "cancelled" in str(exc)
-        _log(f"stems failed: {exc}")
-        record.update(status="cancelled" if cancelled else "error",
-                      statusText="Cancelled" if cancelled else "Split failed",
-                      errors=[] if cancelled else [str(exc) or exc.__class__.__name__])
-    finally:
-        record["finishedAt"] = time.time()
-
-
-def _models_dir():
-    """Where the stem-split models live (state dir / models), next to the pairing key."""
-    base = os.path.dirname(_config_file) if _config_file else os.path.join(_work or "", "..")
-    return os.path.join(base, "models")
 
 
 def _stems_submit(body):
@@ -632,7 +513,15 @@ def _stems_submit(body):
 
 
 def _stems_run(record, audio, grouping, max_stems, gate_db):
+    from ..hub import downloads
+
+    def fetching(share, text):  # the first split ever: its models come down now, before the graphics card is asked for
+        record["progress"] = {"phase": text, "status": text, "percent": round(share * 100), "step": None, "total": None}
+        record["statusText"] = text
+
     try:
+        downloads.ensure("split", tell=fetching, cancelled=lambda: bool(record.get("cancel")))
+        record["progress"] = None
         while _wangp_busy():
             if record.get("cancel"):
                 record.update(status="cancelled", finishedAt=time.time())
@@ -646,13 +535,10 @@ def _stems_run(record, audio, grouping, max_stems, gate_db):
                 offload_registry.unload_vram()
             except Exception:
                 pass
-            models = _models_dir()
+            models = str(downloads.folder("split"))
             ckpt = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems_v1.ckpt")
             cfg = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems.yaml")
             clap = os.path.join(models, "laion--larger_clap_general")
-            if not (os.path.isfile(ckpt) and os.path.isfile(cfg) and os.path.isdir(clap)):
-                raise RuntimeError("Split models are not installed yet — run "
-                                   "tools/stemsplit/download_models.py --out " + models)
             impl_dir = os.path.join(os.path.dirname(__file__), "stemsplit_impl")
             if impl_dir not in sys.path:
                 sys.path.insert(0, impl_dir)
@@ -712,7 +598,7 @@ def _stems_run(record, audio, grouping, max_stems, gate_db):
                           stems=manifest["stems"], dropped=manifest.get("dropped", []),
                           warnings=manifest.get("warnings", []))
     except Exception as exc:
-        cancelled = bool(record.get("cancel")) or "cancelled" in str(exc)
+        cancelled = bool(record.get("cancel")) or "cancelled" in str(exc) or isinstance(exc, downloads.Stopped)
         _log(f"stems failed: {exc}")
         record.update(status="cancelled" if cancelled else "error",
                       statusText="Cancelled" if cancelled else "Split failed",
@@ -770,6 +656,10 @@ def _foley_run(record, video, start, end, prompt, seed):
 
             offload_registry.unload_vram()  # whatever WanGP left in VRAM goes back to RAM first
             _fix_t5gemma()
+            from ..hub import downloads
+
+            record["statusText"] = "Getting the foley model ready (the first time it is downloaded; WanGP's window shows how far it is)..."
+            downloads.wangp_files(lambda get: audio_api.download_for_method("prismaudio", get))
 
             def progress(phase, current=None, total=None):
                 percent = int(100 * current / total) if current is not None and total else (record.get("progress") or {}).get("percent", 0)
@@ -1020,10 +910,6 @@ def _build_app():
         body = await request.json()
         return JSONResponse(_job_view(await _run_sync(_stems_submit, body)))
 
-    async def stems_route(request):
-        body = await request.json()
-        return JSONResponse(_job_view(await _run_sync(_stems_submit, body)))
-
     async def file(request):
         name = request.query_params.get("name", "")
         path = os.path.join(_outputs, *name.replace("\\", "/").split("/"))
@@ -1146,7 +1032,6 @@ def _build_app():
         Route("/music/probe", guard(probe)),
         Route("/music/compose", guard(compose), methods=["POST"]),
         Route("/music/foley", guard(foley), methods=["POST"]),
-        Route("/music/stems", guard(stems_route), methods=["POST"]),
         Route("/music/stems", guard(stems_route), methods=["POST"]),
         Route("/music/listen", guard(listen), methods=["POST"]),
         Route("/music/shots", guard(shots)),

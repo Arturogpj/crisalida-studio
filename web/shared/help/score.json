@@ -380,14 +380,14 @@
           "title": "Split into layers",
           "label": "Split layers",
           "short": "On the Production Track row, press **split**, choose Simple, Normal or Full, and the recording comes back as separate instrument layers under it.",
-          "text": "Press **split** on the Production Track row and choose how much detail you want: **Simple** (about 4 tracks), **Normal** (about 10 by family) or **Full** (every instrument). After the split, the layers **are** the song: the recording itself never plays again, and the Production Track's speaker and volume only control the layers together. No sound is left outside the picked tracks — turning every layer to 0 gives silence at any master volume — and the instruments appear as layers underneath that you can mute, turn up or solo one by one. Progress shows on the button, along the bottom, and in Activity. One Undo removes every layer.",
+          "text": "Press **split** on the Production Track row and choose how much detail you want: **Simple** (about 4 tracks), **Normal** (about 10 by family) or **Full** (every instrument). After the split, the layers **are** the song: the recording itself never plays again, and the Production Track's speaker and volume only control the layers together. No sound is left outside the picked tracks — turning every layer to 0 gives silence at any master volume — and the instruments appear as layers underneath that you can mute, turn up or solo one by one. **The first time**, the splitter downloads what it needs (about 2 GB), so that split takes longer. It only happens once, and Stop in Activity is safe: the next try continues where it stopped. Progress shows on the button, along the bottom, and in Activity. One Undo removes every layer.",
           "when": "You want to control the instruments inside a finished recording separately.",
           "steps": [
             "On the Production Track row, press **split** and choose Simple, Normal or Full.",
             "Wait for the bottom progress message to finish (Activity at the top shows it too).",
             "The layers appear under the Production Track; the original turns itself off so nothing doubles. Mute, solo and volume per layer work as usual."
           ],
-          "ifNot": "No split button? Hard-refresh the page (Ctrl+Shift+R) so the newest build loads, and make sure WanGP is connected (top bar)."
+          "ifNot": "Taking very long the first time? It is downloading the splitter (about 2 GB); Activity shows how far it is. No split button? Hard-refresh the page (Ctrl+Shift+R) so the newest build loads, and make sure WanGP is connected (top bar)."
         },
         {
           "title": "Can I sell my music?",

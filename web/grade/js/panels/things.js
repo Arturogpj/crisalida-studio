@@ -546,7 +546,7 @@ export function mount(el, store) {
     c.busy = true; c.ctl = new AbortController();
     const n = c.clicks.length;
     const r = await ai.maskClick({ clip: store.clip, session: c.session, frame: c.frame, frames: store.project.clip.frames, clicks: c.clicks },
-      { signal: c.ctl.signal, onProgress: () => { if (clk === c) c.sayEl.textContent = WAIT_SAY; } });
+      { signal: c.ctl.signal, onProgress: p => { if (clk === c) c.sayEl.textContent = /^First time/.test(p.message) ? p.message : WAIT_SAY; } });
     if (clk !== c) return;
     c.busy = false; c.sayEl.textContent = CLICK_SAY;
     if (r.ok && r.mask) {

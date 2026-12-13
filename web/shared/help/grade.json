@@ -418,7 +418,7 @@
             "Above the picture: **Picture** is the graded view, **Depth** shows distance (near light, far dark, with a Near/Far key), **Selection** shows what the chosen layer takes over a dimmed picture.",
             "Press **D** for Depth, **S** for Selection, and again to go back to Picture."
           ],
-          "ifNot": "Depth is blank or says it needs WanGP? Distances are worked out when a clip opens if WanGP is running; the chip under the picture shows progress with a Stop button. Without WanGP, press Depth again to start them."
+          "ifNot": "Never used distances before? Press **Depth** again: the first time, it downloads 1.3 GB. After that, distances are worked out by themselves when a clip opens. Depth is blank or says it needs WanGP? Distances are worked out when a clip opens if WanGP is running; the chip under the picture shows progress with a Stop button. Without WanGP, press Depth again to start them."
         },
         {
           "title": "Light only a face",
@@ -454,7 +454,7 @@
             "Click inside an existing layer to nest: a tie inside the man changes only inside him, and hides with him.",
             "Each such layer can carry its own light (Relight), look, film and blur. Needs WanGP running on this computer; a mask made on another clip does nothing here."
           ],
-          "ifNot": "The follow lost them at a cut? Click once per shot — tracking deliberately doesn't cross cuts."
+          "ifNot": "The first time, this downloads its AI models (about 1.4 GB in all), so the first click and the first follow take longer. The follow lost them at a cut? Click once per shot — tracking deliberately doesn't cross cuts."
         },
         {
           "title": "Behind this, By distance",
@@ -553,7 +553,7 @@
             "Press **Preview**: the repainted first frame fills the picture with an “AI preview” badge — nothing is applied yet. **Try again** repaints.",
             "Press **Apply to shot**: the whole shot is redone from that frame and lands as an AI layer you can blend (eye, Strength, where it shows)."
           ],
-          "ifNot": "Face drifted to a different person? Say the change bigger and clearer, and name what must stay (the same person). Fine skin detail rarely survives the video redo — Ripple carries looks and things, not pores."
+          "ifNot": "The first redo takes much longer because its AI models are downloaded then, only once. Face drifted to a different person? Say the change bigger and clearer, and name what must stay (the same person). Fine skin detail rarely survives the video redo — Ripple carries looks and things, not pores."
         },
         {
           "title": "In the look I picked, or in my own words",

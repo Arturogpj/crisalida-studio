@@ -28,7 +28,7 @@ export function stop(key) { const j = jobs.get(key); if (j && j.ctl) j.ctl.abort
 function tell(store, key, j) { if (j) jobs.set(key, j); else jobs.delete(key); store.emit("maskjob", { key, job: j || null }); }
 /** "Following it: frame 40 of 192" from the job's progress, or the hub's own words while it waits for WanGP. */
 function words(p, what, n) {
-  if (p && p.state === "queued" && p.message) return p.message;
+  if (p && p.message && (p.state === "queued" || /^First time|download/.test(p.message))) return p.message;
   const k = Math.max(0, Math.min(n, Math.round((+p.progress || 0) * n)));
   return `${what}: frame ${k} of ${n}`;
 }
@@ -92,10 +92,10 @@ export async function depth(store, { all = false, quiet = false } = {}) {
   return true;
 }
 const covers = (m, s) => !!(m && ((m.covers || []).some(r => r[0] <= s.start && r[1] >= s.end) || !(m.covers && m.covers.length)));
-/** When a clip opens: distances for every shot, worked out on their own when WanGP is running. Nothing happens without it. */
+/** When a clip opens: distances for every shot, worked out on their own when WanGP is running and the model is here. */
 export async function autoDepth(store) {
   if (!store.clip || store.clip.kind !== "video" || jobs.has("depth")) return false;
-  const st = await status(true); if (!st.depth) return false;
+  const st = await status(true); if (!st.depth || st.depthFirst) return false;   // its model is not here yet: it comes down when the person asks for distances
   const P = store.project, d = store.mattes && store.mattes.depth();
   if (d && P.shots.every(s => covers(d, s))) return false;
   return depth(store, { all: true, quiet: true });

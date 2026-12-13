@@ -73,7 +73,7 @@
   keyframes <music|clip id> [--at t --db n | --remove t | --clear]
       Volume keyframes of a sound clip (the music, a split instrument, a foley, your audio): list them, put one at a moment of the film (--at, with its level in dB from -60 silent to 12; without --db it lands on the line and changes nothing yet), remove the one nearest a moment (--remove), or clear them all. On the music of a split song they shape every instrument together.
   split [simple|normal|full] [--dry]
-      Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). After a split the layers ARE the song: the recording itself never plays again, the Production Track speaker/volume only parent the layers, and turning every layer to 0 gives silence at any master volume. One Undo removes all layers.
+      Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). The first split ever downloads its models (about 2 GB), later ones do not. After a split the layers ARE the song: the recording itself never plays again, the Production Track speaker/volume only parent the layers, and turning every layer to 0 gives silence at any master volume. One Undo removes all layers.
   take-use <take>
       Put a finished take on the timeline (it replaces the music there), as Use in Assets.
   take-remove <take>

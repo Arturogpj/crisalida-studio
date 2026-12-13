@@ -45,18 +45,10 @@ def status() -> dict:
         ready, why = runner.wangp_ready()
         image_missing = store.missing_files(store.preset("frame_edit").get("needs_files"))
         ripple_missing = store.missing_files(store.preset("regrade").get("needs_files"))
-        frame_edit, regrade = ready and not image_missing, ready and not ripple_missing
-        if not ready:
-            detail = why
-        elif frame_edit and regrade:
-            detail = "Ready: the AI can repaint a frame and re-render a shot."
-        elif frame_edit:
-            detail = "The AI can repaint a frame. Re-rendering a shot needs the Ripple LoRA, which is not on this PC."
-        elif regrade:
-            detail = "The AI can re-render a shot. Repainting a frame needs the Ideogram 4.6 image model, which is not on this PC."
-        else:
-            detail = "The AI models this needs (Ideogram 4.6, Ripple) are not on this PC."
-        return dict(base, ok=True, detail=detail, frame_edit=frame_edit, regrade=regrade)
+        detail = "Ready: the AI can repaint a frame and re-render a shot." if ready else why
+        if ready and (image_missing or ripple_missing):
+            detail += " The first time you use each one, its AI model is downloaded, so that takes longer."
+        return dict(base, ok=True, detail=detail, frame_edit=ready, regrade=ready)
     except Exception as error:  # a broken preset must not take the page down
         return dict(base, ok=False, detail=f"The AI half could not read its settings: {error}")
 

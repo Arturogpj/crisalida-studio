@@ -1,4 +1,4 @@
-"""Real separator adapter: MVSep Mega 53-stem BS-RoFormer via audio-separator.
+"""Real separator adapter: MVSep Mega 53-stem BS-RoFormer (bs_roformer.py).
 
 Lazy torch import (importing this module never touches the GPU). The model is
 loaded once, run in overlapping 10 s chunks, and only the requested stems are
@@ -52,7 +52,7 @@ class RoformerSeparator:
         self.chunk_seconds = float(chunk_seconds)
         self._swap_handles = []
         import torch
-        from audio_separator.separator.uvr_lib_v5.roformer.bs_roformer import BSRoformer
+        from bs_roformer import BSRoformer
 
         self._torch = torch
         cfg = _yaml_load(Path(config))
@@ -60,27 +60,7 @@ class RoformerSeparator:
         self.sr = int(cfg["audio"].get("sample_rate", 44100))
         accepted = set(inspect.signature(BSRoformer.__init__).parameters)
         model_kwargs = {k: v for k, v in dict(cfg["model"]).items() if k in accepted}
-        # Compatibility shim: audio-separator < 0.48 has no mlp_expansion_factor
-        # parameter (the Mega53 YAML sets it to 2; the old MaskEstimator hard-
-        # defaults to 4, building every mask estimator at double width and
-        # failing the checkpoint load). The old __init__ is beartype-wrapped,
-        # so patching __defaults__ does nothing (verified); wrap the method
-        # to force the YAML value while building, then restore it.
-        mask_cls = None
-        orig_init = None
-        if "mlp_expansion_factor" not in accepted and "mlp_expansion_factor" in cfg["model"]:
-            from audio_separator.separator.uvr_lib_v5.roformer.bs_roformer import MaskEstimator
-
-            mask_cls = MaskEstimator
-            orig_init = MaskEstimator.__init__
-            forced = int(cfg["model"]["mlp_expansion_factor"])
-            MaskEstimator.__init__ = lambda self, dim, dim_inputs, depth, \
-                mlp_expansion_factor=forced: orig_init(self, dim, dim_inputs, depth, forced)
-        try:
-            model = BSRoformer(**model_kwargs)
-        finally:
-            if mask_cls is not None:
-                mask_cls.__init__ = orig_init
+        model = BSRoformer(**model_kwargs)
         state = torch.load(str(ckpt), map_location="cpu", weights_only=True)
         for key in ("state_dict", "state", "model"):
             if isinstance(state, dict) and isinstance(state.get(key), dict):

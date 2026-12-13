@@ -277,9 +277,6 @@ def _frame_edit(record, request, folder):
                     resolution=media.nearest_resolution(width, height, preset["resolutions"]))
     if request.get("seed") is not None:
         settings["seed"] = int(request["seed"])
-    missing = store.missing_files(preset.get("needs_files"))
-    if paths.INSIDE_WANGP and missing:
-        raise GradeError("The image model is not on this PC (" + ", ".join(os.path.basename(m) for m in missing) + ").")
     answer = _submit(record, settings, "The AI is repainting the frame", 0.05, 0.92)
     if answer is None:
         return None
@@ -331,9 +328,14 @@ def _regrade(record, request, folder):
     loras = [str(name) for name in settings.get("activated_loras") or []]
     if any(word in name.lower() for name in loras for word in preset["forbidden_lora_words"]):
         raise GradeError("The regrade preset names a detail LoRA. That is not allowed here (it can paste other faces into the shot).")
-    missing = store.missing_files(preset.get("needs_files"))
-    if paths.INSIDE_WANGP and missing:
-        raise GradeError("Ripple is not on this PC (" + ", ".join(os.path.basename(m) for m in missing) + ").")
+    if paths.INSIDE_WANGP:   # the first time: Ripple comes down (WanGP fetches the video model itself)
+        from ..hub import downloads
+        try:
+            downloads.ensure("ripple", tell=lambda share, text: _progress(record, share, text), cancelled=lambda: _stopped(record))
+        except downloads.Stopped:
+            return None
+        except downloads.DownloadError as error:
+            raise GradeError(str(error))
     if _stopped(record):
         return None
     _progress(record, 0.03, "Building the guide clip: your edited frame, then the shot")

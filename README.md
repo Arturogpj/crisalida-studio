@@ -17,6 +17,12 @@ Needs WanGP 20.40 or newer.
 Press **AI** on the start page. One choice serves every tool: WanGP's own model, LM Studio, Claude Code, the opencode app,
 or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 
+## Downloads
+
+Nothing extra to install. A tool that needs its own AI model downloads it the first time you use it, and only then: splitting a
+song (2.1 GB), distances in Iris (1.3 GB), clicking and following a person (1.4 GB), Ripple (0.7 GB). If it is stopped, the
+next try continues where it left off.
+
 ## The music models
 
 In Euterpe, YuE2 writes the melody, and [ACE Music](https://acemusic.ai) or YuE2 records the final song. ACE Music needs
