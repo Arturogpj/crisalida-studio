@@ -54,6 +54,9 @@ const CSS = `
 :host([corner="tr"]) { bottom: auto; top: var(--cr-help-y, 22px); }
 :host([corner="tl"]) { right: auto; bottom: auto; left: var(--cr-help-x, 22px); top: var(--cr-help-y, 22px); }
 :host([inline]) { position: static; display: inline-flex; vertical-align: middle; }
+/* in a top bar it belongs to that bar: a full-screen editor opened over the page covers it (inside a flex bar a z-index counts
+   even without a position, and the butterfly used to sit on top of the editor's own buttons). Its fan and panel still rise above all. */
+:host([inline]:not([open]):not([fan])) { z-index: auto; }
 * { box-sizing: border-box; }
 
 .fly { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; -webkit-tap-highlight-color: transparent; }
@@ -515,6 +518,7 @@ class CrisalidaHelp extends HTMLElement {
     const $ = (s) => this.shadowRoot.querySelector(s);
     const fan = $('.fan');
     fan.hidden = false;
+    this.setAttribute('fan', '');                                         // (lifts an inline butterfly above the page while its fan is out)
     const o = fan.getBoundingClientRect();                                // where the fan's own 0,0 really is on screen
     L.ox = o.left; L.oy = o.top;
     L.X = (d) => (L.right ? L.cx + d : L.cx - d) - o.left;
@@ -539,6 +543,7 @@ class CrisalidaHelp extends HTMLElement {
   _fanClose() {
     if (!this._fan) return;
     this._fan = null; this._ti = -1; this._li = -1;
+    this.removeAttribute('fan');
     for (const name of ['close', 'leaf', 'hover']) this._wait(name);
     this._trail = [];
     window.removeEventListener('pointermove', this._onPointer);

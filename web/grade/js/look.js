@@ -73,9 +73,9 @@ export const PARAMS = [
   ["film.flicker", 0, 1, 0.05, 0],
   // print wear (owner, 10 Dec, after a 35 mm print scan of Pulp Fiction): what a projected print collects, laid over the finished
   // picture like the print itself. Dust on the print shows dark; dust on the negative was printed through, so it shows white.
-  ["film.dust", 0, 1, 0.05, 0],                        // specks: dark (print) and white (negative), new every frame, a few stay a while
+  ["film.dust", 0, 1, 0.05, 0],                        // specks: dark (print) and white (negative), new every frame; the slider sets how many, how big, how strong
   ["film.scratch", 0, 1, 0.05, 0],                     // thin vertical lines that run down the reel and wander slowly
-  ["film.hair", 0, 1, 0.05, 0],                        // a hair or fibre caught now and then, curled, dark, held a few frames
+  ["film.hair", 0, 1, 0.05, 0],                        // a hair in the gate, growing in from the edge, held for seconds, and loose fibres for one frame
   // light that got in (owner, 10 Dec: processed, not laid on top): extra light on the negative itself, so it goes through
   // the film's curve, halation and grain. Leaks: through the camera body, mostly from the base side (red layer first, so
   // red, then orange, then yellow-white as it grows). Flash: the first frames of a take, while the camera gets up to

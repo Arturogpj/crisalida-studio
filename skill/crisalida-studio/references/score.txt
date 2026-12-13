@@ -15,7 +15,7 @@
   takes
       This project's recordings, newest first (t1, t2…): done or running, how far, which is on the timeline.
   settings
-      How YuE2 records: Closeness, Guidance, quality steps, seed, creativity.
+      How the music is recorded: the model (ACE Music or YuE2), Closeness, Guidance, quality steps, seed, creativity.
   score
       The open song written out as an ABC score (the notes and chords YuE2 is given), from WanGP's own writer.
   title <text…>
@@ -23,15 +23,15 @@
   style <text…>  (or --text / --text-file)
       The Style box: how the music should feel, in your words. "style --text ''" empties it.
   music-style <text…|auto>
-      The Music Style: exactly what YuE2 reads. Yours stays (Make it keeps it); "auto" lets the AI write it again.
+      The Music Style: exactly what both models read, in your words. Yours stays; "auto" lets the AI write it, in its own way for each model.
   mood <auto|dark|bright>
       Dark (minor) or Bright (major). A key you set yourself moves to its relative key, as the Mood buttons do.
   speed <auto|slow|medium|fast|BPM>
       The speed, as the Speed buttons (slow 72, medium 100, fast 128) or an exact BPM (40-220). The song keeps its length in seconds.
   key <auto|C|Am|F#m…>
-      The key. One of: C G D A E B F# F Bb Eb Ab Db Am Em Bm F#m C#m G#m Dm Gm Cm Fm Bbm Ebm. Setting it also sets the mood (minor = dark).
+      Key: auto (the AI picks it with the next sketch).
   meter <4/4|3/4|6/8…>
-      Beats per bar. One of: 4/4 3/4 6/8 2/4 5/4 7/8 12/8. The song keeps its length in seconds.
+      How long the song is (2:30, or 150 for seconds). It grows by itself if notes run past it.
   length <seconds|m:ss>
       How long the song is (2:30, or 150 for seconds). It grows by itself if notes run past it.
   lyrics <text…|none>  (or --text-file path)
@@ -39,7 +39,7 @@
   group <sketch|chords|music|foley|audio> <on|off>
       Leave a group in or out of Play, like the speaker buttons on the rows.
   moment-add <from> <to> [feel] [--words "…"]
-      A new moment from..to (it makes room: moments it covers go, ones it overlaps get shorter). Feel: calm, build, climax, fade, return, hit, silent.
+      
   moment-cut <time>
       Cut where the music changes, like pressing M at that time: the moment there splits in two.
   moment-set <n> [--feel calm|build|…] [--words "…"] [--from t] [--to t] [--returns m]
@@ -70,6 +70,10 @@
       Take a clip off the timeline, like selecting it and pressing Delete (the file stays in Assets).
   clip-set <music|clip id> [--volume 0-2] [--at t] [--on|--off]
       Change a clip on the timeline: its volume, where it starts, in or out of Play.
+  keyframes <music|clip id> [--at t --db n | --remove t | --clear]
+      Volume keyframes of a sound clip (the music, a split instrument, a foley, your audio): list them, put one at a moment of the film (--at, with its level in dB from -60 silent to 12; without --db it lands on the line and changes nothing yet), remove the one nearest a moment (--remove), or clear them all. On the music of a split song they shape every instrument together.
+  split [simple|normal|full] [--dry]
+      Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). After a split the layers ARE the song: the recording itself never plays again, the Production Track speaker/volume only parent the layers, and turning every layer to 0 gives silence at any master volume. One Undo removes all layers.
   take-use <take>
       Put a finished take on the timeline (it replaces the music there), as Use in Assets.
   take-remove <take>
@@ -79,7 +83,7 @@
   place <asset id|take> <time>
       Put an asset (a video, your audio, a melody) or a take on the timeline at a time, as dragging it there.
   songs
-      The project files in your Projects/Score folder (.euterpe).
+      
   save [name] [--force]
       Save the open song to your projects folder (its title is the file name unless you give one). --force replaces a file this page did not open (the old one stays in _versions).
   open <name>
@@ -91,9 +95,9 @@
   redo [steps]
       Redo, as Ctrl+Shift+Z.
   make [--style "…"] [--plan "…"] [--dry] [--wait]
-      Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what YuE2 reads is filled (--style/--plan change it) and sent; --dry only shows it.
+      Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what it reads is filled (--style/--plan change it) and sent; --dry only shows it.
   record [--style "…"] [--plan "…"] [--fit] [--dry] [--wait]
-      Record: YuE2 turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first.
+      Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first.
   moment-redo <n> [--style "…"] [--plan "…"] [--dry] [--wait]
       Redo one moment: YuE2 writes a new tune for it (a WanGP job), and only that section of the sketch changes. A silent moment just goes quiet.
   foley <from> <to> <what you hear…> [--dry] [--wait]
@@ -110,5 +114,5 @@
       Play from the play position (or the marked stretch), as the Play button.
   pause
       Pause playback (the next play carries on from there).
-  settings-set [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]
-      Change how YuE2 records. NOT in Undo (as in the page, these are settings, not the song): set them back by hand.
+  settings-set [--model ace|yue2] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]
+      Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand.

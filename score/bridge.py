@@ -180,10 +180,69 @@ def _save_score(abc):
     return path
 
 
+def _ace_settings(body):
+    """Studio render request -> WanGP's ACE Music V1 Flash settings (WanGP 21.20 or newer). Make the sketch and Record only."""
+    from .holy_music_score import compile_song, parse_abc
+
+    if body.get("hum") or body.get("sourceAudio") or body.get("extend"):
+        raise ValueError("ACE Music can't continue a score or a recording here. Choose YuE2 for this.")
+    if _get_session().get_model_def("ace_music_v1_flash") is None:
+        raise ValueError("This WanGP doesn't have ACE Music yet. Update WanGP to 21.20 or newer, or choose YuE2.")
+    song = None
+    abc = str(body.get("abc") or "").strip()
+    if abc:
+        song = parse_abc(abc)
+    elif isinstance(body.get("song"), dict) and body.get("useScore", True):
+        song = body["song"]
+        abc, _ = compile_song(song)
+    longest = max(1, min(600, int(body.get("maxSeconds", 180))))
+    fields = {"save_score": 1}
+    # its own length field: with a score, the score's length; with none, the length asked for
+    if song:
+        from .holy_music_score import score_seconds
+
+        fields["target_duration"] = round(min(longest, float(score_seconds(song))), 2)
+    else:
+        fields["target_duration"] = longest
+    # the song's speed, key and meter as exact values: left out, it picks its own (and sometimes can't finish its plan)
+    if body.get("bpm"):
+        fields["bpm"] = float(body["bpm"])
+    key = re.fullmatch(r"([A-G][#b]?)(m|min|minor)?", str(body.get("key") or "").strip())
+    if key:
+        fields["keyscale"] = f"{key[1]} {'minor' if key[2] else 'major'}"
+    if re.fullmatch(r"\d{1,2}/\d{1,2}", str(body.get("meter") or "")):
+        fields["timesignature"] = str(body["meter"])
+    seed = int(body.get("seed", -1))
+    settings = {
+        "model_type": "ace_music_v1_flash",
+        # it reads section names, not their times
+        "prompt": re.sub(r"(\[[^\]\n]*?)\s+\d+:\d\d-\d+:\d\d\]", r"\1]", str(body.get("lyrics") or "").strip()) or "[Instrumental]",
+        "alt_prompt": str(body.get("style") or "").strip(),
+        "model_mode": 0,  # its own planner turns the description into a detailed arrangement (its default; 1 switched that off)
+        "num_inference_steps": 16,
+        "temperature": float(body.get("temperature", 1.0)),
+        "top_k": int(body.get("top_k", 100)),
+        "top_p": float(body.get("top_p", 0.95)),
+        "duration_seconds": longest,
+        "seed": seed if seed >= 0 else secrets.randbelow(2**31 - 1),
+        "custom_settings": fields,
+        "audio_prompt_type": "1" if abc else "0",
+        "multi_prompts_gen_type": "FG",
+        "repeat_generation": 1,
+        "prompt_enhancer": "",
+        "_api": {"return_side_files": False},
+    }
+    if abc:
+        settings["custom_guide"] = _save_score(abc)
+    return settings, None
+
+
 def _render_settings(body):
     """Studio render request -> WanGP YuE2 settings."""
     from .holy_music_score import compile_song
 
+    if body.get("engine") == "ace":
+        return _ace_settings(body)
     hum = bool(body.get("hum"))
     planning = int(body.get("planning", 0))
     settings = {
@@ -418,6 +477,248 @@ def _listen_run(record, audio):
     except Exception as exc:  # report, never crash WanGP
         _log(f"listen failed: {exc}")
         record.update(status="error", errors=[str(exc) or exc.__class__.__name__], finishedAt=time.time())
+
+
+def _models_dir():
+    """Where the stem-split models live (state dir / models), next to the pairing key."""
+    base = os.path.dirname(_config_file) if _config_file else os.path.join(_work or "", "..")
+    return os.path.join(base, "models")
+
+
+def _stems_submit(body):
+    """Split a finished recording into editable instrument layers (stemsplit prototype)."""
+    audio = _output_path(body.get("audio", ""))
+    detail = str(body.get("detail") or "normal")
+    presets = {"simple": ("big", 4), "normal": ("families", 10), "full": ("instruments", 0)}
+    grouping, max_stems = presets.get(detail, presets["normal"])
+    if body.get("grouping") in ("instruments", "families", "core", "big"):
+        grouping = str(body["grouping"])
+    if body.get("max_stems") is not None:
+        max_stems = int(body["max_stems"])
+    try:
+        gate_db = float(body.get("gate_db", 35) or 0)
+    except Exception:
+        gate_db = 35.0
+    job_id = uuid.uuid4().hex[:12]
+    record = {"id": job_id, "kind": "stems", "status": "running", "createdAt": time.time(),
+              "settings": {"model": "Mega53 + CLAP listener", "detail": detail, "grouping": grouping,
+                           "max_stems": max_stems, "gate_db": gate_db, "audio": body.get("audio", "")},
+              "progress": None, "statusText": "Starting...", "log": [], "files": [], "errors": []}
+    _register(record)
+    threading.Thread(target=_stems_run, args=(record, audio, grouping, max_stems, gate_db),
+                     name=f"holy-music-stems-{job_id}", daemon=True).start()
+    return record
+
+
+def _stems_run(record, audio, grouping, max_stems, gate_db):
+    try:
+        while _wangp_busy():
+            if record.get("cancel"):
+                record.update(status="cancelled", finishedAt=time.time())
+                return
+            record["statusText"] = "Waiting for WanGP to finish what it's doing..."
+            time.sleep(1)
+        with _gpu_gate:
+            try:
+                from shared.utils import offload_registry
+
+                offload_registry.unload_vram()
+            except Exception:
+                pass
+            models = _models_dir()
+            ckpt = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems_v1.ckpt")
+            cfg = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems.yaml")
+            clap = os.path.join(models, "laion--larger_clap_general")
+            if not (os.path.isfile(ckpt) and os.path.isfile(cfg) and os.path.isdir(clap)):
+                raise RuntimeError("Split models are not installed yet — run "
+                                   "tools/stemsplit/download_models.py --out " + models)
+            impl_dir = os.path.join(os.path.dirname(__file__), "stemsplit_impl")
+            if impl_dir not in sys.path:
+                sys.path.insert(0, impl_dir)
+            import soundfile as sf
+
+            import stemsplit as ss
+            from listener import ClapListener
+            from roformer_model import RoformerSeparator
+
+            x, sr = ss.read_audio(audio)
+            lite, vram_gb, chunk = False, 0.0, 10.0
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    total = torch.cuda.get_device_properties(torch.cuda.current_device()).total_memory
+                    if total < 12 * 1024 ** 3:  # small cards: swapped estimators + 2s chunks + fp16 listener
+                        lite, vram_gb, chunk = True, 8.0, 2.0
+            except Exception:
+                pass
+            listener = ClapListener(clap, device="auto", dtype="fp16" if lite else "fp32")
+            separator = RoformerSeparator(ckpt, cfg, lite=lite, vram_gb=vram_gb, chunk_seconds=chunk)
+
+            def progress(msg=""):
+                if record.get("cancel"):
+                    raise RuntimeError("cancelled")
+                text = str(msg)
+                pct = 85 if "Listener" in text else 65 if "Separated" in text else 35 if "Instruments" in text else 50
+                record["progress"] = {"phase": text or "Splitting", "status": text or "Splitting",
+                                      "percent": pct, "step": None, "total": None}
+                record["statusText"] = text or "Splitting into layers..."
+
+            try:
+                result = ss.split_song(x, sr, separator,
+                                       ss.Options(gate_db=gate_db, grouping=grouping, max_stems=max_stems),
+                                       progress=progress, listener=listener)
+            finally:
+                separator.close()
+                listener.close()
+            try:
+                from shared.utils import offload_registry
+
+                offload_registry.unload_vram()
+            except Exception:
+                pass
+            outdir = os.path.join(_work, "stems", record["id"])
+            manifest = ss.save_split(result, os.path.basename(audio), sr, outdir)
+            files = []
+            for entry in manifest["stems"]:
+                path = os.path.join(outdir, entry["file"])
+                info = sf.info(path)
+                files.append({"audio": _rel(path), "name": entry["name"], "slug": entry["slug"],
+                              "level_db": entry["level_db"], "gain_db": entry.get("gain_db", 0),
+                              "muted": bool(entry.get("muted")), "gate_regions": entry.get("gate_regions", []),
+                              "duration": round(info.frames / info.samplerate, 3)})
+            record.update(status="done", statusText="Done", files=files,
+                          stems=manifest["stems"], dropped=manifest.get("dropped", []),
+                          warnings=manifest.get("warnings", []))
+    except Exception as exc:
+        cancelled = bool(record.get("cancel")) or "cancelled" in str(exc)
+        _log(f"stems failed: {exc}")
+        record.update(status="cancelled" if cancelled else "error",
+                      statusText="Cancelled" if cancelled else "Split failed",
+                      errors=[] if cancelled else [str(exc) or exc.__class__.__name__])
+    finally:
+        record["finishedAt"] = time.time()
+
+
+def _models_dir():
+    """Where the stem-split models live (state dir / models), next to the pairing key."""
+    base = os.path.dirname(_config_file) if _config_file else os.path.join(_work or "", "..")
+    return os.path.join(base, "models")
+
+
+def _stems_submit(body):
+    """Split a finished recording into editable instrument layers (stemsplit)."""
+    audio = _output_path(body.get("audio", ""))
+    detail = str(body.get("detail") or "normal")
+    presets = {"simple": ("big", 4), "normal": ("families", 10), "full": ("instruments", 0)}
+    grouping, max_stems = presets.get(detail, presets["normal"])
+    if body.get("grouping") in ("instruments", "families", "core", "big"):
+        grouping = str(body["grouping"])
+    if body.get("max_stems") is not None:
+        max_stems = int(body["max_stems"])
+    try:
+        gate_db = float(body.get("gate_db", 35) or 0)
+    except Exception:
+        gate_db = 35.0
+    job_id = uuid.uuid4().hex[:12]
+    record = {"id": job_id, "kind": "stems", "status": "running", "createdAt": time.time(),
+              "settings": {"model": "Mega53 + CLAP listener", "detail": detail, "grouping": grouping,
+                           "max_stems": max_stems, "gate_db": gate_db, "audio": body.get("audio", "")},
+              "progress": None, "statusText": "Starting...", "log": [], "files": [], "errors": []}
+    _register(record)
+    threading.Thread(target=_stems_run, args=(record, audio, grouping, max_stems, gate_db),
+                     name=f"holy-music-stems-{job_id}", daemon=True).start()
+    return record
+
+
+def _stems_run(record, audio, grouping, max_stems, gate_db):
+    try:
+        while _wangp_busy():
+            if record.get("cancel"):
+                record.update(status="cancelled", finishedAt=time.time())
+                return
+            record["statusText"] = "Waiting for WanGP to finish what it's doing..."
+            time.sleep(1)
+        with _gpu_gate:
+            try:
+                from shared.utils import offload_registry
+
+                offload_registry.unload_vram()
+            except Exception:
+                pass
+            models = _models_dir()
+            ckpt = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems_v1.ckpt")
+            cfg = os.path.join(models, "mvsep_mega_model_bs_roformer_53_stems.yaml")
+            clap = os.path.join(models, "laion--larger_clap_general")
+            if not (os.path.isfile(ckpt) and os.path.isfile(cfg) and os.path.isdir(clap)):
+                raise RuntimeError("Split models are not installed yet — run "
+                                   "tools/stemsplit/download_models.py --out " + models)
+            impl_dir = os.path.join(os.path.dirname(__file__), "stemsplit_impl")
+            if impl_dir not in sys.path:
+                sys.path.insert(0, impl_dir)
+            import soundfile as sf
+
+            import stemsplit as ss
+            from listener import ClapListener
+            from roformer_model import RoformerSeparator
+
+            x, sr = ss.read_audio(audio)
+            lite, vram_gb, chunk = False, 0.0, 10.0
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    total = torch.cuda.get_device_properties(torch.cuda.current_device()).total_memory
+                    if total < 12 * 1024 ** 3:  # small cards: swapped estimators + 2s chunks + fp16 listener
+                        lite, vram_gb, chunk = True, 8.0, 2.0
+            except Exception:
+                pass
+            listener = ClapListener(clap, device="auto", dtype="fp16" if lite else "fp32")
+            separator = RoformerSeparator(ckpt, cfg, lite=lite, vram_gb=vram_gb, chunk_seconds=chunk)
+
+            def progress(msg=""):
+                if record.get("cancel"):
+                    raise RuntimeError("cancelled")
+                text = str(msg)
+                pct = 85 if "Listener" in text else 65 if "Separated" in text else 35 if "Instruments" in text else 50
+                record["progress"] = {"phase": text or "Splitting", "status": text or "Splitting",
+                                      "percent": pct, "step": None, "total": None}
+                record["statusText"] = text or "Splitting into layers..."
+
+            try:
+                result = ss.split_song(x, sr, separator,
+                                       ss.Options(gate_db=gate_db, grouping=grouping, max_stems=max_stems),
+                                       progress=progress, listener=listener)
+            finally:
+                separator.close()
+                listener.close()
+            try:
+                from shared.utils import offload_registry
+
+                offload_registry.unload_vram()
+            except Exception:
+                pass
+            outdir = os.path.join(_work, "stems", record["id"])
+            manifest = ss.save_split(result, os.path.basename(audio), sr, outdir)
+            files = []
+            for entry in manifest["stems"]:
+                path = os.path.join(outdir, entry["file"])
+                info = sf.info(path)
+                files.append({"audio": _rel(path), "name": entry["name"], "slug": entry["slug"],
+                              "level_db": entry["level_db"], "gain_db": entry.get("gain_db", 0),
+                              "muted": bool(entry.get("muted")), "gate_regions": entry.get("gate_regions", []),
+                              "duration": round(info.frames / info.samplerate, 3)})
+            record.update(status="done", statusText="Done", files=files,
+                          stems=manifest["stems"], dropped=manifest.get("dropped", []),
+                          warnings=manifest.get("warnings", []))
+    except Exception as exc:
+        cancelled = bool(record.get("cancel")) or "cancelled" in str(exc)
+        _log(f"stems failed: {exc}")
+        record.update(status="cancelled" if cancelled else "error",
+                      statusText="Cancelled" if cancelled else "Split failed",
+                      errors=[] if cancelled else [str(exc) or exc.__class__.__name__])
+    finally:
+        record["finishedAt"] = time.time()
 
 
 def _foley_submit(body):
@@ -657,6 +958,10 @@ def _build_app():
             info["yue2"] = _get_session().get_model_availability("yue2")
         except Exception as exc:
             info["yue2"] = {"error": str(exc)}
+        try:
+            info["ace"] = _get_session().get_model_def("ace_music_v1_flash") is not None  # WanGP 21.20 or newer
+        except Exception:
+            info["ace"] = False
         return JSONResponse(info)
 
     async def loras(request):
@@ -710,6 +1015,14 @@ def _build_app():
     async def foley(request):
         body = await request.json()
         return JSONResponse(_job_view(await _run_sync(_foley_submit, body)))
+
+    async def stems_route(request):
+        body = await request.json()
+        return JSONResponse(_job_view(await _run_sync(_stems_submit, body)))
+
+    async def stems_route(request):
+        body = await request.json()
+        return JSONResponse(_job_view(await _run_sync(_stems_submit, body)))
 
     async def file(request):
         name = request.query_params.get("name", "")
@@ -833,6 +1146,8 @@ def _build_app():
         Route("/music/probe", guard(probe)),
         Route("/music/compose", guard(compose), methods=["POST"]),
         Route("/music/foley", guard(foley), methods=["POST"]),
+        Route("/music/stems", guard(stems_route), methods=["POST"]),
+        Route("/music/stems", guard(stems_route), methods=["POST"]),
         Route("/music/listen", guard(listen), methods=["POST"]),
         Route("/music/shots", guard(shots)),
         Route("/music/transcribe", guard(transcribe_route), methods=["PUT"]),

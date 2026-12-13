@@ -1,7 +1,7 @@
 {
   "tool": "score",
-  "updated": "2026-12-10",
-  "intro": "Euterpe writes the music for your picture. You cut the film into sections, say what each one should feel like, make a sketch of notes, and YuE2 records it for real.",
+  "updated": "2026-12-13",
+  "intro": "Euterpe writes the music for your picture. You cut the film into sections, say what each one should feel like, make a sketch of notes, and ACE Music records it for real.",
   "start": [
     {
       "title": "Add your video",
@@ -21,7 +21,7 @@
     },
     {
       "title": "Record",
-      "text": "On the Final row press **Turn the sketch into music**. YuE2 records the sketch for real. The recording lands in **Your music** and on the timeline."
+      "text": "On the Production Track row press **Turn the sketch into music**. ACE Music (https://acemusic.ai) records the sketch for real. The recording lands in **Your music** and on the timeline."
     },
     {
       "title": "Finish",
@@ -42,7 +42,7 @@
             "Drop your video anywhere on the main screen, or press **Add video**. It goes into **Assets** on the left.",
             "Drag the clip onto the Picture row (or press **Use**), then press play. At each place where the music should change, press **M** to cut a section; **In** and **Out** mark a stretch.",
             "Click a section and say what you want in the box that opens (**What do you want here?**), and put a few words of feeling in **Style**.",
-            "Press **Record**. A box first shows exactly what YuE2 will read — change anything, tick **Send without asking next time** if you are happy, then **Send to YuE2**.",
+            "Press **Record**. A box first shows exactly what the music model will read — change anything, tick **Send without asking next time** if you are happy, then press **Send**.",
             "The finished song lands on the timeline. Press play and listen with the picture; undo (Ctrl+Z, or a step in History) takes any AI change back."
           ],
           "text": "Your work is kept automatically as you go (browser and WanGP), and **Save** in Projects writes the named project file. The History button by Undo lists everything you did and jumps back to any step, even after reloading the page.",
@@ -113,11 +113,11 @@
         },
         {
           "title": "The Picture row",
-          "text": "Clips sit on the Picture row. Drag a clip to move it and drag its ends to trim it. Click the ruler to move the play position, or drag along it to scrub. The handle under the video makes the video taller or the timeline taller.",
+          "text": "Clips sit on the Picture row. Drag a clip to move it and drag its ends to trim it. Click anywhere on the timeline, on a clip or an empty row, to move the play position there; drag along the ruler to scrub. The ruler stays in view as you scroll down, and the timeline goes on to the end of your longest sound, even past the film. The handle under the video makes the video taller or the timeline taller.",
           "when": "Placing and trimming the film clips your music will follow.",
           "steps": [
             "Drag a clip to move it; drag its ends to trim it.",
-            "Click the ruler to move the play position, or drag along it to scrub.",
+            "Click anywhere on the timeline to move the play position there; drag along the ruler to scrub.",
             "The handle under the video makes the video taller or the timeline taller."
           ]
         },
@@ -179,21 +179,22 @@
         },
         {
           "title": "More (Style)",
-          "text": "**Key** and **Exact speed** are for musicians. **Closeness** (Loose, Close, Exact) sets how closely YuE2 sticks to the sketch when it records. **Guidance** sets how much YuE2 listens to your words instead of your notes. 1 follows your notes most closely and plays the full length.",
+          "text": "**Key** and **Exact speed** are for musicians. **Recorded by** picks who plays your sketch: ACE Music (https://acemusic.ai) or YuE2. YuE2 always writes the melody. **Closeness** (Loose, Close, Exact) sets how closely it sticks to the sketch when it records. **Guidance** sets how much YuE2 listens to your words instead of your notes. 1 follows your notes most closely and plays the full length.",
           "when": "Musicians' controls: key, exact speed, closeness and guidance.",
           "steps": [
             "**Key** and **Exact speed** pin what Auto would otherwise choose.",
-            "**Closeness** (Loose, Close, Exact) sets how closely YuE2 sticks to the sketch when it records.",
+            "**Recorded by** picks who plays your sketch: ACE Music or YuE2. YuE2 always writes the melody and records single instruments. **Guidance** shows only with YuE2.",
+            "**Closeness** (Loose, Close, Exact) sets how closely the recording sticks to the sketch.",
             "**Guidance** sets how much YuE2 listens to your words instead of your notes — 1 follows your notes most closely and plays the full length."
           ]
         },
         {
           "title": "The prompt",
-          "text": "On the Final row, **prompt** shows exactly what YuE2 reads when it records. The AI writes it again with each new sketch. If you change it yourself, new sketches keep your version until you press **let the AI write it**.",
-          "when": "Seeing (and optionally overriding) the exact text YuE2 records from.",
+          "text": "On the Production Track row, **prompt** shows exactly what the music model reads when it records. The AI writes it for that model, again whenever your words or sections change. If you change it yourself, your version stays until you press **let the AI write it**.",
+          "when": "Seeing (and optionally overriding) the exact text the music is recorded from.",
           "steps": [
-            "On the Final row, **prompt** shows exactly what YuE2 reads when it records; the AI rewrites it with each new sketch.",
-            "Edit it yourself and new sketches keep your version — until you press **let the AI write it**."
+            "On the Production Track row, **prompt** shows exactly what the music model reads when it records; the AI rewrites it when your words or sections change.",
+            "Edit it yourself and your version stays — until you press **let the AI write it**."
           ]
         }
       ]
@@ -224,11 +225,11 @@
         },
         {
           "title": "Open the notes",
-          "text": "Click the sketch to open its notes. There you choose a tool, draw and move notes, and play or record on the number keys. **Esc** closes it. Everything can be undone with Ctrl+Z.",
+          "text": "Click the sketch to open its notes. There you choose a tool, draw and move notes, and play or record on the number keys. **Done** (top right) or **Esc** closes it. Everything can be undone with Ctrl+Z.",
           "when": "Writing or fixing the melody note by note.",
           "steps": [
             "Click the sketch to open its notes: choose a tool, draw and move notes, play or record on the number keys.",
-            "**Esc** closes the editor. Everything can be undone with Ctrl+Z."
+            "**Done** (top right, always on screen) or **Esc** closes the editor. Everything can be undone with Ctrl+Z."
           ]
         },
         {
@@ -259,7 +260,7 @@
       "items": [
         {
           "title": "The note editor",
-          "text": "**Select and move** (V) and **Draw notes** (B) are the two tools. The **In key** switch (it then reads **Any note**) keeps notes in the scale of the chord sounding. Drag the end of a note to make it longer or shorter. **Show picture** and **Hide picture** put the video in a small window while you write. The **Hear** switches choose what plays while you write: Sketch, Final, Video, Foley.",
+          "text": "**Select and move** (V) and **Draw notes** (B) are the two tools. The **In key** switch (it then reads **Any note**) keeps notes in the scale of the chord sounding. Drag the end of a note to make it longer or shorter. **Show picture** and **Hide picture** put the video in a small window while you write. The **Hear** switches choose what plays while you write: Sketch, Production Track, Video, Foley.",
           "keys": [
             "V",
             "B"
@@ -268,7 +269,7 @@
           "steps": [
             "**Select and move** (V) and **Draw notes** (B) are the two tools.",
             "The **In key** switch (it then reads **Any note**) keeps notes in the scale of the sounding chord. Drag a note's end to lengthen or shorten it.",
-            "**Show picture**/**Hide picture** puts the video in a small window while you write; the **Hear** switches choose what plays (Sketch, Final, Video, Foley)."
+            "**Show picture**/**Hide picture** puts the video in a small window while you write; the **Hear** switches choose what plays (Sketch, Production Track, Video, Foley)."
           ]
         },
         {
@@ -327,52 +328,77 @@
         {
           "title": "Turn the sketch into music",
           "label": "Sketch into music",
-          "text": "On the Final row this records the sketch with YuE2. It takes a minute or two. WanGP shows the job in its own queue. When it is done, the **Final** row holds the recording.",
-          "when": "Recording the sketch with YuE2 — the real song (a minute or two).",
+          "text": "On the Production Track row this records the sketch with ACE Music (or YuE2, if you chose it under More). It takes a minute or two. WanGP shows the job in its own queue. When it is done, the **Production Track** row holds the recording.",
+          "when": "Recording the sketch — the real song (a minute or two).",
           "steps": [
-            "On the Final row, press the record button. A box first shows exactly what YuE2 will read — send it, or tick **Send without asking next time**.",
+            "On the Production Track row, press the record button. A box first shows exactly what the music model will read — send it, or tick **Send without asking next time**.",
             "WanGP shows the job in its own queue; progress, elapsed time and Stop are on the row.",
-            "When done, the **Final** row holds the recording, played back against your film."
+            "When done, the **Production Track** row holds the recording, played back against your film."
           ],
           "ifNot": "The progress froze? After repeated lost contact the page now says so plainly and stops the take with an error — check WanGP's queue, then record again if it died."
         },
         {
           "title": "Takes",
-          "text": "Every recording is a take. They are listed in **Your music** under Assets. **Use**, or drag, puts one on the timeline. The gear next to Your music opens **Takes** with every take, **Edit this score**, **Restore song** and **Remove**. If you have more than one take, the panel of the Final lets you pick one.",
+          "text": "Every recording is a take. They are listed in **Your music** under Assets. **Use**, or drag, puts one on the timeline. The gear next to Your music opens **Takes** with every take, **Edit this score**, **Restore song** and **Remove**. If you have more than one take, the panel of the Production Track lets you pick one.",
           "when": "Keeping every recording, not just the latest.",
           "steps": [
             "Every recording is a take, listed in **Your music** under Assets. **Use** (or drag) puts one on the timeline.",
             "The gear next to Your music opens **Takes** with every take, **Edit this score**, **Restore song** and **Remove**.",
-            "With more than one take, the Final's panel lets you pick which one plays."
+            "With more than one take, the Production Track's panel lets you pick which one plays."
           ]
         },
         {
           "title": "Record again",
-          "text": "**Record again from the sketch** (or the button next to Final) makes a new take. The older ones stay in Your music.",
+          "text": "**Record again from the sketch** (or the button next to Production Track) makes a new take. The older ones stay in Your music.",
           "when": "The sketch changed (or you just want another version).",
           "steps": [
-            "Press **Record again from the sketch** (or the button next to Final) to make a new take — the same one flow everywhere now.",
+            "Press **Record again from the sketch** (or the button next to Production Track) to make a new take — the same one flow everywhere now.",
             "Older takes stay in Your music; Use swaps any of them onto the timeline."
           ]
         },
         {
           "title": "Bring its melody into the sketch",
           "label": "Melody to sketch",
-          "short": "Click the Final and press **Bring its melody into the sketch**. What YuE2 really played becomes the notes of your melody.",
-          "text": "Click the Final and press **Bring its melody into the sketch**. YuE2's own listener writes down what it really played, and that becomes the notes of your melody, to tweak and record again.",
-          "when": "YuE2 played your sketch differently than written — capture what it actually played.",
+          "short": "Click the Production Track and press **Bring its melody into the sketch**. What was really played becomes the notes of your melody.",
+          "text": "Click the Production Track and press **Bring its melody into the sketch**. YuE2's own listener writes down what it really played, and that becomes the notes of your melody, to tweak and record again.",
+          "when": "The recording played your sketch differently than written — capture what it actually played.",
           "steps": [
-            "Click the Final and press **Bring its melody into the sketch**.",
+            "Click the Production Track and press **Bring its melody into the sketch**.",
             "YuE2's own listener writes down what it really played; that becomes your melody's notes to tweak and record again."
           ]
         },
         {
           "title": "Layers",
-          "text": "Single instruments that YuE2 recorded on their own sit under the Final. The arrow next to the Final opens and folds them. Each one can be recorded again, muted or removed.",
-          "when": "Single instruments YuE2 recorded on their own, under the Final.",
+          "text": "Single instruments that YuE2 recorded on their own sit under the Production Track. The arrow next to the Production Track opens and folds them. Each one can be recorded again, muted or removed.",
+          "when": "Single instruments YuE2 recorded on their own, under the Production Track.",
           "steps": [
-            "The arrow next to the Final opens and folds the layer rows.",
+            "The arrow next to the Production Track opens and folds the layer rows.",
             "Each layer can be recorded again, muted, or removed on its own — the rest of the song is untouched."
+          ]
+        },
+        {
+          "title": "Split into layers",
+          "label": "Split layers",
+          "short": "On the Production Track row, press **split**, choose Simple, Normal or Full, and the recording comes back as separate instrument layers under it.",
+          "text": "Press **split** on the Production Track row and choose how much detail you want: **Simple** (about 4 tracks), **Normal** (about 10 by family) or **Full** (every instrument). After the split, the layers **are** the song: the recording itself never plays again, and the Production Track's speaker and volume only control the layers together. No sound is left outside the picked tracks — turning every layer to 0 gives silence at any master volume — and the instruments appear as layers underneath that you can mute, turn up or solo one by one. Progress shows on the button, along the bottom, and in Activity. One Undo removes every layer.",
+          "when": "You want to control the instruments inside a finished recording separately.",
+          "steps": [
+            "On the Production Track row, press **split** and choose Simple, Normal or Full.",
+            "Wait for the bottom progress message to finish (Activity at the top shows it too).",
+            "The layers appear under the Production Track; the original turns itself off so nothing doubles. Mute, solo and volume per layer work as usual."
+          ],
+          "ifNot": "No split button? Hard-refresh the page (Ctrl+Shift+R) so the newest build loads, and make sure WanGP is connected (top bar)."
+        },
+        {
+          "title": "Can I sell my music?",
+          "label": "Licences",
+          "short": "Each music model has its own rules from its makers. ACE Music allows paid work, with limits. YuE2 is for non-commercial use only.",
+          "text": "Euterpe is a tool. The music models belong to the people who made them, and each one has its own licence (the rules for using it). **ACE Music** (https://acemusic.ai) allows paid work if you earn less than 500,000 US dollars a year; above that, its makers ask you to contact them. **YuE2** is shared for **non-commercial** use only (CC BY-NC 4.0). YuE2 also writes the melody when ACE Music records, so keep that in mind before you sell a song. This is a short summary, not legal advice: the full licences are what counts, and following them is up to you.",
+          "when": "Before you sell a song or use it in paid work.",
+          "steps": [
+            "Read YuE2's licence: https://creativecommons.org/licenses/by-nc/4.0/",
+            "Read the **LICENSE** file that comes with ACE Music, in WanGP's folder under **ckpts/ace_music**.",
+            "Not sure? Ask the makers. For ACE Music, write to support@acemusic.ai."
           ]
         }
       ]
@@ -383,13 +409,13 @@
       "items": [
         {
           "title": "Click a clip",
-          "text": "Click the Final, a layer, a foley or a clip of your own audio on the timeline and its panel opens on the right. There you set **Fade in**, **Fade out**, **Volume** and the speaker (mute). Recordings also have **Speed**. Drag a clip to move it and drag its ends to cut it. Delete takes it off the timeline.",
+          "text": "Click the Production Track, a layer, a foley or a clip of your own audio on the timeline and its panel opens on the right. There you set **Fade in**, **Fade out**, **Volume** and the speaker (mute). Recordings also have **Speed**. Drag a clip to move it and drag its ends to cut it. Delete takes it off the timeline.",
           "keys": [
             "Delete"
           ],
           "when": "Mixing one clip on the timeline: fades, volume, mute, speed.",
           "steps": [
-            "Click the Final, a layer, a foley, or a clip of your own audio: its panel opens on the right.",
+            "Click the Production Track, a layer, a foley, or a clip of your own audio: its panel opens on the right.",
             "Set **Fade in**, **Fade out**, **Volume** and the speaker (mute). Recordings also have **Speed**.",
             "Drag a clip to move it, drag its ends to cut it; Delete takes it off the timeline (Ctrl+Z brings it back)."
           ]
@@ -404,11 +430,28 @@
           ]
         },
         {
+          "title": "Volume keyframes",
+          "label": "Keyframes",
+          "short": "Click the **gold line** on any sound clip to put a keyframe exactly there, and drag it: louder, softer, earlier or later. The waveform follows.",
+          "text": "Every sound clip has a gold volume line: the Production Track, each split instrument, the foley and your own audio. Click the line to put a keyframe exactly there (keep dragging to set its level), or double-click anywhere on the clip. Drag a keyframe any way you like: up is louder, the bottom is silent. The waveform changes as you drag, with the original faint behind it, and if it's playing you hear it at once. On the Production Track the line shapes the whole song, also after a split; on an instrument, only that one. Split layers arrive with their noise gate applied silently: the points you see are only ever yours.",
+          "when": "A part should swell, duck under something, or only speak for a few seconds.",
+          "steps": [
+            "Click the gold line on the clip where the volume should change (or press **K** to put one at the play position).",
+            "Drag it. Hold **Ctrl** for tiny steps, or type an exact level in the little box next to it.",
+            "To remove it, right-click it, or pick it and press **Delete**. The clip stays."
+          ],
+          "keys": [
+            "K",
+            "Delete"
+          ],
+          "ifNot": "Too crowded to hit the right spot? Zoom in with Ctrl + wheel. A change you didn't mean? Ctrl+Z."
+        },
+        {
           "title": "What Play plays",
-          "text": "The speaker icons on the rows switch the Sketch, the Final and the Foley in or out of Play and of the export. The video has its own volume.",
+          "text": "The speaker icons on the rows switch the Sketch, the Production Track and the Foley in or out of Play and of the export. The video has its own volume.",
           "when": "Deciding exactly what you hear (and what exports).",
           "steps": [
-            "The speaker icons on the rows switch the Sketch, the Final and the Foley in or out of Play and of the export.",
+            "The speaker icons on the rows switch the Sketch, the Production Track and the Foley in or out of Play and of the export.",
             "The video has its own volume."
           ]
         }
@@ -538,11 +581,11 @@
       "items": [
         {
           "title": "Export",
-          "text": "**Video with its audio** (MP4) is the film with everything that is switched on: the Final, the layers, the foley and the video's own sound. **All the sound** (WAV) is the same without the picture. **Final music only** (WAV) is just the recording. Export is available once there is a recording or some foley.",
+          "text": "**Video with its audio** (MP4) is the film with everything that is switched on: the Production Track, the layers, the foley and the video's own sound. **All the sound** (WAV) is the same without the picture. **Production Track only** (WAV) is just the recording. Export is available once there is a recording or some foley.",
           "when": "Writing the finished film/sound files.",
           "steps": [
-            "**Video with its audio** (MP4) is the film with everything switched on: the Final, layers, foley and the video's own sound.",
-            "**All the sound** (WAV) is the same mixes without picture; **Final music only** (WAV) is just the recording.",
+            "**Video with its audio** (MP4) is the film with everything switched on: the Production Track, layers, foley and the video's own sound.",
+            "**All the sound** (WAV) is the same mixes without picture; **Production Track only** (WAV) is just the recording.",
             "Export unlocks once there is a recording or some foley."
           ]
         }
@@ -570,6 +613,10 @@
           "Cut a section at the play position"
         ],
         [
+          "K",
+          "Volume keyframe at the play position (again: removes it)"
+        ],
+        [
           "I / O",
           "Mark In / Out at the play position"
         ],
@@ -579,7 +626,11 @@
         ],
         [
           "Delete",
-          "Take the selected clip off the timeline"
+          "Take the selected keyframe or clip off the timeline"
+        ],
+        [
+          "Up / Down",
+          "The picked keyframe louder or softer (with Shift, in bigger steps)"
         ],
         [
           "Ctrl+Z",
@@ -722,7 +773,7 @@
           },
           {
             "cmd": "crisalida score settings",
-            "text": "How YuE2 records: Closeness, Guidance, quality steps, seed, creativity."
+            "text": "How the music is recorded: the model (ACE Music or YuE2), Closeness, Guidance, quality steps, seed, creativity."
           },
           {
             "cmd": "crisalida score score",
@@ -738,7 +789,7 @@
           },
           {
             "cmd": "crisalida score music-style <text…|auto>",
-            "text": "The Music Style: exactly what YuE2 reads. Yours stays (Make it keeps it); \"auto\" lets the AI write it again."
+            "text": "The Music Style: exactly what both models read, in your words. Yours stays; \"auto\" lets the AI write it, in its own way for each model."
           },
           {
             "cmd": "crisalida score mood <auto|dark|bright>",
@@ -833,6 +884,10 @@
             "text": "Change a clip on the timeline: its volume, where it starts, in or out of Play."
           },
           {
+            "cmd": "crisalida score keyframes <music|clip id> [--at t --db n | --remove t | --clear]",
+            "text": "Volume keyframes of a sound clip (the music, a split instrument, a foley, your audio): list them, put one at a moment of the film (--at, with its level in dB from -60 silent to 12; without --db it lands on the line and changes nothing yet), remove the one nearest a moment (--remove), or clear them all. On the music of a split song they shape every instrument together."
+          },
+          {
             "cmd": "crisalida score take-use <take>",
             "text": "Put a finished take on the timeline (it replaces the music there), as Use in Assets."
           },
@@ -874,11 +929,15 @@
           },
           {
             "cmd": "crisalida score make [--style \"…\"] [--plan \"…\"] [--dry] [--wait]",
-            "text": "Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what YuE2 reads is filled (--style/--plan change it) and sent; --dry only shows it."
+            "text": "Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what it reads is filled (--style/--plan change it) and sent; --dry only shows it."
           },
           {
             "cmd": "crisalida score record [--style \"…\"] [--plan \"…\"] [--fit] [--dry] [--wait]",
-            "text": "Record: YuE2 turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first."
+            "text": "Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first."
+          },
+          {
+            "cmd": "crisalida score split [simple|normal|full] [--dry]",
+            "text": "Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). The original turns itself off so nothing doubles; one Undo removes all layers."
           },
           {
             "cmd": "crisalida score moment-redo <n> [--style \"…\"] [--plan \"…\"] [--dry] [--wait]",
@@ -913,8 +972,8 @@
             "text": "Pause playback (the next play carries on from there)."
           },
           {
-            "cmd": "crisalida score settings-set [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]",
-            "text": "Change how YuE2 records. NOT in Undo (as in the page, these are settings, not the song): set them back by hand."
+            "cmd": "crisalida score settings-set [--model ace|yue2] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]",
+            "text": "Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand."
           }
         ]
       }

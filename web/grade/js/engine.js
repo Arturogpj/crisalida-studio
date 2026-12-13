@@ -32,8 +32,8 @@
 //                                      of the bright part of x: x * clamp((Y - 0.45)/0.29, 0, 1)^2
 //                            mist:     x = x*(1 - 0.3m) + M*0.3m + G*0.5m + 0.012m,  m = mist/100,  M = blur of everything
 //                                      (sigma 2% of width): haze everywhere, softer contrast, lifted blacks
-//                            streak:   x += streak/100 * 1.4 * S * (0.55, 0.8, 1.25), S = horizontal-only blur
-//                                      (sigma 8% of width) of the very bright part (threshold Y 0.6): cool blue lines
+//                            streak:   x += st^2 (3 - 2 st) * 2.6 * S * (1 - 0.85 x), st = streak/100, S = 0.5 + 1 + 1.5 of three horizontal blurs (sigma
+//                                      1.1, 4.5 and 16% of width) of the small, nearly clipped lights only (skey, ssrc): thin blue lines
 //                            vignette: x *= 1 - 0.85 v * smoothstep(1 - 0.9 s, 1.15, r),  v = vignette/100, s = vignetteSize/100
 // 3 film (film.on)           exactly the old film page: negative exposure E = T(enc(x/m)) * m * 2^(film.stops + flicker), T the old
 //                            exposure table (linear in light), m = max(1, max(x)) so light above white keeps rising into the film; crystal
@@ -150,32 +150,63 @@ const WEAR = `
 // shades the negative's exposure (grain shader); dirt on the negative shades the printing light, so it prints bright; a
 // scratch in the print's emulsion strips its dye layers from the top (magenta, then cyan, then yellow), so it shows green,
 // yellow or white; a scratch on the print's base and dust on the print shade the projector's light (fin shader).
-uniform vec3 uWear;uniform vec2 uWSz;uniform float uWPx,uWFr;
+// Sizes are in microns ON THE FILM, so small film shows bigger dirt. Sizes, shapes and shares follow 12 135 specks, hairs and
+// scratches measured on 35 mm film (Ivanova, Williamson, Henderson 2023, arXiv 2302.10004): about 3 specks to 1 irregular bit of
+// dirt, then fibres, all soft at the edge and uneven over the frame. A slider makes them stronger, larger AND more.
+// uWear: dust, scratch, hair 0..1. uWUm: microns per pixel. uWFr: frame.
+uniform vec3 uWear;uniform vec2 uWSz;uniform float uWUm,uWFr;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
-float speck(vec2 px,float cell,float fr,float rate,float k){vec2 c=floor(px/cell);if(hs(vec3(c,fr*1.618+k))>rate)return 0.;
- vec2 at=(c+0.2+0.6*vec2(hs(vec3(c,fr+k+1.)),hs(vec3(c,fr+k+2.))))*cell;float big=hs(vec3(c,fr+k+3.));
- float r=uWPx*(0.45+1.4*big*big*big+(big>0.96?2.2:0.));float an=6.2832*hs(vec3(c,fr+k+5.)),el=hs(vec3(c,fr+k+6.));el=el>0.85?4.:1.+0.8*el;
- vec2 d=mat2(cos(an),sin(an),-sin(an),cos(an))*(px-at);d.x/=el;vec2 off=r*0.9*vec2(hs(vec3(c,fr+k+7.))-0.5,hs(vec3(c,fr+k+8.))-0.5)*2.;
- float a=atan(d.y,d.x);float L=min(length(d)*(1.+0.1*sin(a*2.+big*40.)+0.07*sin(a*7.+big*90.)),length(d-off)*1.25);return 1.-smoothstep(r-0.7,r+0.7,L);}
-// dust: x = on the negative (one layer new every frame, one that stays four frames), y = on the print
-vec2 dust(vec2 px){if(uWear.x<=0.)return vec2(0);float cell=46.*uWPx;
- float n=max(speck(px,cell,uWFr,0.022*uWear.x,0.),speck(px+cell*0.5,cell*1.3,floor(uWFr/4.),0.012*uWear.x,7.));
- float p=speck(px+cell*0.27,cell*1.1,uWFr,0.03*uWear.x,13.);return vec2(n,p);}
-// scratches: xyz = how much of the magenta, cyan and yellow layers is stripped (emulsion side), w = base side (shade)
-vec4 scratch(vec2 uv){vec4 r=vec4(0);if(uWear.y<=0.)return r;
- for(int i=0;i<3;i++){float fi=float(i),len=30.+70.*hs(vec3(fi,3.,9.)),seg=floor((uWFr+hs(vec3(fi,5.,1.))*200.)/len);
-  if(hs(vec3(seg,fi,1.))>uWear.y*0.75)continue;
-  float x=hs(vec3(seg,fi,2.))+0.004*sin(uWFr*0.07+fi*3.)+0.0006*(hs(vec3(uWFr,fi,4.))-0.5);float w=uWPx*(0.5+1.1*hs(vec3(seg,fi,3.)));
-  float d=abs(uv.x-x)*uWSz.x,t=exp(-d*d/(w*w));t*=0.35+0.65*smoothstep(0.25,0.6,hs(vec3(floor(uv.y*7.+seg),fi,5.))*0.5+0.5*sin(uv.y*23.+seg));
-  float k=hs(vec3(seg,fi,6.));if(k<0.3)r.w=max(r.w,t);else{r.x=max(r.x,t);if(k>0.55)r.y=max(r.y,t);if(k>0.8)r.z=max(r.z,t);}}
+float ns(vec2 p,float k){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,k)),hs(vec3(i+vec2(1,0),k)),f.x),mix(hs(vec3(i+vec2(0,1),k)),hs(vec3(i+1.,k)),f.x),f.y);}
+float n1(float t,float k){float i=floor(t),f=t-i;f=f*f*(3.-2.*f);return mix(hs(vec3(i,k,3.)),hs(vec3(i+1.,k,3.)),f);}
+// one layer of specks: um = place on the film (microns), cell = one candidate per cell, r0 = usual core radius, dirt = irregular
+float speck(vec2 um,float cell,float rate,float r0,float dirt,float k){vec2 c=floor(um/cell);float f=uWFr*1.618+k;
+ rate*=0.15+1.7*ns(c*cell/3500.+uWFr*7.3,k+2.);if(hs(vec3(c,f))>rate)return 0.;
+ vec2 at=(c+0.3+0.4*vec2(hs(vec3(c,f+1.)),hs(vec3(c,f+2.))))*cell;float b=hs(vec3(c,f+3.)),sz=0.55+0.45*uWear.x;
+ float r=r0*sz*mix(0.65+0.7*b,0.45+0.8*b+2.6*b*b*b*b*b*b,dirt);float an=6.2832*hs(vec3(c,f+5.)),el=1.+dirt*(0.3+2.2*pow(hs(vec3(c,f+6.)),3.));
+ vec2 d=mat2(cos(an),sin(an),-sin(an),cos(an))*(um-at);d.x/=el;if(dot(d,d)>9.*r*r+9.*uWUm*uWUm)return 0.;
+ float L=length(d)*(1.+dirt*0.75*(ns(d/(r*0.7)+b*90.,k+4.)-0.5));
+ float re=max(r,0.55*uWUm),cov=(r*r)/(re*re);                                            // smaller than a pixel: fainter, not bigger
+ float op=0.12+0.88*pow(hs(vec3(c,f+9.)),mix(2.2,1.2,dirt));return op*cov*(1.-smoothstep(re*0.35,re*1.35,L));}
+// distance (microns) from p to a fibre that starts at a, heads th, len long and bends as it goes
+float fibre(vec2 p,vec2 a,float th,float len,float bend,vec3 k){float dm=1e9,w=0.;vec2 q=a;float st=len/16.;
+ for(int i=0;i<16;i++){float t=float(i)/16.;w=0.6*w+bend*(hs(k+vec3(0.,float(i)*1.7,5.))-0.5);th+=w+bend*0.35*(hs(k+vec3(1.,2.,7.))-0.5);
+  vec2 e=st*vec2(cos(th),sin(th)),v=p-q;dm=min(dm,length(v-e*clamp(dot(v,e)/dot(e,e),0.,1.)));q+=e;}return dm;}
+float line(float d,float w,float soft){float we=max(w,0.5*uWUm);return (w/we)*(1.-smoothstep(we-soft-0.4*uWUm,we+soft+0.4*uWUm,d));}
+// loose fibres that lay on the film for one frame: x on the negative (white), y on the print (dark)
+vec2 fibres(vec2 um){vec2 o=vec2(0);if(uWear.z<=0.)return o;vec2 sz=uWSz*uWUm;
+ for(int i=0;i<3;i++){float fi=float(i);vec3 k=vec3(uWFr,fi*3.+1.,21.);if(hs(k)>uWear.z*(0.16+0.3*uWear.z))continue;
+  vec2 a=sz*vec2(hs(k+vec3(0.,0.,1.)),hs(k+vec3(0.,0.,2.)));float h=hs(k+vec3(0.,0.,3.)),len=(260.+1900.*h*h)*(0.7+0.3*uWear.z);
+  if(distance(um,a)>len*1.05+60.)continue;float d=fibre(um,a,6.2832*hs(k+vec3(0.,0.,4.)),len,1.1,k);
+  float t=line(d,5.+9.*hs(k+vec3(0.,0.,6.)),5.)*(0.3+0.7*uWear.z)*(0.45+0.55*hs(k+vec3(0.,0.,8.)));if(hs(k+vec3(0.,0.,7.))<0.5)o.x=max(o.x,t);else o.y=max(o.y,t);}
+ return o;}
+// dust: x = on the negative, y = on the print. Film moves on, so a speck is there for one frame only
+vec2 dust(vec2 px){vec2 um=px*uWUm,o=fibres(um);if(uWear.x<=0.)return o;float a=uWear.x,m=a*(0.35+0.65*a)*(0.5+n1(uWFr/5.,31.));
+ float s=0.32+0.68*a;vec2 d=vec2(max(speck(um,620.,0.11*m,15.,0.,0.),speck(um+300.,1900.,0.4*m,24.,1.,50.)),
+  max(speck(um+170.,620.,0.14*m,15.,0.,100.),speck(um+800.,1900.,0.5*m,26.,1.,150.)));return max(o,d*s);}
+// scratches: xyz = how much of the magenta, cyan and yellow layers is stripped (emulsion side), w = base side (shade).
+// Long lines that run on from frame to frame for 2 to 8 seconds, wander, fade in and out and break up, and short rubs for one frame
+vec4 scratch(vec2 uv){vec4 r=vec4(0);float a=uWear.y;if(a<=0.)return r;float X=uv.x*uWSz.x*uWUm,Y=uv.y*uWSz.y*uWUm,WX=uWSz.x*uWUm;
+ for(int i=0;i<9;i++){float fi=float(i);bool rub=i>5;float len=rub?1.:50.+140.*hs(vec3(fi,3.,9.)),ph=(uWFr+(rub?0.:hs(vec3(fi,5.,1.))*len))/len,g=floor(ph),t=ph-g;
+  float go=rub?a*0.3:(i==0?0.8+a:a*(1.15-0.13*fi));if(hs(vec3(g,fi,1.))>go)continue;
+  float w=4.+13.*hs(vec3(g,fi,3.))*(0.35+0.65*a),env=1.,x=WX*hs(vec3(g,fi,2.)),br;
+  if(rub){float y0=uWSz.y*uWUm*hs(vec3(g,fi,8.)),h=300.+2600.*hs(vec3(g,fi,9.)),u=(Y-y0)/h;if(abs(u)>1.)continue;br=(1.-u*u)*(0.4+0.6*ns(vec2(Y/90.,g),fi));x+=(Y-y0)*0.25*(hs(vec3(g,fi,10.))-0.5);}
+  else{float run=Y/1000.+uWFr*19.;                                                        // the mark is fixed on the film, the film runs
+   env=smoothstep(0.,0.08,t)*smoothstep(1.,0.9,t);x+=260.*(n1(uWFr/40.,fi+g)-0.5)+14.*(n1(run*0.5,fi+60.)-0.5);
+   br=smoothstep(0.22,0.6,n1(run*0.22,fi+70.+g))*(0.55+0.45*n1(run*4.,fi+80.));br=max(br,0.2);}
+  float own=0.5+0.5*hs(vec3(g,fi,11.)),s=env*br*own*min(1.,0.18+1.1*a),d=X-x,l=line(abs(d),w,w*0.5)*s;
+  float k=hs(vec3(g,fi,6.)),deep=a*own;if(k<0.5)r.w=max(r.w,l);else{r.x=max(r.x,l);if(deep>0.35)r.y=max(r.y,l*0.8);if(deep>0.7)r.z=max(r.z,l*0.8);}}
  return r;}
-// a hair or fibre in the camera gate, held a few frames, trembling a little
-float hair(vec2 px){if(uWear.z<=0.)return 0.;float b=floor(uWFr/6.);if(hs(vec3(b,11.,1.))>=uWear.z*0.18)return 0.;
- vec2 p0=vec2(hs(vec3(b,1.,2.)),hs(vec3(b,1.,3.)));p0=mix(p0,step(0.5,p0),0.55);float an=6.2832*hs(vec3(b,1.,4.)),L=uWSz.y*(0.05+0.1*hs(vec3(b,1.,5.)));
- vec2 dir=vec2(cos(an),sin(an)),pe=vec2(-dir.y,dir.x);float cu=0.15+0.3*hs(vec3(b,1.,6.)),k=4.+8.*hs(vec3(b,1.,7.));
- vec2 jit=uWPx*0.6*vec2(hs(vec3(uWFr,2.,1.)),hs(vec3(uWFr,2.,2.)))-uWPx*0.3;vec2 st=p0*uWSz+jit,last=st;float dm=1e9;
- for(int i=1;i<=20;i++){float t=float(i)/20.;vec2 q=st+L*(t*dir+cu*sin(t*k+an)*pe*t);vec2 e=q-last,v=px-last;float h=clamp(dot(v,e)/dot(e,e),0.,1.);dm=min(dm,length(v-e*h));last=q;}
- float w=uWPx*0.9;return 1.-smoothstep(w-0.6,w+0.6,dm);}
+// a hair caught in the camera gate: it grows in from the edge (mostly top or bottom), a little out of focus, stays for seconds and
+// trembles as the film runs past. The first one is always there, so the slider shows something at once; more gives a second one
+float hair(vec2 px){float a=uWear.z;if(a<=0.)return 0.;vec2 um=px*uWUm,sz=uWSz*uWUm;float o=0.;
+ for(int i=0;i<2;i++){float fi=float(i),len=i==0?110.:170.,ph=(uWFr+fi*63.)/len,b=floor(ph),t=ph-b;vec3 k=vec3(b,fi,33.);
+  float on=i==0?0.35+0.6*a:a*0.65;if(!(i==0&&b<0.5)&&hs(k)>on)continue;if(t>0.45+0.55*hs(k+vec3(0.,0.,9.)))continue;
+  float e=hs(k+vec3(0.,0.,1.)),al=0.08+0.84*hs(k+vec3(0.,0.,2.)),th;vec2 at;
+  if(e<0.4){at=vec2(al*sz.x,-60.);th=1.5708;}else if(e<0.75){at=vec2(al*sz.x,sz.y+60.);th=-1.5708;}else if(e<0.875){at=vec2(-60.,al*sz.y);th=0.;}else{at=vec2(sz.x+60.,al*sz.y);th=3.1416;}
+  float L=sz.y*(0.1+0.2*hs(k+vec3(0.,0.,3.)))*(0.55+0.45*a);if(distance(um,at)>L*1.05+150.)continue;
+  th+=1.5*(hs(k+vec3(0.,0.,4.))-0.5)+0.05*(n1(uWFr*0.7,fi+40.)-0.5);at+=9.*vec2(hs(vec3(uWFr,fi,41.))-0.5,hs(vec3(uWFr,fi,42.))-0.5);
+  float w=sz.y*(0.0011+0.0011*hs(k+vec3(0.,0.,6.)));o=max(o,line(fibre(um,at,th,L,0.75,k),w,w*0.6)*(0.5+0.5*a));}
+ return o;}
 `;
 const LEAK = `
 // light that got in (owner, 10 Dec): extra light on the negative, added to the exposure, so the film processes it.
@@ -242,24 +273,26 @@ E*=exp2(uHi*t*t);vec3 Ew=texture(tL,lc(vec3(1))).rgb;o=vec4((E*exp2(uLk.y)+leakA
   down: HDR + `uniform sampler2D t;uniform vec2 px;void main(){float s=0.;for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(t,uv+px*(vec2(i,j)*2.-1.)).r;s*=0.25;o=vec4(s,s,0,1);}`,
   blur: HDR + `uniform sampler2D t;uniform vec2 dir;uniform vec3 sig;uniform int R;
 void main(){vec3 s=max(sig,vec3(0.05));vec3 a=vec3(0),ws=vec3(0);for(int i=-R;i<=R;i++){float f=float(i);vec3 w=exp(-f*f/(2.*s*s));a+=w*texture(t,uv+dir*f).rgb;ws+=w;}o=vec4(a/ws,1);}`,
+  // grain: tMV holds the mean density (r) and each colour layer's grain variance (g, b, a = red, green, blue layer), shaped on
+  // Kodak's granularity charts and real scans (docs/STATE.md, 12 Dec 2026). uRho = how much of the draw the three layers share.
+  // A density the grain pushes under zero is let through in fin (A0), so the grain does not brighten the blacks.
   // (round 4) a layer's own grain and halation add to the shot's by the layer's matte: uPGr / uPHa in film.grain / film.hal units
-  grain: HDR + WEAR + `uniform sampler2D tE,tH,tMV,tMat,tMat2;uniform vec3 uHal;uniform float uHalF,uArea,uPush,uGrain;uniform uint uSeed;uniform int uNPF;uniform float uPGr[8],uPHa[8];uniform vec3 uMono;
+  grain: HDR + WEAR + `uniform sampler2D tE,tH,tMV,tMat,tMat2;uniform vec3 uHal;uniform float uHalF,uArea,uPush,uGrain;uniform uint uSeed;uniform int uNPF;uniform float uPGr[8],uPHa[8];uniform vec3 uMono;uniform float uRho;
 uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
 vec3 u01(uvec3 v){return (vec3(pcg(v)>>8u)+0.5)/16777216.;}
 void main(){vec2 h=texture(tH,uv).rg;float gk=uGrain,hk=uHalF;
 if(uNPF==1){vec4 m0=texture(tMat,uv),m1=texture(tMat2,uv);for(int i=0;i<8;i++){float m=i<4?m0[i]:m1[i-4];gk+=uPGr[i]*m;hk+=uPHa[i]*m;}gk=max(gk,0.);hk=max(hk,0.);}
 vec3 E=texture(tE,uv).rgb+(0.6*h.r+0.4*h.g)*uHal*hk;bool mono=uMono.x+uMono.y+uMono.z>0.;if(mono)E=vec3(dot(E,uMono));E*=1.-0.97*hair(uv*uWSz);
 uvec2 q=uvec2(gl_FragCoord.xy);vec3 a=u01(uvec3(q,uSeed*2u)),b=u01(uvec3(q,uSeed*2u+1u));
-vec3 z=sqrt(-2.*log(a))*cos(6.2831853*b);if(mono)z=vec3(z.x);vec3 D;float pk=1.+0.15*uPush;
+vec3 z=sqrt(-2.*log(a))*cos(6.2831853*b);if(mono)z=vec3(z.x);if(uRho>0.){float z0=sqrt(-2.*log(a.x))*sin(6.2831853*b.x);z=sqrt(uRho)*z0+sqrt(1.-uRho)*z;}vec3 D;float pk=1.+0.15*uPush;
 for(int c=0;c<3;c++){float le=log(max(E[c],1e-7))/2.302585+uPush*0.1204;float x=(clamp((le+3.5)/7.,0.,1.)*255.+0.5)/256.;
-vec2 mv=texture(tMV,vec2(x,0.5)).rg;float m=max(mv.r,0.)*pk;float v=max(mv.g,0.)/uArea*pk*pk*gk*gk;
-float d=m;if(v>1e-10&&m>1e-6){float k=m*m/v;if(k>40.)d=m+sqrt(v)*z[c];else{float wh=1.-1./(9.*k)+z[c]/(3.*sqrt(k));d=(v/m)*k*pow(max(wh,0.),3.);}}
-D[c]=d;}o=vec4(D,1);}`,
+vec4 mv=texture(tMV,vec2(x,0.5));float m=max(mv.r,0.)*pk,v=max(mv[c+1],0.)/uArea*pk*pk*gk*gk;
+D[c]=m+sqrt(v)*z[c];}o=vec4(D,1);}`,
   fin: HDR + LUTC + WEAR + `uniform sampler2D tD,tB,tPC;uniform sampler3D tN2P,tPJ,tNG;uniform mat3 uW,uKp,uKn;uniform float uBeta,uBleach,uDisp;uniform vec3 uLnL;uniform int uNeg,uMonoP;
-void main(){vec3 D=texture(tD,uv).rgb;vec3 Bl=texture(tB,uv).rgb;vec3 A=max(D/(1.+uBeta*(uW*Bl)),0.);
+void main(){vec3 D=texture(tD,uv).rgb;vec3 Bl=texture(tB,uv).rgb;vec3 A0=D/(1.+uBeta*(uW*Bl)),A=max(A0,0.);
 vec3 rgb;if(uNeg==1){rgb=max(uKn*exp(texture(tNG,lc(A/5.)).rgb),0.);}else{
 vec2 dw=dust(uv*uWSz);vec4 sc=scratch(uv);
-vec3 lp=(texture(tN2P,lc(A/5.)).rgb+uLnL)/2.302585+log(max(1.-0.97*dw.x,0.03))/2.302585;vec3 x=(clamp((lp+2.5)/5.,0.,1.)*255.+0.5)/256.;
+vec3 lp=(texture(tN2P,lc(A/5.)).rgb-2.302585*min(A0,vec3(0))+uLnL)/2.302585+log(max(1.-0.97*dw.x,0.03))/2.302585;vec3 x=(clamp((lp+2.5)/5.,0.,1.)*255.+0.5)/256.;
 vec3 Ap=vec3(texture(tPC,vec2(x.r,.5)).r,texture(tPC,vec2(x.g,.5)).g,texture(tPC,vec2(x.b,.5)).b);
 Ap+=uBleach*dot(Ap,vec3(1./3.));Ap*=vec3(1.-0.9*sc.y,1.-0.9*sc.x,1.-0.9*sc.z);
 rgb=max(uKp*exp(texture(tPJ,lc(Ap/5.)).rgb),0.)*uDisp*(1.-0.95*dw.y)*(1.-0.6*sc.w);}if(uMonoP==1)rgb=vec3(dot(rgb,vec3(.2126,.7152,.0722)));o=vec4(rgb,1);}`,
@@ -281,6 +314,17 @@ void main(){vec4 s=texture(tIn,uv);vec3 x=max(s.rgb,0.);float m=max(1.,max(x.r,m
   lblur: HDR + `uniform sampler2D t;uniform vec2 dir;uniform float sig,stp,thr;uniform int R;
 vec3 bp(vec3 s){if(thr<=0.)return s;float l=dot(s,vec3(0.2126,0.7152,0.0722));float w=clamp((l-thr)/(thr*0.4+0.11),0.,1.);return s*w*w;}
 void main(){vec3 a=vec3(0);float ws=0.;for(int i=-R;i<=R;i++){float f=float(i)*stp;float w=exp(-f*f/(2.*sig*sig));a+=w*bp(texture(t,uv+dir*f).rgb);ws+=w;}o=vec4(a/ws,1);}`,
+  // streaks (12 Dec 2026). skey: how much a spot is a LIGHT (near clipping, judged by its strongest colour, so a red or green lamp
+  // counts; the cube of the step over the limit, so a light near the limit comes up softly and does not blink). ssrc: take away
+  // what is bright all around (skey blurred wide: a shirt, a wall, a white sky), keep small lights, trim their top and bottom so the
+  // line is thinner than the lamp, and colour it: mostly the lens coating's blue, a little of the lamp's own colour.
+  skey: HDR + `uniform sampler2D t;void main(){vec3 s=texture(t,uv).rgb;float v=clamp((max(s.r,max(s.g,s.b))-0.68)/0.32,0.,1.2);o=vec4(v*v*v);}`,
+  ssrc: HDR + `uniform sampler2D t,tK,tW,tMat,tMat2;uniform float uW[8],uS,py;
+void main(){float k=texture(tK,uv).r,w=texture(tW,uv).r;float g=clamp(1.2-3.*w/(k+0.02),0.,1.);float as=0.;
+ for(int i=1;i<=4;i++){float d=float(i*i)*py;as+=abs(texture(tK,uv+vec2(0,d)).r-texture(tK,uv-vec2(0,d)).r);}
+ float m=uS;if(m<0.){vec4 m0=texture(tMat,uv),m1=texture(tMat2,uv);m=0.;for(int i=0;i<8;i++)m+=uW[i]*(i<4?m0[i]:m1[i-4]);}
+ vec3 s=texture(t,uv).rgb;float l=max(s.r,max(s.g,s.b));o=vec4((vec3(0.2,0.52,1.25)*l+s*vec3(0.22,0.25,0.35))*min(k,1.5)*g*(1.-0.75*min(as*0.3,1.))*m,1);}`,
+  sadd: HDR + `uniform sampler2D a,b,c;void main(){o=vec4(texture(a,uv).rgb*0.5+texture(b,uv).rgb*1.0+texture(c,uv).rgb*1.5,1);}`,
   // (round 4) a layer's own glow and streak: the bright part of the quarter copy weighted by the layers' mattes (qbp), blurred
   // like the shot's, so they spread out of the layer; its own mist adds to the shot's mist where the layer is
   qbp: HDR + `uniform sampler2D t,tMat,tMat2;uniform float uW[8];uniform float thr;
@@ -296,8 +340,9 @@ if(uFr>0.){float k=uFr*0.006*r2;vec2 du=uv-0.5;x=vec3(sm(0.5+du*(1.+k)).r,sm(uv)
 float mi=uMist;if(uNPL==1){vec4 m0=texture(tMat,uv),m1=texture(tMat2,uv);for(int i=0;i<8;i++)mi+=uPM[i]*(i<4?m0[i]:m1[i-4]);mi=min(mi,1.);}
 if(uGlow>0.||mi>0.){vec3 G=texture(tG,uv).rgb;x+=G*(uGlow*2.0+mi*0.5);}
 if(mi>0.){vec3 M=texture(tM,uv).rgb;x=x*(1.-0.3*mi)+M*0.3*mi+0.012*mi;}
-if(uStreak>0.)x+=texture(tS,uv).rgb*vec3(0.55,0.8,1.25)*uStreak*1.4;
-if(uNPL==1)x+=texture(tG2,uv).rgb*2.0+texture(tS2,uv).rgb*vec3(0.55,0.8,1.25)*1.4;
+float nw=1.-0.85*clamp(max(x.r,max(x.g,x.b)),0.,1.);   // a lamp is already white: the line does not tint it
+if(uStreak>0.)x+=texture(tS,uv).rgb*uStreak*uStreak*(3.-2.*uStreak)*2.6*nw;
+if(uNPL==1)x+=texture(tG2,uv).rgb*2.0+texture(tS2,uv).rgb*2.6*nw;
 if(uVig>0.)x*=1.-0.85*uVig*smoothstep(1.-0.9*uVigS,1.15,sqrt(r2));
 o=vec4(x,texture(tL,uv).a);}`,
 
@@ -700,6 +745,17 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
     pass(P.lblur, out, u => { bind(u, "t", 0, inp.t); gl.uniform2f(u.dir, dx / inp.w, dy / inp.h); gl.uniform1f(u.sig, sig); gl.uniform1f(u.stp, stp); gl.uniform1f(u.thr, thr || 0); gl.uniform1i(u.R, R); });
   }
 
+  // grain drawn once per pixel, made to look like the same clouds averaged over the pixel: the blur (um) that gives the same
+  // likeness between neighbours, and the factor that gives the same strength
+  const cloudFits = new Map();
+  function cloudFit(um, pitch) {
+    const key = um + "/" + pitch; if (cloudFits.has(key)) return cloudFits.get(key);
+    const q = um / pitch, S = q * Math.SQRT2, n = 400;
+    const T = lag => { let a = 0; for (let i = 0; i <= n; i++) { const u = -1 + 2 * i / n; a += (1 - Math.abs(u)) * Math.exp(-((u - lag) ** 2) / (2 * S * S)) / (S * Math.sqrt(2 * Math.PI)); } return a * 2 / n; };
+    const disc = s => { const R = Math.ceil(3 * s), w = []; let t = 0; for (let i = -R; i <= R; i++) { const v = Math.exp(-i * i / (2 * s * s)); w.push(v); t += v; } let a = 0, b = 0; for (let i = 0; i < w.length; i++) { a += w[i] * w[i]; if (i) b += w[i] * w[i - 1]; } return [a / t / t, b / a]; };
+    const t0 = T(0), want = T(1) / t0; let lo = 0.1, hi = q + 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (disc(m)[1] < want) lo = m; else hi = m; }
+    const s = (lo + hi) / 2, out = [s * pitch, (t0 / disc(s)[0]) ** 2]; if (cloudFits.size > 60) cloudFits.clear(); cloudFits.set(key, out); return out;
+  }
   // ---- film helpers (the old page's, reading the look instead of S)
   function interp1(a, x) { const n = a.length; let t = (x + 3.5) / 7 * (n - 1); t = Math.max(0, Math.min(n - 1.001, t)); const i = Math.floor(t), f = t - i; return a[i] * (1 - f) + a[i + 1] * f; }
   function tri(a, N2Pa = N2P) {
@@ -1130,10 +1186,22 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
         const anyG = npl && pg.some(v => v > 0), anyM = npl && pm.some(v => v > 0), anyS = npl && ps.some(v => v > 0), gs = (0.003 + 0.045 * Ln.glowSize / 100) * qw;
         if (Ln.glow > 0 || Ln.mist > 0 || anyM) { G = need(R, "lg", qw, qh); lblur(q, tmp, 1, 0, gs, 0.45); lblur(tmp, G, 0, 1, gs, 0); }
         if (Ln.mist > 0 || anyM) { M = need(R, "lm", qw, qh); const s = 0.02 * qw; lblur(q, tmp, 1, 0, s, 0); lblur(tmp, M, 0, 1, s, 0); }
-        if (Ln.streak > 0) { S = need(R, "ls", qw, qh); lblur(q, tmp, 0, 1, 0.6, 0.6); lblur(tmp, S, 1, 0, 0.08 * qw, 0); }
+        // streaks: three blurs along the line, each made from the one before, so wide steps never show as dots; together a bright
+        // core with a tail that runs far out
+        let K = null, KW = null;
+        const streakOf = (name, all, w) => {
+          const a = need(R, "ss0", qw, qh), b1 = need(R, "ss1", qw, qh), b2 = need(R, "ss2", qw, qh), b3 = need(R, "ss3", qw, qh), out = need(R, name, qw, qh);
+          if (!K) { K = need(R, "sk", qw, qh); KW = need(R, "skw", qw, qh); pass(P.skey, K, u => bind(u, "t", 0, q.t)); lblur(K, tmp, 1, 0, 0.032 * qw, 0); lblur(tmp, KW, 0, 1, 0.032 * qw, 0); }
+          pass(P.ssrc, a, u => { bind(u, "t", 0, q.t); bind(u, "tK", 1, K.t); bind(u, "tW", 2, KW.t); bind(u, "tMat", 3, mat ? mat.t0 : T.zero); bind(u, "tMat2", 4, mat ? mat.t1 : T.zero);
+            gl.uniform1f(u.uS, all ? 1 : -1); gl.uniform1fv(u.uW, w); gl.uniform1f(u.py, qw / 320 / qh); });
+          lblur(a, tmp, 0, 1, 0.5, 0); lblur(tmp, b1, 1, 0, 0.011 * qw, 0); lblur(b1, b2, 1, 0, 0.045 * qw, 0); lblur(b2, b3, 1, 0, 0.16 * qw, 0);
+          pass(P.sadd, out, u => { bind(u, "a", 0, b1.t); bind(u, "b", 1, b2.t); bind(u, "c", 2, b3.t); });
+          return out;
+        };
+        if (Ln.streak > 0) S = streakOf("ls", true, ps);
         const qbp = (out, w, thr) => pass(P.qbp, out, u => { bind(u, "t", 0, q.t); bind(u, "tMat", 1, mat.t0); bind(u, "tMat2", 2, mat.t1); gl.uniform1fv(u.uW, w); gl.uniform1f(u.thr, thr); });
         if (anyG) { const w = need(R, "lqg", qw, qh); qbp(w, pg, 0.45); G2 = need(R, "lg2", qw, qh); lblur(w, tmp, 1, 0, gs, 0); lblur(tmp, G2, 0, 1, gs, 0); }
-        if (anyS) { const w = need(R, "lqs", qw, qh); qbp(w, ps, 0.6); S2 = need(R, "ls2", qw, qh); lblur(w, tmp, 0, 1, 0.6, 0); lblur(tmp, S2, 1, 0, 0.08 * qw, 0); }
+        if (anyS) S2 = streakOf("ls2", false, ps);
         const L2 = need(R, "L2", W, H);
         pass(P.lens, L2, u => {
           bind(u, "tL", 0, lightTex.t); bind(u, "tG", 1, G ? G.t : T.zero); bind(u, "tM", 2, M ? M.t : T.zero); bind(u, "tS", 3, S ? S.t : T.zero);
@@ -1163,16 +1231,17 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
       else pass(P.expo, E, u => { bind(u, "tIn", 0, src); bind(u, "tL", 1, T.expo, gl.TEXTURE_3D); gl.uniform1f(u.uGain, gain); gl.uniform1f(u.uHi, F.hi); gl.uniform2fv(u.uWv, wuv); leakU(u, opt.bake ? { on: false } : F, frame, W, H); });
       if (opt.bake) {
         // colour only: no grain, no halation, no neighbours (a flat field of each colour)
-        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
+        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform1f(u.uRho, st.rho || 0); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
           gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); wearU(u, null); });
         pass(P.fin, E, u => finU(u, A, A, st, F));
       } else {
-        const cl = st.scatter_um.map(s => Math.sqrt(s * s + st.cloud_um * st.cloud_um));
+        // one blur for the film's softness and its grain (it stands for the light scatter too: 4 um is about what both made before)
+        const cf = cloudFit(st.cloud_um, pitch), cl = [cf[0], cf[0], cf[0]];
         if (pl.fog) {
           // the same film without grain and halation: the fog works on this, and the grain and halation of the real pass are
           // laid back over the fog in post (atmosphere after the film's tone, before its grain)
           filmClean = need(R, "E0", W, H);
-          pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
+          pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, T.zero); bind(u, "tMV", 2, st.tMV); gl.uniform1f(u.uRho, st.rho || 0); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3f(u.uHal, 0, 0, 0); gl.uniform1f(u.uHalF, 0); gl.uniform1i(u.uNPF, 0); bind(u, "tMat", 3, T.zero); bind(u, "tMat2", 4, T.zero);
             gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, 0); gl.uniform1ui(u.uSeed, 1); wearU(u, null); });
           blur(A, B, C, cl, pitch);
           blur(C, B, A, [st.dir_sigma_um, st.dir_sigma_um, st.dir_sigma_um], pitch);
@@ -1181,9 +1250,9 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
         pass(P.down, q1, u => { bind(u, "t", 0, E.t); gl.uniform2f(u.px, 1 / W, 1 / H); });
         blur(q1, q2, q1, [st.hal_sigma_um[0], st.hal_sigma_um[1], 1], pitch, W / q1.w);
         const pgr = pv("grain").map(v => v / 100), pha = pv("hal").map(v => v / 100), npf = pl.partsFilm && mat ? 1 : 0;
-        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, q1.t); bind(u, "tMV", 2, st.tMV); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3fv(u.uHal, st.halation); gl.uniform1f(u.uHalF, F.hal);
+        pass(P.grain, A, u => { bind(u, "tE", 0, E.t); bind(u, "tH", 1, q1.t); bind(u, "tMV", 2, st.tMV); gl.uniform1f(u.uRho, st.rho || 0); gl.uniform3fv(u.uMono, st.mono || [0, 0, 0]); gl.uniform3fv(u.uHal, st.halation); gl.uniform1f(u.uHalF, F.hal);
           bind(u, "tMat", 3, mat ? mat.t0 : T.zero); bind(u, "tMat2", 4, mat ? mat.t1 : T.zero); gl.uniform1i(u.uNPF, npf); gl.uniform1fv(u.uPGr, pgr); gl.uniform1fv(u.uPHa, pha);
-          gl.uniform1f(u.uArea, pitch * pitch); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, F.grain); gl.uniform1ui(u.uSeed, seed >>> 0); wearU(u, F, W, H, frame); });
+          gl.uniform1f(u.uArea, pitch * pitch / cf[1]); gl.uniform1f(u.uPush, F.push); gl.uniform1f(u.uGrain, F.grain); gl.uniform1ui(u.uSeed, seed >>> 0); wearU(u, F, W, H, frame); });
         blur(A, B, C, cl, pitch);
         blur(C, B, A, [st.dir_sigma_um, st.dir_sigma_um, st.dir_sigma_um], pitch);
         pass(P.fin, E, u => { finU(u, C, A, st, F); wearU(u, F, W, H, frame); });
@@ -1272,7 +1341,7 @@ export async function createEngine(canvas, { filmUrl, onProgress } = {}) {
   function wearU(u, F, W, H, frame) {
     const on = F && F.on && (F.dust > 0 || F.scratch > 0 || F.hair > 0);
     gl.uniform3f(u.uWear, on ? F.dust : 0, on ? F.scratch : 0, on ? F.hair : 0);
-    gl.uniform2f(u.uWSz, W || 1, H || 1); gl.uniform1f(u.uWPx, (W || REF_W) / REF_W); gl.uniform1f(u.uWFr, Number.isFinite(frame) ? frame : 0);
+    gl.uniform2f(u.uWSz, W || 1, H || 1); gl.uniform1f(u.uWUm, (F && FORMATS[F.format] ? FORMATS[F.format][1] : 24.89) * 1000 / (W || REF_W)); gl.uniform1f(u.uWFr, Number.isFinite(frame) ? frame : 0);
   }
   function finU(u, Dt, Bt, st, S) {
     wearU(u, null);

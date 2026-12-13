@@ -17,6 +17,12 @@ Needs WanGP 20.40 or newer.
 Press **AI** on the start page. One choice serves every tool: WanGP's own model, LM Studio, Claude Code, the opencode app,
 or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 
+## The music models
+
+In Euterpe, YuE2 writes the melody, and [ACE Music](https://acemusic.ai) or YuE2 records the final song. ACE Music needs
+WanGP 21.20 or newer. Each model has its own licence from its makers: ACE Music allows paid work with limits, and YuE2 is for
+non-commercial use only (CC BY-NC 4.0). Please read them before you sell a song.
+
 ## The craft books
 
 The script helper asks Crisálida's server for short passages from screenwriting books. Only the craft topic is sent

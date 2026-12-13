@@ -738,6 +738,10 @@
             "text": "Open a prompt in the studio. `close` goes back to the screenplay."
           },
           {
+            "cmd": "crisalida script close",
+            "text": "Leave the studio and go back to the screenplay."
+          },
+          {
             "cmd": "crisalida script prompt new [--lines 12-18]",
             "text": "Make a prompt, linked to lines or loose."
           },
@@ -801,6 +805,14 @@
           {
             "cmd": "crisalida script tidy <P>",
             "text": "Same as the Tidy button. `undo <P>` and `redo <P>` work on the canvas."
+          },
+          {
+            "cmd": "crisalida script undo <P>",
+            "text": "Undo the last canvas change on a prompt."
+          },
+          {
+            "cmd": "crisalida script redo <P>",
+            "text": "Redo the canvas change you just undid."
           }
         ]
       },
@@ -847,6 +859,26 @@
           {
             "cmd": "crisalida script presets",
             "text": "Your presets. `preset show`, `use`, `copy`, `set` and `lora` change them."
+          },
+          {
+            "cmd": "crisalida script preset show <name>",
+            "text": "Every setting of one preset."
+          },
+          {
+            "cmd": "crisalida script preset use <name>",
+            "text": "Choose the preset Generate uses."
+          },
+          {
+            "cmd": "crisalida script preset copy <name> --name \"new name\"",
+            "text": "Copy a preset under a new name (change the copy with `preset set`)."
+          },
+          {
+            "cmd": "crisalida script preset set <name> key=value [key=value…]",
+            "text": "Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720)."
+          },
+          {
+            "cmd": "crisalida script preset lora <name> --lora \"<part of its file name>\" --strength 0.25",
+            "text": "Change the strength of one LoRA a preset already has (WanGP strength text, e.g. 0.25 or 0.7;0.4)."
           }
         ]
       },

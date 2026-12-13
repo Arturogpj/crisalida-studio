@@ -94,7 +94,7 @@ async function startEngine() {
   if (!mod || typeof mod.createEngine !== 'function') { notice('The picture engine on this page is incomplete, so nothing can be shown.'); return null; }
   loading('Getting the film tables ready', 0);
   try {
-    const engine = await mod.createEngine(canvas, { filmUrl: here('./data/film.json'), onProgress: (p) => loading('Getting the film tables ready', p) });
+    const engine = await mod.createEngine(canvas, { filmUrl: here('./data/film.json?v=2'), onProgress: (p) => loading('Getting the film tables ready', p) });
     loading(null);
     return engine;
   } catch (e) {

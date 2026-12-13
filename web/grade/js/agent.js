@@ -390,7 +390,7 @@ const commands = [
   // ---------------------------------------------------------------- editing the look on screen
   {
     usage: 'set <path> <value> [<path> <value> …]',
-    text: 'Set settings of the look on screen (paths from keys). One pair = exactly a slider move; several = one undo step.',
+    text: 'Set settings of the look on screen (paths from keys). One pair = exactly a slider move; several = one undo step. How much film grain: film.grain 0 (none) to 3 (very heavy), 1 = the usual amount for that film. Film dirt: film.dust, film.scratch, film.hair 0 to 1 (0.1 = barely there, 0.3 = a used print, 1 = badly worn); they need film.on. Light streaks from lamps: lens.streak 0 to 100.',
     run: async ({ args }) => {
       needClip(); needIdle(); await loadExplain();
       if (args.length < 2 || args.length % 2) fail('Usage: set <path> <value> [<path> <value> …], for example: set camera.exposure 0.5 grade.sat -20');

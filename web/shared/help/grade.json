@@ -326,12 +326,12 @@
         },
         {
           "title": "Film",
-          "text": "**Use the film simulation** runs the picture through real film: grain, a red glow around bright lights, and bright parts that roll off softly. The film type, its size, the light it got, the lab's development and printing lights are all here, each with a plain line under its trade name.",
+          "text": "**Use the film simulation** runs the picture through real film: grain, a red glow around bright lights, and bright parts that roll off softly. The film type, its size, the light it got, the lab's development and printing lights are all here, each with a plain line under its trade name. Every film type has its own grain, shaped on the makers' published measurements where they exist and on scans of real film: 50D is the finest, 500T and the black-and-white Double-X show the most.",
           "when": "You want the actual film behaviour: grain that follows brightness, halation, soft highlight roll-off — not a filter laid on top.",
           "steps": [
             "In **Film**, tick **Use the film simulation**.",
             "Choose the film stock, its size, the light it got, the lab's development and the printing lights — each choice carries one plain line explaining its trade.",
-            "Then shape the result with Grain, Halation and the highlight recovery controls."
+            "Then shape the result. **Grain** sets how much grain you see: 0 is none, 1 is the usual amount for that film and film size, 3 is very heavy. **Halation** and the highlight recovery controls are next to it."
           ],
           "ifNot": "Nothing changes? The simulation must be switched on, and a layer with a look of its own overrides the shot's film (see Film in a layer)."
         },
@@ -347,6 +347,27 @@
             "Turn the lab's brightness correction off and the same slider becomes a plain exposure control."
           ],
           "ifNot": "Brighter slider, same brightness? That's the lab correcting, working as designed — judge the colour and grain change instead."
+        },
+        {
+          "title": "Dust, scratches and hairs",
+          "text": "The dirt real film picks up. **Dust** is dark specks on the print and white ones from the negative, new in every frame. **Scratches** are thin lines that run down the picture and come and go. **Hairs** grow in from the edge of the picture, caught in the camera. Sizes and shapes follow real specks and hairs measured on 35mm film, and small film shows them bigger.",
+          "when": "You want the shot to look like an old or well-used print.",
+          "steps": [
+            "Turn on **Use the film simulation**: the dirt is part of the film.",
+            "In **Film**, open **More controls** and move **Dust**, **Scratches** or **Hairs**. About 0.1 is barely there, 0.3 is a used print, 1 is badly worn.",
+            "Press play: dirt is meant to be seen moving, one still frame can look clean."
+          ],
+          "ifNot": "Nothing to see? The film simulation must be on, and a scratch can be away for a second or two, so play the clip."
+        },
+        {
+          "title": "Light streaks",
+          "text": "Thin blue lines across small, bright lights, like wide-screen cinema lenses make. The streak fades when something covers the light, and it lies over people who stand in front, because it is made inside the lens. White shirts, walls and skies make none.",
+          "when": "Night streets, headlights, lamps: anything with small strong lights.",
+          "steps": [
+            "In **Film**, open **More controls** and move **Light streaks**.",
+            "For one part of the picture only, choose a layer, then **Film**, then **Streak**."
+          ],
+          "ifNot": "No streaks? The shot needs small lights that are nearly pure white. A big bright window or a pale sky does not count as a lamp."
         },
         {
           "title": "Colour wheels, colours, curves",
