@@ -937,7 +937,7 @@
           },
           {
             "cmd": "crisalida score split [simple|normal|full] [--dry]",
-            "text": "Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). The original turns itself off so nothing doubles; one Undo removes all layers."
+            "text": "Split into layers: separate the finished recording into instruments you can mute/solo/volume individually (a WanGP job). Detail: simple (about 4 tracks), normal (about 10 by family), full (every instrument). The original turns itself off so nothing doubles; one Undo removes all layers. The first split ever downloads its models (about 2 GB), later ones do not."
           },
           {
             "cmd": "crisalida score moment-redo <n> [--style \"…\"] [--plan \"…\"] [--dry] [--wait]",
