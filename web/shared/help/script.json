@@ -1,6 +1,6 @@
 {
   "tool": "script",
-  "updated": "2026-12-05",
+  "updated": "2026-12-14",
   "intro": "Calliope is where you write the screenplay and turn its lines into video. You write the script, link lines to a prompt, build the shot on a canvas, and WanGP renders the takes.",
   "start": [
     {
@@ -418,13 +418,27 @@
         },
         {
           "title": "Presets",
-          "text": "A preset holds the model, resolution, steps and LoRAs. Pick **Test** for quick looks and **Final** when you mean it. Change them under **Settings** then **Presets**.",
+          "text": "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it. Change them under **Settings** then **Presets**.",
           "when": "Choosing how the render will look before you spend the time.",
           "steps": [
-            "A preset holds the model, resolution, steps and LoRAs. Pick **Test** for quick looks and **Final** when you mean it.",
+            "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it.",
             "Change them under **Settings → Presets** (the pencil on the recipe card opens the editor right there).",
             "First Generate with a model not yet downloaded downloads it (several GB) — the percentage sits low meanwhile; that is the download, not a freeze."
           ]
+        },
+        {
+          "title": "Your presets, here and in WanGP",
+          "label": "Same in WanGP",
+          "short": "Presets are yours, not the screenplay's: one list, the same in every script and in WanGP's Settings list.",
+          "text": "Your presets stay with you, whichever screenplay is open. They are the same files as your saved settings in WanGP: make or change one in either place and it is in the other.",
+          "when": "You want the settings you already saved in WanGP, or you want a Calliope preset in WanGP.",
+          "steps": [
+            "Open **Settings → Presets**. What you saved in WanGP for the MiniMax H3 models is already in the list. Saved in WanGP means **Save All the Settings except Media**.",
+            "Change a preset and press **Save**. It is changed in WanGP too. If WanGP was already open, press **Refresh** next to its Settings list.",
+            "Deleting a preset asks first, because it goes away in both places.",
+            "Open someone else's screenplay and Calliope offers the presets you don't have. Yours are never replaced."
+          ],
+          "ifNot": "A preset is missing? Presets saved in WanGP as **Only Loras** or **including Media** do not show here. With WanGP closed, Calliope keeps your changes and saves them when it opens. If a preset changed in both places meanwhile, you keep both: yours gets “(Calliope)” after its name."
         },
         {
           "title": "Length",
@@ -858,7 +872,7 @@
           },
           {
             "cmd": "crisalida script presets",
-            "text": "Your presets. `preset show`, `use`, `copy`, `set` and `lora` change them."
+            "text": "Your presets: the same list as your saved settings in WanGP, in every screenplay. `preset show`, `use`, `copy`, `set` and `lora` read and change them."
           },
           {
             "cmd": "crisalida script preset show <name>",
@@ -870,11 +884,11 @@
           },
           {
             "cmd": "crisalida script preset copy <name> --name \"new name\"",
-            "text": "Copy a preset under a new name (change the copy with `preset set`)."
+            "text": "Copy a preset under a new name (change the copy with `preset set`). The copy is saved in WanGP too."
           },
           {
             "cmd": "crisalida script preset set <name> key=value [key=value…]",
-            "text": "Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720)."
+            "text": "Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720). This changes it in WanGP too."
           },
           {
             "cmd": "crisalida script preset lora <name> --lora \"<part of its file name>\" --strength 0.25",

@@ -107,15 +107,15 @@
   take to-canvas <P> <t3> [--wire scene:continue]
       Put a finished take on the canvas as a video card (e.g. to continue from it).
   presets
-      Your render presets (▸ = the one Generate uses).
+      Your render presets (▸ = the one Generate uses). In Calliope this is the same list as your saved settings in WanGP, in every screenplay.
   preset show <name>
       Every setting of one preset.
   preset use <name>
       Choose the preset Generate uses.
   preset copy <name> --name "new name"
-      Copy a preset under a new name (change the copy with `preset set`).
+      Copy a preset under a new name (change the copy with `preset set`). In Calliope the copy is saved in WanGP too.
   preset set <name> key=value [key=value…]
-      Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720).
+      Change settings on a preset (keys as in `preset show`, e.g. num_inference_steps=8 resolution=1280x720). In Calliope this changes it in WanGP too.
   preset lora <name> --lora "<part of its file name>" --strength 0.25
       Change the strength of one LoRA a preset already has (WanGP strength text, e.g. 0.25 or 0.7;0.4).
   bible [name]

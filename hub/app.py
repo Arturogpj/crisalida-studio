@@ -11,6 +11,7 @@ WanGP mounts it on its own address under /crisalida/ (so nothing is ever pasted)
     /bridge/script/...        -> Calliope's bridge on 127.0.0.1:7866
     /bridge/score/...         -> Euterpe's bridge on 127.0.0.1:7867 (the pairing key is added here)
     /api/hub/state|files|media|kv|cli|reveal
+    /api/hub/wangp-presets    Calliope's presets, kept as WanGP's own saved settings (presets.py)
     /api/refine/...           Morpho's own routes
     /api/grade/...            the grade tool's AI routes (frame edit, regrade)
 
@@ -34,7 +35,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
-from . import activity, ai, paths, sidecar
+from . import activity, ai, paths, presets, sidecar
 
 VERSION = "0.1.0"
 TOOLS = ("script", "score", "refine", "grade")
@@ -304,6 +305,8 @@ def create_app(backends: dict | None = None, *, hosts: tuple[str, ...] = (), sit
             part.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
             os.replace(part, target)
         return {"ok": True}
+
+    presets.mount(app)      # Calliope's presets = WanGP's saved settings (presets.py)
 
     # ── project files on this PC's disk ──────────────────────────────────────────────────────────────────────────────────────
     def project_dir(tool: str) -> Path:
