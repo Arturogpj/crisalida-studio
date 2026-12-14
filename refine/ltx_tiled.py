@@ -25,6 +25,8 @@ Settings are chosen in the WanGP UI (dropdowns under Phases) and saved to ``conf
 - ``tiles``: ``quality`` (windows overlap by half, Lightricks' default; 9 windows at 1920x1088),
   ``balanced`` (>= 128 px overlap; 6 at 1080p) or ``fast`` (>= 32 px; 4 at 1080p, thinnest seams).
 - ``phase1_single_window``: the one-window phase 1 draft above (default on).
+- ``nad_pieces``: decode long clips with the NAD decoder in pieces (default off: WanGP 20 and newer decode the whole
+  clip with less memory, and pieces make the last frames before a cut soft). Set it to true only if decoding runs out of memory.
 - ``low_vram_control_video``: build the IC-LoRA / control clip in system RAM in 16-bit and send it to the
   VAE one tile at a time, instead of holding it on the GPU in float32 (applies to every LTX control video).
 A timing line is printed after each detail render.
@@ -843,7 +845,7 @@ def apply_patches():
             module.video_conditionings_by_control_video = timed_control_video
         distilled.denoise_audio_video = _timed("denoise", denoise_audio_video)
         distilled.upsample_video = _timed("phase 1->2 upscale", distilled.upsample_video)
-        distilled.vae_decode_video_to_tensor = _timed("video decoding", wrap_nad_decode(distilled.vae_decode_video_to_tensor, lambda: getattr(_state, "pixel_cuts", None), lambda: _load_config().get("nad_pieces", True)))
+        distilled.vae_decode_video_to_tensor = _timed("video decoding", wrap_nad_decode(distilled.vae_decode_video_to_tensor, lambda: getattr(_state, "pixel_cuts", None), lambda: _load_config().get("nad_pieces", False)))
         distilled.vae_decode_audio = _timed("audio decoding", distilled.vae_decode_audio)
         helpers.load_video_conditioning = load_video_conditioning
         helpers.vae_encode_video = vae_encode_video
