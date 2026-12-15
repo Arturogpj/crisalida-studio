@@ -127,6 +127,77 @@ def _free(folder: Path, name: str, mine: Path | None) -> Path:
     raise HTTPException(409, "That name is used too many times.")
 
 
+_STATUS_NAMES = {0: "missing", 1: "partial", 2: "available"}
+
+
+def _wangp_runtime():
+    """WanGP's live module (it holds the model definitions and the dropdown folder checks). None outside WanGP."""
+    if not paths.INSIDE_WANGP:
+        return None
+    for name in ("__main__", "wgp"):
+        mod = sys.modules.get(name)
+        if mod is not None and hasattr(mod, "_get_dropdown_deps"):
+            return mod
+    return None
+
+
+def model_states(models: list[str]) -> dict[str, str]:
+    """Is each model on this PC? 'available', 'partial', 'missing', or 'unknown' (WanGP not running here / old WanGP).
+    Uses WanGP's own folder check, the same one its model list colours (shared.model_downloads)."""
+    out = {m: "unknown" for m in dict.fromkeys(m for m in models if m)}
+    if not out:
+        return out
+    try:
+        mod = _wangp_runtime()
+        if mod is None:
+            return out
+        dropdowns = sys.modules.get("shared.model_dropdowns")
+        if dropdowns is None:
+            import importlib
+            dropdowns = importlib.import_module("shared.model_dropdowns")
+        deps = mod._get_dropdown_deps()
+        for model in out:
+            try:
+                out[model] = _STATUS_NAMES.get(int(dropdowns.get_model_download_status(deps, model)), "unknown")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return out
+
+
+def usual_model() -> str | None:
+    """The model the person used last in WanGP (or the last minimax model it remembers), so the two built-in
+    Calliope presets can carry it instead of a hard-coded model nobody has."""
+    if not paths.INSIDE_WANGP:
+        return None
+    config = None
+    try:
+        config = _wangp("server_config")
+    except Exception:
+        config = None
+    if not isinstance(config, dict):
+        config = None
+        try:
+            if paths.APP_DIR is not None:
+                config = json.loads((Path(paths.APP_DIR) / "wgp_config.json").read_text(encoding="utf-8"))
+        except Exception:
+            config = None
+    if not isinstance(config, dict):
+        return None
+    seen = []
+    if isinstance(config.get("last_model_type"), str):
+        seen.append(config["last_model_type"])
+    for key in ("last_model_per_type", "last_model_per_family", "last_model_per_output_filter"):
+        value = config.get(key)
+        if isinstance(value, dict):
+            seen.extend(v for v in value.values() if isinstance(v, str))
+    for model in dict.fromkeys(seen):
+        if model.startswith("minimax") and folder_of(model) is not None:
+            return model
+    return None
+
+
 def listing(models: list[str]) -> dict:
     families, folders = {}, {}
     for model in dict.fromkeys(models):
@@ -140,7 +211,8 @@ def listing(models: list[str]) -> dict:
             data = _read(path)
             if data is not None:
                 found.append(_item(path, data))
-    return {"families": families, "presets": found}
+    wanted = [m for m in models if m]
+    return {"families": families, "presets": found, "model_states": model_states(wanted), "usual_model": usual_model()}
 
 
 def save(name: str, settings: dict, source: dict | None) -> dict:
@@ -213,6 +285,13 @@ def mount(app: FastAPI) -> None:
     def presets_list(models: str = ""):
         wanted = [m.strip() for m in models.split(",") if m.strip()][:50]
         return JSONResponse(listing(wanted or [_H3]), headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/hub/wangp-models")
+    def wangp_models(models: str = ""):
+        """Whether each model is on this PC (available / partial / missing / unknown) and the person's usual model."""
+        wanted = [m.strip() for m in models.split(",") if m.strip()][:80]
+        return JSONResponse({"usual_model": usual_model(), "model_states": model_states(wanted)},
+                            headers={"Cache-Control": "no-store"})
 
     @app.post("/api/hub/wangp-presets")
     async def presets_save(request: Request):

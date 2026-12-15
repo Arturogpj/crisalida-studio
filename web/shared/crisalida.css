@@ -49,8 +49,8 @@
 /* ---------- shared pieces (all prefixed cr-, so they never collide) ---------- */
 
 .cr-cap {            /* small tracked capitals: nav, labels, buttons */
-  font: 400 11px/1 var(--cr-ui);
-  letter-spacing: .32em;
+  font: 400 12px/1.15 var(--cr-ui);
+  letter-spacing: .26em;
   text-transform: uppercase;
   color: var(--cr-ivory-2);
 }

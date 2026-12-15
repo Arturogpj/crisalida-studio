@@ -418,13 +418,28 @@
         },
         {
           "title": "Presets",
-          "text": "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it. Change them under **Settings** then **Presets**.",
+          "text": "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it; both use the model you last used in WanGP. Change them under **Settings** then **Presets**.",
           "when": "Choosing how the render will look before you spend the time.",
           "steps": [
-            "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it.",
-            "Change them under **Settings → Presets** (the pencil on the recipe card opens the editor right there).",
-            "First Generate with a model not yet downloaded downloads it (several GB) — the percentage sits low meanwhile; that is the download, not a freeze."
+            "A preset holds the model, resolution, steps and LoRAs. A new Calliope starts with **Test** for quick looks and **Final** for when you mean it. They carry the model you last used in WanGP, not a fixed one.",
+            "Change them under **Settings** then **Presets** (the pencil on the recipe card opens the editor right there). The model list says which models are already on this PC and which download on the first render.",
+            "If a preset uses a model that is not on this PC yet, a line under the controls says so, and **Generate** asks first."
           ]
+        },
+        {
+          "title": "A model not on this PC yet",
+          "label": "Model download",
+          "short": "If a preset needs a model this PC does not have, Calliope asks before anything downloads: use a model already here, download this one, or cancel.",
+          "text": "A preset names the model it renders with. If that model is not on this PC yet (or only part of it is), a line under the controls says so. Pressing **Generate** opens a plain choice before anything is sent to WanGP: use a model that is already on this PC and render, download this one and render anyway, or cancel. Choosing to download is your call: it can be several GB, and the first render uploads nothing until you choose.",
+          "when": "A preset uses a model this PC does not have, or you want to render with the model you already use in WanGP.",
+          "steps": [
+            "Read the line under the controls, or the **model not on PC** note on the preset list.",
+            "Press **Generate**. The box says which model it needs and that it can be several GB.",
+            "To use a model you already have, pick it from **Use a model that is already on this PC instead** and press **Use ... and render**. That changes only this preset's model.",
+            "To download the preset's model, press **Download ... and render**. While it downloads, the take says **Downloading the model, first time only**; the Stop button still stops it.",
+            "Press **Cancel** to send nothing."
+          ],
+          "ifNot": "No other minimax model is listed? None is fully on this PC yet, so the only choices are download or cancel. The usual model is the one you last rendered with in WanGP."
         },
         {
           "title": "Your presets, here and in WanGP",

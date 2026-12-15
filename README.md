@@ -56,7 +56,9 @@ or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 
 Nothing extra to install. A tool that needs its own AI model downloads it the first time you use it, and only then: splitting a
 song (2.1 GB), distances in Iris (1.3 GB), clicking and following a person (1.4 GB), Ripple (0.7 GB). If it is stopped, the
-next try continues where it left off.
+next try continues where it left off. In Calliope, the starting presets use the model you last used in WanGP; if a preset
+needs a model that is not on your PC yet, Calliope says so and asks before anything downloads (possibly several GB): use a
+model already on this PC, download it and render, or cancel.
 
 ## The music models
 
