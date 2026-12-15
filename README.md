@@ -1,16 +1,51 @@
-# Crisálida Studio
+# Helicon
 
-A WanGP plugin by [Crisálida Pictures](https://crisalida.pictures). Write the film, score it, refine and grade the shots,
-using the WanGP on your own computer.
+![Helicon: Calliope, Euterpe, Morpho and Iris](card.webp)
+
+Four free tools for making a film on your own computer, by [Crisálida Pictures](https://crisalida.pictures).
+They run on the WanGP you already have.
+
+**[Website](https://crisalida.pictures/tools/)** · **[Magazine](https://crisalida.pictures/magazine/)** ·
+**[YouTube](https://www.youtube.com/@holyfstudios)** · **[X](https://x.com/arturogpola)**
+
+| Tool | What it does | Watch it work |
+|---|---|---|
+| **Calliope** | Write the film, then turn its lines into shots. | [Film, 1:59](https://crisalida.pictures/tools/calliope/) |
+| **Euterpe** | Write the music to the picture, then record it. | [Film, 2:16](https://crisalida.pictures/tools/euterpe/) |
+| **Morpho** | Add real detail to a finished shot, tile by tile. | [Film, 1:50](https://crisalida.pictures/tools/morpho/) |
+| **Iris** | Give a shot the look of a film, then change it. | [Film, 1:33](https://crisalida.pictures/tools/iris/) |
+
+Each film is the real app on a real scene, with the waiting cut out.
+
+## What is sent where
+
+| What | Where it goes |
+|---|---|
+| Your scripts, songs, shots and projects | Stay on your computer. They are saved as files you choose. |
+| The tool pages | Load from crisalida.pictures, then talk to WanGP on your own computer. That is why your browser asks to reach your local network. |
+| The AI helper | Only to the AI you pick (see "Choose your AI"). Your keys stay on your computer. |
+| The craft books | A short craft topic goes to Crisálida's server (see "The craft books" below). Never your script. |
+| Model downloads | A tool's own model downloads from its makers the first time you use it (see "Downloads"). |
+
+Helicon works with [WanGP](https://github.com/deepbeepmeep/Wan2GP), made by DeepBeepMeep. Helicon is made by
+Crisálida Pictures and is not affiliated with, or endorsed by, WanGP.
 
 ## Install
 
-1. In WanGP, open the **Plugins** tab.
-2. Paste `https://github.com/Arturogpj/crisalida-studio` and press install.
-3. Switch it on and restart WanGP.
-4. Open **https://studio.crisalida.pictures** on the same computer. If your browser asks to reach your local network, allow it.
+Needs WanGP 20.40 or newer (21.20 or newer for ACE Music in Euterpe).
 
-Needs WanGP 20.40 or newer.
+1. In WanGP, open **Apps & PlugIn Manager**.
+2. Under **Install from URL**, paste this into **GitHub URL**:
+   ```
+   https://github.com/Arturogpj/crisalida-studio
+   ```
+   and press **Download and Install from URL**.
+3. When it says it is installed, switch **Helicon** on in the list, then restart WanGP.
+4. Open **https://studio.crisalida.pictures** in a browser on the same computer, and pick a tool. If your browser asks to
+   reach your local network, allow it: that is how the page talks to your WanGP.
+
+That's all: there is nothing to pair and no address to paste. If a tool says it can't reach WanGP, check that WanGP is
+running and that you restarted it after installing.
 
 ## Choose your AI
 
