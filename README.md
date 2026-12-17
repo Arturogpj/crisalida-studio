@@ -73,5 +73,6 @@ non-commercial use only (CC BY-NC 4.0). Please read them before you sell a song.
 
 ## The craft books
 
-The script helper asks Crisálida's server for short passages from screenwriting books. Only the craft topic is sent
-(subtext, structure and so on), or your question when no topic fits. Your script is never sent there.
+In the chat, Marty checks your pages against the main lessons of four screenwriting books, built into the plugin, and
+labels each note with its book. For edits and drafts he asks Crisálida's server for short passages from those books. Only
+the craft topic is sent (subtext, structure and so on), or your question when no topic fits. Your script is never sent there.

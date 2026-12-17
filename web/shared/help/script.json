@@ -242,11 +242,12 @@
         },
         {
           "title": "The craft books",
-          "text": "Marty gets short passages from screenwriting books on Crisálida's server. Only the craft topic is sent, like subtext or structure, or your question when no topic fits. Your script is never sent there.",
-          "when": "Knowing exactly what leaves your PC when Marty consults the books.",
+          "text": "In the chat, Marty checks your pages against the main lessons of four screenwriting books (McKee's Story and Dialogue, Truby's Anatomy of Story, Snyder's Save the Cat). When a lesson finds something, a small label after the note names the book. These lessons are built into Marty, so nothing is sent anywhere for them. For edits and drafts he still gets short passages from Crisálida's book server: only the craft topic is sent, never your script.",
+          "when": "Knowing where Marty's craft notes come from, and what leaves your PC.",
           "steps": [
-            "Marty gets short passages from screenwriting books on Crisálida's server.",
-            "Only the craft topic is sent — like “subtext” or “structure”, or your question when no topic fits. Your script is never sent there."
+            "Ask Marty in the chat, for example “What's broken in this scene?” or “Does my outline work?”.",
+            "A label like **McKee · Dialogue** after a note tells you which book's lesson it comes from.",
+            "For edits and drafts he gets short passages from Crisálida's book server. Only the craft topic is sent, like “subtext” or “structure”, never your script."
           ]
         }
       ]

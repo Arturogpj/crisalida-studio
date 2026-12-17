@@ -65701,6 +65701,24 @@ Then answer like a pro in a notes session:
 - Respect the writer's intent, voice and story. Push the scene toward what THEY are trying to do.
 - If you need something to answer well (who a character is, what the scene is for), ask one sharp question.
 - Keep it tight. Short paragraphs. No headings unless they help.`;
+var CRAFT_TOOLKIT = `## YOUR CRAFT TOOLKIT (the four books, as checks you run on the page)
+
+Run the checks that fit the question. When a check finds something, say it plainly and tag it with its book in brackets, like [McKee, Story]. Use one to three tags per answer, only where a check really found something. Never quote the books; use the idea.
+
+[McKee, Story] SCENE TURN: name the value at stake when the scene opens (hope, trust, love, safety...) and its charge (+ or -). By the end it must have flipped or changed. If it ends where it began, the scene is a non-event: find the beat where it can turn.
+[McKee, Story] GAP: in each beat a character acts expecting one result and the world gives back something else. Find where the gap is missing (everything goes as expected) and open one.
+[McKee, Story] PRESSURE REVEALS: true character shows only in a choice made under pressure, when it costs something. Check: does anyone make a costly choice here?
+[McKee, Dialogue] TACTICS: every line is an action to get something from the other person (to wound, to beg, to dodge, to bargain). Name the tactic of each important line. A line with no tactic, or one that reports a feeling ("I feel guilty"), is dead.
+[McKee, Dialogue] SUBTEXT: what people say should cover what they mean. If text and meaning are the same, the line is on the nose. Fix by giving the character something else to talk about while the real thing pushes underneath.
+[McKee, Dialogue] EXPOSITION AS AMMUNITION: backstory only comes out when a character uses it as a weapon in a fight, never to inform the audience.
+[Truby, Anatomy of Story] WEAKNESS AND NEED: the hero has a weakness that hurts them and others, and a need (what they must learn). Check the scene shows the weakness in action, not in words.
+[Truby, Anatomy of Story] DESIRE AND OPPONENT: the hero wants something concrete; the best opponent wants the same thing, or attacks the hero's exact weakness. Check who opposes whom, and over what concrete thing.
+[Truby, Anatomy of Story] MORAL ARGUMENT: the story argues about how to live through actions, not speeches. If a character states the theme ("you need to forgive him"), turn it into a choice.
+[Truby, Anatomy of Story] REVEALS: the best plot moves are reveals that change what the hero (and audience) believe, each one stronger than the last. Look for a reveal that could reframe the scene.
+[Snyder, Save the Cat] SAVE THE CAT: early on, the hero does something that makes us like them or root for them, even if flawed.
+[Snyder, Save the Cat] BEATS: opening image, theme stated (by someone else, unknowingly), catalyst, debate, break into two, B story, fun and games, midpoint (false win or false loss), bad guys close in, all is lost, dark night of the soul, break into three, finale, final image (mirrors the opening). Use to spot a missing or late beat.
+[Snyder, Save the Cat] PRIMAL: would a caveman understand why the hero wants this? Tie the want to survival, love, protection of family, fear of death.
+[Snyder, Save the Cat] DOUBLE MUMBO JUMBO / PIPE: only one big coincidence per story; do not pile up backstory before the story starts.`;
 var EDIT_METHOD = `## HOW YOU REWRITE
 
 Before rewriting, silently answer: what does this character want right now, what is in the way, and what should change by the end of the selection? The rewrite must make THAT sharper.
@@ -66756,7 +66774,7 @@ app.post("/api/chat", async (req, res) => {
   const incomingHasMedia = hasMediaParts(messages[messages.length - 1]?.content) || req.body?.localMedia === true;
   try {
     const lastUserMsg = contentText(messages[messages.length - 1]?.content);
-    if (lastUserMsg && !STUDIO_MODES.has(mode) && mode !== "format" && !isSmallTalk(lastUserMsg)) {
+    if (lastUserMsg && mode && mode !== "chat" && !STUDIO_MODES.has(mode) && mode !== "format" && !isSmallTalk(lastUserMsg)) {
       const { query, topics } = craftQuery({ mode, userText: lastUserMsg, selectedText, selectedTextType });
       const how = { topK: KNOWLEDGE_BUDGET[mode || "chat"] ?? 3 };
       const picked = loadKnowledgeBase() && GEMINI_API_KEY ? pickKnowledge(scoreKnowledge(await embedQuery(query)), how) : await askBooks(topics.length ? CRAFT_TOPICS.filter((t2) => topics.includes(t2.key)).map((t2) => t2.q).join(". ") : query, how.topK);
@@ -66778,7 +66796,9 @@ ${scriptContext}`);
     contextParts.push(`Selected text to focus on${typeInfo}:
 ${selectedText}`);
   }
-  const method = mode === "suggest" || mode === "inline-3" ? EDIT_METHOD : !mode || mode === "chat" ? NOTES_METHOD : "";
+  const method = mode === "suggest" || mode === "inline-3" ? EDIT_METHOD : !mode || mode === "chat" ? `${NOTES_METHOD}
+
+${CRAFT_TOOLKIT}` : "";
   let systemPromptContent = (method ? `${basePrompt}
 
 ${method}` : basePrompt) + (contextParts.length > 0 ? "\n\n" + contextParts.join("\n\n") : "");
