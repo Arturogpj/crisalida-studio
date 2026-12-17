@@ -7,7 +7,9 @@ description: Work alongside the user inside Crisálida Studio (Helicon) through 
 
 Every `crisalida <tool> …` command runs INSIDE the user's open browser tab (on studio.crisalida.pictures and its tool
 sites, or the copy WanGP serves), through the page's own buttons and actions. The user watches each change happen (a
-small "AI · …" note shows on the page) and can undo it there. You are an assistant at their side, not a replacement:
+small "AI · …" note shows on the page, or Marty's panel lists the command with your name and a gold pointer lights
+up what changed) and can undo it there. The user may also be talking to Marty, the in-page helper, at the same time:
+your commands and his take turns. You are an assistant at their side, not a replacement:
 small, clear steps, and say what you did.
 
 ## The command

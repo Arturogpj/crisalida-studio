@@ -8,6 +8,7 @@ WanGP mounts it on its own address under /crisalida/ (so nothing is ever pasted)
     /script/api/chat|wangp    Marty and the WanGP relay    (Node side-process)
     /score/api/llm            Euterpe's AI                 (Node side-process)
     /api/hub/ai               the studio's one AI choice   (ai.py)
+    /api/hub/marty            Marty's panel in Euterpe, Morpho and Iris (one answer from that choice)
     /bridge/script/...        -> Calliope's bridge on 127.0.0.1:7866
     /bridge/score/...         -> Euterpe's bridge on 127.0.0.1:7867 (the pairing key is added here)
     /api/hub/state|files|media|kv|cli|reveal
@@ -467,6 +468,49 @@ def create_app(backends: dict | None = None, *, hosts: tuple[str, ...] = (), sit
             yield b"data: [DONE]\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    @app.post("/api/hub/marty")
+    async def marty(request: Request):
+        """Marty's panel in Euterpe, Morpho and Iris (shared/marty.js): one chat answer from the studio's one AI choice.
+        The page sends words only; the model, the key and the address are filled in here and never reach the page."""
+        raw = await request.body()
+        try:
+            body = json.loads(raw)
+            messages = body.get("messages") if isinstance(body, dict) else None
+            if len(raw) > 400_000 or not isinstance(messages, list) or not messages:
+                raise ValueError
+            messages = [{"role": m.get("role") if m.get("role") in ("system", "user", "assistant") else "user", "content": ai._plain(m.get("content"))}
+                        for m in messages[-40:] if isinstance(m, dict)]
+        except ValueError:
+            raise HTTPException(400, "Not a request.")
+        try:
+            route = await run_in_threadpool(ai.route, "main")
+        except ai.AIError as error:
+            return JSONResponse({"error": str(error)}, status_code=409)
+        url = route["userApiUrl"]
+        headers = {"Authorization": f"Bearer {route['userApiKey']}", "Content-Type": "application/json"}
+        if "/zen/go/" in url:   # OpenCode Go wants a session id; Zen must not get one
+            headers["x-opencode-session"] = "ses_" + secrets.token_hex(16)
+        if url.startswith("https://openrouter.ai/"):
+            headers.update({"HTTP-Referer": "https://crisalida.pictures", "X-Title": "Crisalida Studio"})
+        payload = {"model": route["model"], "messages": messages, "temperature": 0.4, "max_tokens": 1500}
+        try:
+            answer = await client().post(url, json=payload, headers=headers, timeout=httpx.Timeout(connect=10, read=900, write=60, pool=10))
+        except httpx.HTTPError:
+            return JSONResponse({"error": "The AI is not answering. Check it on the studio's start page (AI)."}, status_code=502)
+        try:
+            data = answer.json()
+        except ValueError:
+            data = {}
+        if answer.status_code >= 400:
+            why = data.get("error") if isinstance(data, dict) else None
+            why = why.get("message") if isinstance(why, dict) else why
+            return JSONResponse({"error": str(why or f"The AI answered {answer.status_code}.")[:400]}, status_code=502)
+        try:
+            text = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            return JSONResponse({"error": "The AI sent an answer this page cannot read."}, status_code=502)
+        return JSONResponse({"text": ai._plain(text), "model": ai.label(ai.load().get("main"))}, headers={"Cache-Control": "no-store"})
 
     async def with_choice(request: Request, role_of) -> bytes:
         """The page's request with the studio's model filled in. Whatever AI settings the page sent are thrown away."""

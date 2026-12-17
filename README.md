@@ -52,6 +52,11 @@ running and that you restarted it after installing.
 Press **AI** on the start page. One choice serves every tool: WanGP's own model, LM Studio, Claude Code, the opencode app,
 or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 
+That AI is **Marty**, the helper in every tool. In Euterpe, Morpho and Iris, press his face in the corner and tell him what
+you want: he makes the changes in front of you, a gold pointer shows where, and Undo takes any of it back. Anything that
+uses your graphics card waits for you to press **Yes, go**. If you also use Claude Code, OpenCode or another AI with the
+`crisalida` command, its commands show in Marty's panel with its name.
+
 ## Downloads
 
 Nothing extra to install. A tool that needs its own AI model downloads it the first time you use it, and only then: splitting a

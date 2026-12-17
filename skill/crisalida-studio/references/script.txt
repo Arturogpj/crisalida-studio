@@ -91,7 +91,7 @@
   ask <P> <question…>
       Ask Marty about a prompt (he sees the scene, the canvas and the prompt). Nothing is rewritten.
   generate <P> [--version v2] [--preset "name"] [--seed 123] [--length 121|5s] [--force] --yes
-      Render a take on your WanGP. Without --yes it only says what it would render (it uses your GPU).
+      Render a take on your WanGP. Without --yes it only says what it would render (it uses your GPU). If the preset's model is not on this PC yet the plan says so before anything downloads.
   wait [P] [--timeout 1800]
       Wait until Marty and the renders are done (for one prompt, or everything), reporting progress.
   take show <P> <t3>

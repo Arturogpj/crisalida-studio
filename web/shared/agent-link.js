@@ -60,7 +60,7 @@ function note(text, kind = 'busy') {
 }
 
 const words = (cmd) => [cmd.name, ...(cmd.args || []), ...Object.entries(cmd.flags || {})
-  .filter(([k]) => k !== 'json' && k !== 'text').map(([k, v]) => (v === true ? `--${k}` : `--${k} ${v}`))].join(' ').slice(0, 140);
+  .filter(([k]) => k !== 'json' && k !== 'text' && k !== 'from').map(([k, v]) => (v === true ? `--${k}` : `--${k} ${v}`))].join(' ').slice(0, 140);
 
 /**
  * Link this page to the command line.
@@ -81,6 +81,32 @@ export function linkTool(tool, commands, opts = {}) {
   }
   const helpRows = () => commands.map((c) => ({ usage: c.usage, text: c.text }));
   const log = [];
+  let marty = null;   // Marty's panel (shared/marty.js), loaded once a hub answers
+
+  /** One command, run the way the command line runs it. Marty's panel calls this too (no files, no progress line). */
+  const runLocal = (name, args = [], flags = {}) => {
+    const command = byName.get(name);
+    if (!command) return Promise.reject(new Error(`There is no command "${name}" here.`));
+    const words2 = words({ name, args, flags });
+    note(words2);
+    return Promise.resolve().then(() => command.run({
+      args, flags, files: [],
+      need: (n) => { if (args.length < n) throw new Error(`Usage: ${command.usage}`); },
+      progress: (text) => note(`${words2} · ${text}`),
+      fetchFile: async () => { throw new Error('Marty cannot read files from the computer (--file). Use a path from a list command, or open the file in the page.'); },
+    })).then((r) => { note(`${words2} · done`, 'ok'); return r; }, (e) => { note(`${words2} · ${e instanceof Error ? e.message : e}`, 'bad'); throw e; });
+  };
+  const startMarty = () => {
+    if (marty !== null || opts.marty === false) return;
+    marty = false;
+    import(new URL('./marty.js', import.meta.url).href)
+      .then((m) => { marty = m.mountMarty({ tool, commands: helpRows(), run: runLocal }) || false; })
+      .catch(() => { marty = false; });
+  };
+  // A hub behind this page (never on the hosted copies): Marty comes at once, not after the first long poll ends.
+  if (opts.marty !== false) {
+    fetch(new URL('../api/hub/ai', document.baseURI), { cache: 'no-store' }).then((r) => { if (r.ok) startMarty(); }).catch(() => {});
+  }
   let alive = true;
   let focusAt = Date.now();
   addEventListener('focus', () => { focusAt = Date.now(); });
@@ -104,23 +130,34 @@ export function linkTool(tool, commands, opts = {}) {
       } else {
         const command = byName.get(cmd.name);
         if (!command) throw new Error(`There is no command "${cmd.name}" here. Run help for the list.`);
+        // who sent it (the command line fills this in for Claude Code, OpenCode, Antigravity…); never passed to the command
+        const from = typeof cmd.flags?.from === 'string' ? cmd.flags.from.slice(0, 60) : '';
+        if (cmd.flags) delete cmd.flags.from;
         note(said);
-        const need = (n) => {
-          if ((cmd.args || []).length < n) throw new Error(`Usage: ${command.usage}`);
-        };
-        result = await command.run({
-          args: cmd.args || [],
-          flags: cmd.flags || {},
-          files: cmd.files || [],
-          need,
-          progress: (text) => { note(`${said} · ${text}`); post('tab/progress', { id: cmd.id, text: String(text) }).catch(() => {}); },
-          fetchFile: async (f) => {
-            const r = await fetch(new URL(f.path.replace(/^\//, ''), base));
-            if (!r.ok) throw new Error(`Could not read ${f.name} from the command line (${r.status}).`);
-            const blob = await r.blob();
-            return new File([blob], f.name, { type: f.mime || blob.type });
-          },
-        });
+        const token = marty ? marty.before(cmd, from) : null;
+        try {
+          const need = (n) => {
+            if ((cmd.args || []).length < n) throw new Error(`Usage: ${command.usage}`);
+          };
+          const go = () => command.run({
+            args: cmd.args || [],
+            flags: cmd.flags || {},
+            files: cmd.files || [],
+            need,
+            progress: (text) => { note(`${said} · ${text}`); post('tab/progress', { id: cmd.id, text: String(text) }).catch(() => {}); },
+            fetchFile: async (f) => {
+              const r = await fetch(new URL(f.path.replace(/^\//, ''), base));
+              if (!r.ok) throw new Error(`Could not read ${f.name} from the command line (${r.status}).`);
+              const blob = await r.blob();
+              return new File([blob], f.name, { type: f.mime || blob.type });
+            },
+          });
+          result = await (marty ? marty.inTurn(cmd.name, go) : go());
+        } catch (e) {
+          if (marty) void marty.after(token, false, e instanceof Error ? e.message : String(e));
+          throw e;
+        }
+        if (marty) void marty.after(token, true, typeof result === 'string' ? result : result?.text);
         note(`${said} · done`, 'ok');
       }
       entry.ok = true;
@@ -147,6 +184,7 @@ export function linkTool(tool, commands, opts = {}) {
         });
         if (res.status === 404 || res.status === 405) { alive = false; return; } // no hub behind this page
         if (!res.ok) throw new Error(String(res.status));
+        startMarty();
         const body = await res.json();
         if (body.cmd) void handle(body.cmd); // not awaited: a long command must not block the next one (stop, undo)
       } catch {

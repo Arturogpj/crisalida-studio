@@ -1,6 +1,6 @@
 {
   "tool": "score",
-  "updated": "2026-12-13",
+  "updated": "2026-12-17",
   "intro": "Euterpe writes the music for your picture. You cut the film into sections, say what each one should feel like, make a sketch of notes, and ACE Music records it for real.",
   "start": [
     {
@@ -68,6 +68,21 @@
       "label": "Your AI",
       "items": [
         {
+          "title": "Talk to Marty",
+          "label": "Talk to Marty",
+          "short": "Press Marty's face in the corner and tell him what you want. He is the composer here, and he makes the changes in front of you.",
+          "when": "You want help in plain words, without learning the commands, and you want to watch every change happen.",
+          "steps": [
+            "Press Marty's face in the corner of the page. His panel opens; drag it by the top to move it, and press **–** to hide it again.",
+            "Write what you want, for example “Make it dark and slow, like a funeral march.”, and press **Send** (or Enter).",
+            "Watch: a gold pointer named Marty moves to each part he changes, and it lights up for a moment. Each step is listed in his panel.",
+            "Anything that uses your graphics card (Make it, Record and Foley) waits for you to press **Yes, go**.",
+            "Undo, or History, takes back any of his changes."
+          ],
+          "text": "Marty thinks with the AI you picked on the studio's start page (WanGP's own model, LM Studio, Claude Code, OpenCode, OpenRouter or the opencode app). He can only use this tool's own commands, the same ones your other AI uses, so he never works behind your back. When Claude Code, OpenCode or another AI sends a command from its terminal, it shows in Marty's panel too, with its name, and they take turns.",
+          "ifNot": "No face in the corner? Marty needs WanGP running with the plugin on, on this computer (the tool sites reach it from your browser). If he says no AI is picked, press **AI** on the studio's start page and choose one."
+        },
+        {
           "title": "Connect your AI to Euterpe",
           "label": "Connect your AI",
           "short": "Your AI can work beside you in the open tool, one visible step at a time. You watch, and History takes anything back.",
@@ -84,15 +99,15 @@
         {
           "title": "Watch what your AI does",
           "label": "Watch your AI",
-          "short": "A small note on the page names each change as it happens. History lists them, and a click goes back.",
+          "short": "Marty's panel lists each command your AI sends, with the AI's name, and a gold pointer shows where it changed the page. History takes anything back.",
           "when": "Your AI is working in the open tool and you want to follow along, or take a change back.",
           "steps": [
-            "Watch the `AI · …` note on the page: it names each change as it happens.",
+            "Open Marty's panel (his face in the corner): each command shows there with the name of the AI that sent it, Running, then Done. A gold pointer lights up the part that changed. With the panel hidden, the small `AI · …` note at the bottom names each change instead.",
             "Open **History** in the top bar. Steps made by the AI are labelled there; click a step to go back to before it.",
             "To stop the AI, close its session. The tool, and work you saved, stay exactly as they are."
           ],
           "text": "The AI never works behind your back: it presses the same buttons, on the open page, and History keeps a labelled step for every change. Going back is one click, and Redo brings the later steps forward again until you make a new change.",
-          "ifNot": "No note and no History steps? The AI is probably not connected: run `crisalida status` and open this tool's tab (see Connect your AI)."
+          "ifNot": "Nothing in Marty's panel and no History steps? The AI is probably not connected: run `crisalida status` and open this tool's tab (see Connect your AI)."
         }
       ]
     },

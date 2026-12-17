@@ -126,6 +126,8 @@ const HELP = `crisalida — ${brand.suite.name}, the command line of Crisálida 
 A tool's commands run inside its open browser tab, so you see every change and can undo it there.
 Open the tool first (crisalida open <tool>). Every command takes  --json  for machine output.
 With two tabs of one tool open, the one you looked at last answers; --tab <id> picks one (ids: crisalida status --json).
+Marty's panel in the page shows each command with who sent it: Claude Code, OpenCode, Gemini CLI and Antigravity are
+recognised by themselves; set CRISALIDA_AGENT=<name> (or --from <name>) for any other.
 WanGP must be running with the plugin on.
 `;
 
@@ -161,6 +163,22 @@ async function open(args) {
   process.stdout.write(`${url}\n`);
 }
 
+/** Which AI runs this command, from what its own terminal sets (CRISALIDA_AGENT wins). '' = a person, or unknown. */
+function whoIsAsking() {
+  const e = process.env;
+  if (e.CRISALIDA_AGENT) return String(e.CRISALIDA_AGENT).slice(0, 60);
+  if (e.CLAUDECODE === '1') return 'Claude Code';
+  if (e.OPENCODE === '1') return 'OpenCode';
+  if (e.GEMINI_CLI === '1') return 'Gemini CLI';
+  const agent = String(e.AI_AGENT || '').toLowerCase();
+  if (agent.includes('antigravity')) return 'Antigravity';
+  if (agent.includes('opencode')) return 'OpenCode';
+  if (agent.includes('claude')) return 'Claude Code';
+  if (agent.includes('gemini')) return 'Gemini';
+  if (agent.includes('codex')) return 'Codex';
+  return '';
+}
+
 /* ── every tool: commands run inside its open tab ──────────────────────────────────────────────────────────────────────────── */
 async function inTab(tool, argv) {
   const { args, flags } = parseArgs(argv);
@@ -172,6 +190,7 @@ async function inTab(tool, argv) {
   const files = flags.file === undefined ? [] : [].concat(flags.file).filter((f) => typeof f === 'string').map((f) => path.resolve(f));
   delete flags.file;
   const name = args[0] || 'help';
+  if (flags.from === undefined) { const who = whoIsAsking(); if (who) flags.from = who; }   // Marty's panel shows who sent it
 
   const r = await hub('api/hub/cli/cli/run', {
     method: 'POST',

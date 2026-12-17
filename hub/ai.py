@@ -203,7 +203,58 @@ def _run_on_wangp(texts: list[str], instructions: str, max_tokens: int, pictures
                     release_GPU_ressources(state, "crisalida_ai")
     finally:
         activity.ai_end()
+    _keep_warm()
     return [str(a or "") for a in answers]
+
+
+# ── keeping the model on the card between answers (owner, 17 Dec 2026) ──
+# Loading it takes about 40 s and an answer 2-5 s, so a chat with Marty spent most of its time loading. After an answer the model
+# now stays on the graphics card for KEEP_WARM seconds; each new answer starts the clock again. WanGP's memory manager still
+# moves it out if a render needs the room (it is loaded with residencyClass=1: it gives way before the video model), and when
+# the time is up it leaves the card the same way as before, taking its turn behind Deepy and the renders.
+KEEP_WARM = 240
+_warm = {"until": 0.0, "loaded": False, "timer": None}
+
+
+def _keep_warm() -> None:
+    with _lock:
+        _warm["until"] = time.monotonic() + KEEP_WARM
+        if _warm["timer"] is None and _warm["loaded"]:
+            _warm["timer"] = threading.Thread(target=_cool_down, name="crisalida-ai-warm", daemon=True)
+            _warm["timer"].start()
+
+
+def _cool_down() -> None:
+    while True:
+        with _lock:
+            left = _warm["until"] - time.monotonic()
+        if left > 0:
+            time.sleep(min(left, 30))
+            continue
+        try:
+            import shared.api as wangp_api
+            from shared.deepy.plugin_jobs import DeepyClient
+            deepy = DeepyClient("crisalida-studio")
+            with deepy.turn():
+                with wangp_api._GENERATION_LOCK:
+                    with _lock:
+                        if _warm["until"] - time.monotonic() > 0:   # a new answer came while waiting for the turn
+                            continue
+                        _warm["loaded"] = False
+                    from shared.utils.process_locks import acquire_GPU_ressources, release_GPU_ressources
+                    wgp = next(m for m in (sys.modules.get("__main__"), sys.modules.get("wgp")) if hasattr(m, "release_prompt_enhancer"))
+                    state = deepy._service._state
+                    acquire_GPU_ressources(state, "crisalida_ai", "Crisálida AI")
+                    try:
+                        wgp.release_prompt_enhancer()
+                    finally:
+                        release_GPU_ressources(state, "crisalida_ai")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        with _lock:
+            _warm["timer"] = None
+        return
 
 
 LOOK = ("Describe this picture for a film director who cannot see it: who and what is in it, the framing and lens, where the light comes from, "
@@ -226,7 +277,7 @@ def _answer(texts: list[str], instructions: str, max_tokens: int, pictures: list
         if local:
             if wgp.offloadobj is not None:
                 wgp.offloadobj.unload_all()
-            wgp.offload_registry.unload_vram()
+            wgp.offload_registry.unload_vram()   # the enhancer is not in this registry, so a warm model stays
             wgp.ensure_prompt_enhancer_loaded(progress=activity.ai_step)
         if not pictures:
             return wgp.process_prompt_enhancer("", {}, "T", texts, None, None, False, False, 0, prompt_enhancer_instructions=instructions,
@@ -234,9 +285,19 @@ def _answer(texts: list[str], instructions: str, max_tokens: int, pictures: list
         model_def = {"image_prompt_enhancer_vision_instructions": LOOK, "image_prompt_enhancer_vision_max_tokens": 400, "prompt_enhancer_video_duration": False}
         return wgp.process_prompt_enhancer("", model_def, "TI", texts, None, None, False, False, 0, prompt_enhancer_instructions=instructions,
                                            text_encoder_max_tokens=max_tokens, enhancer_kwargs={"image_contexts": [seen] * len(texts), "generation_callbacks": calls})
-    finally:
+    except BaseException:
         if local:
+            wgp.release_prompt_enhancer()   # something went wrong: give the card back at once, as before
+            local = False                   # so the finally below does not mark it warm
+            with _lock:
+                _warm["loaded"] = False
+        raise
+    finally:
+        if local and KEEP_WARM <= 0:
             wgp.release_prompt_enhancer()
+        elif local:
+            with _lock:
+                _warm["loaded"] = True
 
 
 _jobs: queue.Queue = queue.Queue()
