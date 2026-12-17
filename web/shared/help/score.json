@@ -179,7 +179,8 @@
           "steps": [
             "Click a section: a small box opens — **What do you want here? Say it any way you like.**",
             "Choose **Music here** or **Silent**; **Rewrite it for me** turns your words into a clear description. **Feels like** (Calm, Build, Climax, Fade, Return, Hit) is picked by the AI unless you click one yourself.",
-            "**Redo its sketch** writes a new melody for this section only; **Remove this section** joins it with the one before."
+            "**Redo its sketch** writes a new melody for this section only; **Remove this section** joins it with the one before.",
+            "With **Exact instrument timing** On (under More), your words here also choose the instruments this section is recorded with."
           ]
         },
         {
@@ -194,11 +195,12 @@
         },
         {
           "title": "More (Style)",
-          "text": "**Key** and **Exact speed** are for musicians. **Recorded by** picks who plays your sketch: ACE Music (https://acemusic.ai) or YuE2. YuE2 always writes the melody. **Closeness** (Loose, Close, Exact) sets how closely it sticks to the sketch when it records. **Guidance** sets how much YuE2 listens to your words instead of your notes. 1 follows your notes most closely and plays the full length.",
-          "when": "Musicians' controls: key, exact speed, closeness and guidance.",
+          "text": "**Key** and **Exact speed** are for musicians. **Recorded by** picks who plays your sketch: ACE Music (https://acemusic.ai) or YuE2. YuE2 always writes the melody. **Exact instrument timing** (Off by default) records each section on its own with the words you wrote for it, so its instruments come in exactly on the beat; it takes about 4 times longer. **Closeness** (Loose, Close, Exact) sets how closely it sticks to the sketch when it records. **Guidance** sets how much YuE2 listens to your words instead of your notes. 1 follows your notes most closely and plays the full length.",
+          "when": "Musicians' controls: key, exact speed, exact instrument timing, closeness and guidance.",
           "steps": [
             "**Key** and **Exact speed** pin what Auto would otherwise choose.",
             "**Recorded by** picks who plays your sketch: ACE Music or YuE2. YuE2 always writes the melody and records single instruments. **Guidance** shows only with YuE2.",
+            "**Exact instrument timing**: turn it **On** when an instrument must come in exactly where a section starts (strings alone, then the drums at the drop). Each section is recorded by ACE Music on its own with the words you wrote in its box, the pieces are joined on the bar lines, and YuE2 plays them as one song. Instrumentals only. It takes about 4 times longer (about 3 minutes for a song with four sections).",
             "**Closeness** (Loose, Close, Exact) sets how closely the recording sticks to the sketch.",
             "**Guidance** sets how much YuE2 listens to your words instead of your notes — 1 follows your notes most closely and plays the full length."
           ]
@@ -351,6 +353,20 @@
             "When done, the **Production Track** row holds the recording, played back against your film."
           ],
           "ifNot": "The progress froze? After repeated lost contact the page now says so plainly and stops the take with an error — check WanGP's queue, then record again if it died."
+        },
+        {
+          "title": "Exact instrument timing",
+          "label": "Exact timing",
+          "short": "Under More, turn **Exact instrument timing** On, and each section's instruments come in exactly where the section starts. About 4 times slower.",
+          "text": "Normally the whole sketch is recorded in one go from one description, so the music model decides when each instrument comes in. With **Exact instrument timing** On (under **More**, next to **Recorded by**), each section is recorded on its own by ACE Music with the words you wrote in its box (for example “soft strings alone”, then “heavy drums and deep bass” at the drop). The pieces are joined on the bar lines and YuE2 plays them as one song, so the melody stays the same and nothing jumps at the joins. It is for instrumentals and takes about 4 times longer: about 40 seconds per section, plus YuE2.",
+          "when": "An instrument has to come in exactly where a section starts, and one description for the whole song is not enough.",
+          "steps": [
+            "Cut the sections and write the instruments you want in each section's box (“soft strings alone”, “heavy drums and deep bass”, “piano and strings”).",
+            "Under **More** (in the Style panel), set **Exact instrument timing** to **On**.",
+            "Press Record. The row shows which section is being recorded, then **YuE2 is playing the whole song**. The finished song lands on the Production Track as usual.",
+            "Sections next to each other with the same words share one recording, so they cost no extra time. A silent section is joined to the one before it."
+          ],
+          "ifNot": "Songs with singing are recorded the normal way (the page says so), and so is a song on a WanGP where ACE Music can't hand its audio codes to YuE2. A section that sounds wrong: change its words and record again."
         },
         {
           "title": "Takes",
@@ -788,7 +804,7 @@
           },
           {
             "cmd": "crisalida score settings",
-            "text": "How the music is recorded: the model (ACE Music or YuE2), Closeness, Guidance, quality steps, seed, creativity."
+            "text": "How the music is recorded: the model (ACE Music or YuE2), exact instrument timing, Closeness, Guidance, quality steps, seed, creativity."
           },
           {
             "cmd": "crisalida score score",
@@ -948,7 +964,7 @@
           },
           {
             "cmd": "crisalida score record [--style \"…\"] [--plan \"…\"] [--fit] [--dry] [--wait]",
-            "text": "Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first."
+            "text": "Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. With exact instrument timing on (settings-set --exact on), ACE Music records each section on its own with your words for it and YuE2 plays them as one song (instrumentals only, about 4 times slower). --fit: if the sketch was made with other settings, fit it first."
           },
           {
             "cmd": "crisalida score split [simple|normal|full] [--dry]",
@@ -987,8 +1003,8 @@
             "text": "Pause playback (the next play carries on from there)."
           },
           {
-            "cmd": "crisalida score settings-set [--model ace|yue2] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]",
-            "text": "Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand."
+            "cmd": "crisalida score settings-set [--model ace|yue2] [--exact on|off] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]",
+            "text": "Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. --exact on: exact instrument timing (each section recorded by ACE Music on its own with your words for it, so its instruments come in exactly on the beat, then YuE2 plays them as one song; instrumentals only, about 4 times slower). Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand."
           }
         ]
       }

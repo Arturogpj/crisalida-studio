@@ -10,6 +10,8 @@ proxy, which adds the pairing key itself).
 * Score files (.abc / .mid) are saved next to every song.
 * Song <-> ABC conversion uses WanGP's own SheetSage2 serializer (score.py).
 * /music/llm forwards chat requests to opencode or any OpenAI-compatible endpoint, so API keys stay on this PC.
+* /music/render with ``precise`` records with exact instrument timing (precise.py): ACE Music records each section with its
+  own words, the takes are joined on the bar lines, YuE2 plays them as one song. /music/health says ``codes`` when WanGP can.
 
 Every request needs the pairing key (header ``X-Holy-Music-Key``, or ``?key=`` for media elements).
 
@@ -196,7 +198,8 @@ def _ace_settings(body):
         song = body["song"]
         abc, _ = compile_song(song)
     longest = max(1, min(600, int(body.get("maxSeconds", 180))))
-    fields = {"save_score": 1}
+    # saveCodes: also keep ACE's audio codes (`_codes.json`, WanGP local patch of 17 Dec 2026), so YuE2 can play the same plan
+    fields = {"save_score": 4 if body.get("saveCodes") else 1}
     # its own length field: with a score, the score's length; with none, the length asked for
     if song:
         from .holy_music_score import score_seconds
@@ -218,7 +221,9 @@ def _ace_settings(body):
         # it reads section names, not their times
         "prompt": re.sub(r"(\[[^\]\n]*?)\s+\d+:\d\d-\d+:\d\d\]", r"\1]", str(body.get("lyrics") or "").strip()) or "[Instrumental]",
         "alt_prompt": str(body.get("style") or "").strip(),
-        "model_mode": 0,  # its own planner turns the description into a detailed arrangement (its default; 1 switched that off)
+        # 0: its own planner turns the description into a detailed arrangement (its default). keepStyle (1): the description
+        # is used word for word, so a part asked for "drums only" gets no instruments the planner adds
+        "model_mode": 1 if body.get("keepStyle") else 0,
         "num_inference_steps": 16,
         "temperature": float(body.get("temperature", 1.0)),
         "top_k": int(body.get("top_k", 100)),
@@ -232,8 +237,42 @@ def _ace_settings(body):
         "prompt_enhancer": "",
         "_api": {"return_side_files": False},
     }
+    if body.get("startCodes"):
+        # startCodes: ACE goes on from these audio codes (another take's `_codes.json`) under this part's words, so a
+        # new part keeps the beat of the one before. Needs the WanGP local patch of 17 Dec 2026 (ACE's score slot takes a
+        # `_codes.json`). maxSeconds counts the given codes too. The returned codes begin with them.
+        if abc:
+            raise ValueError("Continuing from audio codes works without a score. Leave the score out.")
+        settings["audio_prompt_type"] = "1"
+        settings["custom_guide"] = _output_path(body["startCodes"])
     if abc:
         settings["custom_guide"] = _save_score(abc)
+    return settings, None
+
+
+def _codes_settings(body):
+    """"ACE plans, YuE2 plays": YuE2's player renders the audio codes ACE Music wrote (its `_codes.json`, under outputs/).
+
+    Both models share the same 25 Hz codebook, so the notes and timing are ACE's and the sound is YuE2's.
+    Needs the WanGP local patch of 17 Dec 2026 (YuE2 custom setting `audio_codes`, Direct generation only)."""
+    codes = _output_path(body["audioCodes"])
+    seed = int(body.get("seed", -1))
+    settings = {
+        "model_type": "yue2",
+        "prompt": str(body.get("lyrics") or "").strip() or "[Instrumental]",
+        "alt_prompt": str(body.get("style") or "").strip() or "instrumental",
+        "model_mode": 2,  # direct generation: no score of its own, the codes are the plan
+        "num_inference_steps": int(body.get("steps", 32)),
+        "guidance_scale": 1.0,
+        "duration_seconds": max(5, min(600, int(body.get("maxSeconds", 180)))),
+        "seed": seed if seed >= 0 else secrets.randbelow(2**31 - 1),
+        "custom_settings": {"audio_codes": codes},
+        "audio_prompt_type": "0",
+        "multi_prompts_gen_type": "FG",
+        "repeat_generation": 1,
+        "prompt_enhancer": "",
+        "_api": {"return_side_files": False},
+    }
     return settings, None
 
 
@@ -243,6 +282,8 @@ def _render_settings(body):
 
     if body.get("engine") == "ace":
         return _ace_settings(body)
+    if body.get("audioCodes"):
+        return _codes_settings(body)
     hum = bool(body.get("hum"))
     planning = int(body.get("planning", 0))
     settings = {
@@ -374,6 +415,8 @@ def _watch(record):
         for ext in (".abc", ".mid"):
             if os.path.isfile(stem + ext):
                 entry[ext[1:]] = _rel(stem + ext)
+        if os.path.isfile(stem + "_codes.json"):  # ACE's audio codes, when asked for (saveCodes)
+            entry["codes"] = _rel(stem + "_codes.json")
         files.append(entry)
     record["files"] = files
     record["errors"] = [error.message for error in result.errors]
@@ -421,6 +464,44 @@ def _submit(body):
         _watch(record)
 
     threading.Thread(target=start, name=f"holy-music-{job_id}", daemon=True).start()
+    return record
+
+
+def _codes_supported():
+    """True when WanGP can hand ACE Music's audio codes to YuE2: ACE saves them (`_codes.json`) and YuE2 plays given ones.
+    The WanGP local patches of 17 Dec 2026, or a WanGP that has the same. Exact instrument timing needs both."""
+    if not _app_dir:
+        return False
+    try:
+        tts = os.path.join(_app_dir, "models", "TTS")
+        with open(os.path.join(tts, "ace_music", "pipeline.py"), encoding="utf-8") as fh:
+            ace = '"_codes.json"' in fh.read()
+        with open(os.path.join(tts, "yue2", "pipeline.py"), encoding="utf-8") as fh:
+            yue = "read_audio_codes" in fh.read()
+        return ace and yue
+    except OSError:
+        return False
+
+
+def _precise_submit(body):
+    """Record with exact instrument timing: every section recorded by ACE Music with its own words, joined on the bar lines,
+    played by YuE2 as one song (precise.py). One job for the studio; its ACE and YuE2 renders show up as jobs of their own."""
+    from . import precise
+
+    if not isinstance(body.get("song"), dict):
+        raise ValueError("Exact instrument timing needs the sketch's score.")
+    if _get_session().get_model_def("ace_music_v1_flash") is None:
+        raise ValueError("Exact instrument timing needs ACE Music. Update WanGP to 21.20 or newer.")
+    if not _codes_supported():
+        raise ValueError("Exact instrument timing needs a WanGP where ACE Music saves its audio codes and YuE2 can play them.")
+    job_id = uuid.uuid4().hex[:12]
+    record = {"id": job_id, "kind": "precise", "status": "running", "createdAt": time.time(),
+              "settings": {"model": "ACE Music, section by section, played by YuE2",
+                           "sections": len((body.get("precise") or {}).get("sections") or [])},
+              "progress": None, "statusText": "Starting...", "log": [], "files": [], "errors": []}
+    _register(record)
+    threading.Thread(target=precise.run, args=(record, body, _submit, _outputs, _log),
+                     name=f"holy-music-precise-{job_id}", daemon=True).start()
     return record
 
 
@@ -852,6 +933,7 @@ def _build_app():
             info["ace"] = _get_session().get_model_def("ace_music_v1_flash") is not None  # WanGP 21.20 or newer
         except Exception:
             info["ace"] = False
+        info["codes"] = _codes_supported()  # ACE's audio codes can go to YuE2 (exact instrument timing)
         return JSONResponse(info)
 
     async def loras(request):
@@ -873,7 +955,7 @@ def _build_app():
 
     async def render(request):
         body = await request.json()
-        record = await _run_sync(_submit, body)
+        record = await _run_sync(_precise_submit if body.get("precise") else _submit, body)
         return JSONResponse(_job_view(record))
 
     async def job(request):

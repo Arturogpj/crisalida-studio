@@ -15,7 +15,7 @@
   takes
       This project's recordings, newest first (t1, t2…): done or running, how far, which is on the timeline.
   settings
-      How the music is recorded: the model (ACE Music or YuE2), Closeness, Guidance, quality steps, seed, creativity.
+      How the music is recorded: the model (ACE Music or YuE2), exact instrument timing, Closeness, Guidance, quality steps, seed, creativity.
   score
       The open song written out as an ABC score (the notes and chords YuE2 is given), from WanGP's own writer.
   title <text…>
@@ -97,7 +97,7 @@
   make [--style "…"] [--plan "…"] [--dry] [--wait]
       Make the sketch: YuE2 writes the melody for your moments (a WanGP job). The box of what it reads is filled (--style/--plan change it) and sent; --dry only shows it.
   record [--style "…"] [--plan "…"] [--fit] [--dry] [--wait]
-      Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. --fit: if the sketch was made with other settings, fit it first.
+      Record: ACE Music (https://acemusic.ai), or YuE2 if you chose it with settings-set --model, turns the sketch into music (a WanGP job), as Record. With exact instrument timing on (settings-set --exact on), ACE Music records each section on its own with your words for it and YuE2 plays them as one song (instrumentals only, about 4 times slower). --fit: if the sketch was made with other settings, fit it first.
   moment-redo <n> [--style "…"] [--plan "…"] [--dry] [--wait]
       Redo one moment: YuE2 writes a new tune for it (a WanGP job), and only that section of the sketch changes. A silent moment just goes quiet.
   foley <from> <to> <what you hear…> [--dry] [--wait]
@@ -114,5 +114,5 @@
       Play from the play position (or the marked stretch), as the Play button.
   pause
       Pause playback (the next play carries on from there).
-  settings-set [--model ace|yue2] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]
-      Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand.
+  settings-set [--model ace|yue2] [--exact on|off] [--closeness loose|close|exact] [--guidance 1-7] [--steps 4-100] [--seed n|-1] [--creativity 0.3-1.5]
+      Change how the music is recorded: the model that records (ACE Music, or YuE2) and its settings. YuE2 always writes the melody. --exact on: exact instrument timing (each section recorded by ACE Music on its own with your words for it, so its instruments come in exactly on the beat, then YuE2 plays them as one song; instrumentals only, about 4 times slower). Guidance is only for YuE2. NOT in Undo (as in the page, these are settings, not the song): set them back by hand.

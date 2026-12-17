@@ -71,6 +71,11 @@ In Euterpe, YuE2 writes the melody, and [ACE Music](https://acemusic.ai) or YuE2
 WanGP 21.20 or newer. Each model has its own licence from its makers: ACE Music allows paid work with limits, and YuE2 is for
 non-commercial use only (CC BY-NC 4.0). Please read them before you sell a song.
 
+**Exact instrument timing** (under More in Euterpe, off by default) records each section on its own with the words you wrote
+for it, so its instruments come in exactly where the section starts; YuE2 then plays all of them as one song, so the sound
+is YuE2's. It takes about 4 times longer, it is for instrumentals, and it needs a WanGP where ACE Music saves its audio codes
+and YuE2 can play them. Without that, Record works the normal way and says so.
+
 ## The craft books
 
 In the chat, Marty checks your pages against the main lessons of four screenwriting books, built into the plugin, and
