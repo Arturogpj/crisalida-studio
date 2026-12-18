@@ -7,7 +7,7 @@ never the key itself. A tool's request reaches its server code (the Node side-pr
     prompts   optional: another one for video prompts (Calliope's canvas Run / Refine / Fix / Check)
 
 OpenRouter and OpenCode are called by the tool's own server code, exactly as before. LM Studio, WanGP's own model, Claude Code and
-the opencode app are reached through this file (route(role) points the tool at /api/hub/ai/v1/<role>/chat/completions with a key made new at every start).
+the opencode app and an AI app paired through the connector are reached through this file (route(role) points the tool at /api/hub/ai/v1/<role>/chat/completions with a key made new at every start).
 
 WanGP is only imported inside the functions that need it, so the preview still runs without it.
 """
@@ -31,8 +31,8 @@ import httpx
 from . import activity, paths
 
 ROLES = ("main", "prompts")
-PROVIDERS = ("wangp", "lmstudio", "claude", "openrouter", "opencode", "opencodeapp")
-APPS = {"claude": "Claude Code", "opencodeapp": "opencode"}   # programs on this PC that answer with their own login
+PROVIDERS = ("wangp", "lmstudio", "claude", "openrouter", "opencode", "opencodeapp", "paired")
+APPS = {"claude": "Claude Code", "opencodeapp": "opencode", "paired": "Your AI"}   # answer with their own login: programs on this PC, or an app paired through the connector
 PROMPT_MODES = {"craft", "refine", "fix", "check"}   # Calliope's modes that write video prompts
 TOKEN = secrets.token_hex(24)                        # proves a call to the local gateway comes from this studio
 DEFAULT_LMSTUDIO = "http://127.0.0.1:1234"
@@ -397,6 +397,8 @@ def find_app(provider: str) -> str:
 
 
 def app_state(provider: str) -> dict:
+    if provider == "paired":
+        return pair_state()
     name = APPS[provider]
     ready_ = bool(find_app(provider))
     return {"ready": ready_, "name": name, "detail": "" if ready_ else f"{name} was not found on this computer. Install it and sign in once, then open this menu again."}
@@ -430,6 +432,8 @@ def _ask_app(provider: str, model: str, text: str) -> str:
 
 def app_job(messages: list, choice: dict) -> dict:
     """The same kind of job as wangp_job, answered by a program. These take words only."""
+    if choice.get("provider") == "paired":
+        return pair_job(messages)
     head = "Answer the way the SYSTEM part says. Do not use tools and do not create files. Reply with the answer only.\n\n"
     text = head + "\n\n".join(f"### {str(m.get('role') or 'user').upper()}\n{_plain(m.get('content'))}" for m in messages)
     job = {"done": threading.Event()}
@@ -445,6 +449,101 @@ def app_job(messages: list, choice: dict) -> dict:
     return job
 
 
+# ── your own AI app, paired through the connector (owner, 18 Dec 2026) ──────────────────────────────────────────────────────
+# Any AI app with the studio's connector (cli/mcp.mjs) can be Marty's model: the menu shows a short code, the person tells their
+# app the code once, and from then on the app takes each of Marty's turns (`next`) and gives the answer back (`answer`). Marty's
+# own code does the rest, so every tool, the canvas modes and the animations stay exactly as with any other model.
+# Nothing here is reachable by a web page (the routes in app.py refuse browsers); the code only proves the person saw the menu.
+PAIR_ALIVE = 75          # seconds since the app last asked for work, after which it counts as gone
+_pair = {"code": "", "token": "", "name": "", "seen": 0.0, "jobs": [], "waiting": {}, "sent_system": "", "cond": threading.Condition()}
+
+
+def pair_code() -> str:
+    """The code the menu shows; a new one only after it was used or on a new start."""
+    with _pair["cond"]:
+        if not _pair["code"]:
+            _pair["code"] = f"{secrets.randbelow(9000) + 1000}"
+        return _pair["code"]
+
+
+def pair_state() -> dict:
+    alive = bool(_pair["token"]) and time.time() - _pair["seen"] < PAIR_ALIVE
+    if alive:   # a code all the same, so another chat can take over
+        return {"ready": True, "name": _pair["name"] or "Your AI", "detail": "", "code": pair_code()}
+    return {"ready": False, "name": "Your AI", "code": pair_code(),
+            "detail": f"Not connected. In your AI app (with the Crisálida Studio connector) write: pair with Helicon {pair_code()}"}
+
+
+def pair_claim(code: str, name: str) -> str:
+    with _pair["cond"]:
+        if not _pair["code"] or str(code).strip() != _pair["code"]:
+            raise AIError("That code is not the one in Marty's AI menu. Open the menu, pick Your AI, and use the code shown there.")
+        _pair.update(token=secrets.token_hex(24), name=str(name or "Your AI")[:60], seen=time.time(), code="", sent_system="")
+        _pair["cond"].notify_all()
+        return _pair["token"]
+
+
+def _pair_check(token: str) -> None:
+    if not token or not secrets.compare_digest(str(token), _pair["token"] or "-"):
+        raise AIError("This chat is not paired with Helicon any more. Pair it again with the code in Marty's AI menu.")
+
+
+def pair_next(token: str, wait: float = 40) -> dict | None:
+    """The oldest turn nobody took yet, or None after `wait` seconds. Instructions are sent whole only when they changed."""
+    _pair_check(token)
+    end = time.time() + wait
+    with _pair["cond"]:
+        while True:
+            _pair["seen"] = time.time()
+            if _pair["jobs"]:
+                job = _pair["jobs"].pop(0)
+                _pair["waiting"][job["id"]] = job
+                system = job["system"]
+                same = bool(system) and system == _pair["sent_system"]
+                _pair["sent_system"] = system or _pair["sent_system"]
+                return {"id": job["id"], "instructions": "(the same as the last turn)" if same else system, "conversation": job["talk"]}
+            left = end - time.time()
+            if left <= 0:
+                return None
+            _pair["cond"].wait(min(left, 5))
+
+
+def pair_answer(token: str, job_id: str, text: str) -> None:
+    _pair_check(token)
+    with _pair["cond"]:
+        _pair["seen"] = time.time()
+        job = _pair["waiting"].pop(str(job_id), None)
+    if not job:
+        raise AIError("That turn is not waiting for an answer (it was answered already, or Marty gave up on it).")
+    job["answer"] = str(text or "")
+    job["done"].set()
+
+
+def pair_job(messages: list) -> dict:
+    state = pair_state()
+    if not state["ready"]:
+        raise AIError(state["detail"])
+    system = "\n\n".join(_plain(m.get("content")) for m in messages if m.get("role") == "system")
+    talk = [{"from": "you (Marty)" if m.get("role") == "assistant" else "writer", "says": _plain(m.get("content"))} for m in messages if m.get("role") != "system"]
+    job = {"id": secrets.token_hex(4), "system": system, "talk": talk, "done": threading.Event()}
+    with _pair["cond"]:
+        _pair["jobs"].append(job)
+        _pair["cond"].notify_all()
+
+    def give_up():   # an app that left mid-turn: Marty gets a plain sentence instead of waiting for ever
+        while not job["done"].wait(15):
+            if time.time() - _pair["seen"] > PAIR_ALIVE:
+                with _pair["cond"]:
+                    _pair["waiting"].pop(job["id"], None)
+                    if job in _pair["jobs"]:
+                        _pair["jobs"].remove(job)
+                job["error"] = f"{_pair['name'] or 'Your AI'} stopped answering. Check its chat is still open, or pair it again."
+                job["done"].set()
+
+    threading.Thread(target=give_up, name="crisalida-ai-pair", daemon=True).start()
+    return job
+
+
 # ── what a page may see ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def lmstudio_models(base: str) -> list[dict]:
     try:
@@ -457,6 +556,8 @@ def lmstudio_models(base: str) -> list[dict]:
 
 def models(provider: str) -> list[dict]:
     """[{id, name, plan?, free?, sees?}]"""
+    if provider == "paired":
+        return []
     if provider == "claude":
         return [{"id": "", "name": "Its own choice"}] + [{"id": m, "name": m} for m in ("sonnet", "opus", "haiku")]
     if provider == "opencodeapp":
@@ -530,6 +631,8 @@ def label(choice: dict | None) -> str:
         return ""
     if choice["provider"] == "wangp":
         return wangp_state()["name"] or "WanGP's model"
+    if choice["provider"] == "paired":
+        return pair_state()["name"]
     return choice["model"] or APPS.get(choice["provider"], "")
 
 

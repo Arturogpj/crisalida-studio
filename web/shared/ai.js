@@ -18,12 +18,15 @@ const WHERE = [
   { id: 'claude', name: 'Claude Code', line: 'Claude Code on this computer, with your own login.' },
   { id: 'openrouter', name: 'OpenRouter', line: 'Hundreds of models online, some free. Needs your key.' },
   { id: 'opencode', name: 'OpenCode', line: 'Zen and Go models online. Needs your key.' },
-  { id: 'opencodeapp', name: 'opencode app', line: 'The opencode program on this computer, with the login it has.' },
+  { id: 'paired', name: 'Your AI', line: 'Claude, OpenCode or any AI app with the studio\'s connector, paired with a code.' },
 ];
-const APPS = ['claude', 'opencodeapp'];
-// The Claude app can't answer for Marty, but its Claude can work beside the person in every tool (the connector, on the start page)
+const APPS = ['claude', 'opencodeapp', 'paired'];   // opencodeapp stays for a choice made before; the menu no longer offers it
+// An AI app pairs through the connector (cli/mcp.mjs); installing the connector is on the start page
 const CONNECT_PAGE = location.hostname.endsWith('.crisalida.pictures') ? 'https://studio.crisalida.pictures/#connect' : new URL('../index.html#connect', import.meta.url).href;
-const CLAUDE_APP = `<p class="say">Using the Claude app? It can't be Marty's model, but it can work beside you in every tool: <a href="${CONNECT_PAGE}" target="_blank" rel="noreferrer">Connect your AI</a>.</p>`;
+const CLAUDE_APP = '<p class="say">Using the Claude app? Pick <b>Your AI</b>.</p>';
+const PAIR_HOW = (code) => `<p class="code" aria-label="Pairing code">${esc(code)}</p>
+  <p class="say">In your AI app, write: <b>pair with Helicon ${esc(code)}</b>. Leave that chat open, and talk to it here in Marty's panel from then on.</p>
+  <p class="say">Your app needs the studio's connector once: <a href="${CONNECT_PAGE}" target="_blank" rel="noreferrer">Connect your AI</a>.</p>`;
 const nameOf = (id) => WHERE.find((w) => w.id === id)?.name || id;
 
 let state = null;
@@ -98,6 +101,7 @@ footer { display: flex; align-items: center; gap: 16px; padding: 16px 32px; bord
 .using b { font: 400 14px/1.4 var(--mono); overflow-wrap: anywhere; }
 .result { font-size: 13px; color: var(--ivory-2); padding: 0 32px 12px; }
 .bad { color: var(--vein); }
+.code { font: 400 64px/1 var(--display); letter-spacing: .18em; color: var(--gold-hi); padding: 6px 0 4px; }
 @media (max-width: 720px) {
   .where { grid-template-columns: 1fr 1fr; } .where button:nth-child(n) { border-left: 0; } .where button:nth-child(even) { border-left: 1px solid var(--line); }
   .where button:nth-child(n+3) { border-top: 1px solid var(--line); }
@@ -152,7 +156,20 @@ class CrisalidaAI extends HTMLElement {
     this.shadowRoot.querySelector('.close').focus();
   }
 
-  close() { this.removeAttribute('open'); }
+  close() { this.removeAttribute('open'); clearTimeout(this.pairTimer); }
+
+  /** While the pairing code shows, look every 2 s; once the app paired, choose it. */
+  watchPair(role) {
+    clearTimeout(this.pairTimer);
+    this.pairTimer = setTimeout(async () => {
+      if (!this.hasAttribute('open') || this.view[role] !== 'paired') return;
+      try { await read(); } catch { return this.watchPair(role); }
+      const p = state.providers.paired;
+      if (p.ready && state[role]?.provider !== 'paired') return this.put({ [role]: { provider: 'paired', model: '' } });
+      if (p.ready !== this.pairSeen) { this.pairSeen = p.ready; return this.render(); }
+      return this.watchPair(role);
+    }, 2000);
+  }
 
   async put(change) {
     try {
@@ -199,6 +216,7 @@ class CrisalidaAI extends HTMLElement {
     const p = state.providers[id];
     if (id === 'wangp') return [p.ready, p.ready ? (p.name || 'Ready') : 'Not ready'];
     if (id === 'lmstudio') return [p.ready, p.ready ? `${p.count} model${p.count === 1 ? '' : 's'}` : 'Not running'];
+    if (id === 'paired') return [p.ready, p.ready ? `${p.name} connected` : 'Not paired'];
     if (APPS.includes(id)) return [p.ready, p.ready ? 'Found' : 'Not installed'];
     return [p.ready, p.ready ? 'Key saved' : 'No key yet'];
   }
@@ -206,7 +224,8 @@ class CrisalidaAI extends HTMLElement {
   chooser(role) {
     const at = this.view[role];
     const chosen = state[role];
-    return `<div class="where">${WHERE.map((w) => {
+    // a studio from before a box existed does not know it yet: leave that box out
+    return `<div class="where">${WHERE.filter((w) => state.providers[w.id]).map((w) => {
       const [on, text] = this.status(w.id);
       return `<button data-do="where" data-role="${role}" data-id="${w.id}" aria-pressed="${at === w.id}">
         <b>${w.name}</b><small>${w.line}</small><span class="dot${on ? ' on' : ''}">${esc(text)}</span></button>`;
@@ -223,6 +242,12 @@ class CrisalidaAI extends HTMLElement {
       const address = `<div class="row"><input data-url value="${esc(p.url)}" aria-label="LM Studio address"><button class="btn quiet" data-do="saveurl">Look again</button></div>`;
       if (!p.ready) return `<p class="say">Open <a href="https://lmstudio.ai" target="_blank" rel="noreferrer">LM Studio</a>, load a model, and switch its server on (Developer tab). Then press Look again.</p>${address}`;
       return `${this.listBox(role, at)}${address}`;
+    }
+    if (at === 'paired') {
+      this.watchPair(role);
+      if (!p.ready) return PAIR_HOW(p.code);
+      return `<p class="say"><b>${esc(p.name)}</b> is answering for Marty. It reads words only. Close its chat, or pick another AI here, to stop.</p>
+        <p class="say">To use another chat or app instead, write there: <b>pair with Helicon ${esc(p.code)}</b>.</p>`;
     }
     if (APPS.includes(at)) {
       if (!p.ready) return `<p class="say">${esc(p.detail)}</p>${at === 'claude' ? CLAUDE_APP : ''}`;

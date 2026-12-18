@@ -49,8 +49,9 @@ running and that you restarted it after installing.
 
 ## Choose your AI
 
-Press **AI** on the start page. One choice serves every tool: WanGP's own model, LM Studio, Claude Code, the opencode app,
-or your OpenRouter or OpenCode key. Keys are kept on your computer only.
+Press **AI** on the start page. One choice serves every tool: WanGP's own model, LM Studio, Claude Code, your OpenRouter or
+OpenCode key, or **Your AI**: the Claude app, OpenCode or any AI app with the connector (below), paired with the 4-digit code
+the menu shows (write "pair with Helicon" and the code in a chat there, and leave it open). Keys are kept on your computer only.
 
 That AI is **Marty**, the helper in every tool. In Euterpe, Morpho and Iris, press his face in the corner and tell him what
 you want: he makes the changes in front of you, a gold pointer shows where, and Undo takes any of it back. Anything that

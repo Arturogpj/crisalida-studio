@@ -89,7 +89,7 @@
             "Anything that uses your graphics card (the AI repaint, redo and distances) waits for you to press **Yes, go**.",
             "Undo, or History, takes back any of his changes."
           ],
-          "text": "Marty thinks with the AI you picked on the studio's start page (WanGP's own model, LM Studio, Claude Code, OpenCode, OpenRouter or the opencode app). He can only use this tool's own commands, the same ones your other AI uses, so he never works behind your back. When Claude Code, OpenCode or another AI sends a command from its terminal, it shows in Marty's panel too, with its name, and they take turns.",
+          "text": "Marty thinks with the AI you picked on the studio's start page (WanGP's own model, LM Studio, Claude Code, OpenCode, OpenRouter, or Your AI: an AI app such as the Claude app paired with a code). He can only use this tool's own commands, the same ones your other AI uses, so he never works behind your back. When Claude Code, OpenCode or another AI sends a command from its terminal, it shows in Marty's panel too, with its name, and they take turns.",
           "ifNot": "No face in the corner? Marty needs WanGP running with the plugin on, on this computer (the tool sites reach it from your browser). If he says no AI is picked, press **AI** on the studio's start page and choose one."
         },
         {

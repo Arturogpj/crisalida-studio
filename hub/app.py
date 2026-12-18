@@ -469,6 +469,45 @@ def create_app(backends: dict | None = None, *, hosts: tuple[str, ...] = (), sit
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
+    # ── an AI app paired through the connector takes Marty's turns (hub/ai.py, "your own AI app") ──
+    async def _pair_body(request: Request) -> dict:
+        if getattr(request.state, "browser", True):
+            raise HTTPException(403, "Not for pages.")
+        raw = await request.body()
+        try:
+            body = json.loads(raw or b"{}")
+            if len(raw) > 2_000_000 or not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Not a request.")
+        return body
+
+    @app.post("/api/hub/pair/claim")
+    async def pair_claim(request: Request):
+        body = await _pair_body(request)
+        try:
+            return {"token": ai.pair_claim(body.get("code"), body.get("name")), "name": ai.pair_state()["name"]}
+        except ai.AIError as error:
+            raise HTTPException(400, str(error))
+
+    @app.post("/api/hub/pair/next")
+    async def pair_next(request: Request):
+        body = await _pair_body(request)
+        try:
+            turn = await run_in_threadpool(ai.pair_next, body.get("token"), max(1.0, min(float(body.get("wait") or 40), 45.0)))
+        except ai.AIError as error:
+            raise HTTPException(401, str(error))
+        return {"turn": turn}
+
+    @app.post("/api/hub/pair/answer")
+    async def pair_answer(request: Request):
+        body = await _pair_body(request)
+        try:
+            ai.pair_answer(body.get("token"), body.get("id"), body.get("text"))
+        except ai.AIError as error:
+            raise HTTPException(400, str(error))
+        return {"ok": True}
+
     @app.post("/api/hub/marty")
     async def marty(request: Request):
         """Marty's panel in Euterpe, Morpho and Iris (shared/marty.js): one chat answer from the studio's one AI choice.

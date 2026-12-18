@@ -82,6 +82,7 @@ function toolList(extra = []) {
       annotations: { title: 'Open a tool', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
   ];
+  list.push(...PAIR_TOOLS);
   for (const [id, t] of Object.entries(TOOLS)) {
     list.push({
       name: id, title: nameOf(id),
@@ -92,6 +93,79 @@ function toolList(extra = []) {
     });
   }
   return list.concat(extra);
+}
+
+/* ── Marty's model: this chat takes Marty's turns, paired once with the code in Marty's AI menu (hub/ai.py) ──────────────────── */
+const HUB = `http://127.0.0.1:${Number(process.env.CRISALIDA_PORT) || 7868}/api/hub/pair/`;
+const LISTEN_S = Math.max(5, Math.min(Number(process.env.CRISALIDA_PAIR_WAIT) || 40, 45));
+const pairing = { token: '' };
+const PAIR_TOOLS = [
+  {
+    name: 'pair', title: 'Be Marty\'s model',
+    description: `Pair this chat with ${brand.suite.name} so you answer for Marty, the helper inside every tool: the person then talks to you in Marty's panel and sees your work in the page. `
+      + 'Use it only when the person gives you the 4-digit code from Marty\'s AI menu (for example "pair with Helicon 4821"). Then call `marty_listen` and keep going as it says.',
+    inputSchema: { type: 'object', properties: { code: { type: 'string', description: 'The 4-digit code shown in Marty\'s AI menu.' } }, required: ['code'], additionalProperties: false },
+    annotations: { title: 'Be Marty\'s model', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'marty_listen', title: 'Wait for Marty\'s next turn',
+    description: `After \`pair\`: waits up to ${LISTEN_S} s for the person's next message in Marty's panel and gives you Marty's instructions and the conversation. `
+      + 'Answer it with `marty_answer`, then call `marty_listen` again. When nothing came, call it again.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'Wait for Marty\'s next turn', readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'marty_answer', title: 'Answer as Marty',
+    description: 'Gives your answer to one of Marty\'s turns. The text goes to Marty exactly as you write it, so write only what the turn\'s instructions ask for.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The turn id from marty_listen.' }, text: { type: 'string', description: 'Your whole answer.' } }, required: ['id', 'text'], additionalProperties: false },
+    annotations: { title: 'Answer as Marty', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+];
+
+async function hub(what, body) {
+  let r;
+  try {
+    r = await fetch(HUB + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout((LISTEN_S + 15) * 1000) });
+  } catch {
+    throw new Error(`${brand.suite.name} is not answering on this computer. WanGP has to be running with the ${brand.suite.name} plugin on.`);
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401) pairing.token = '';
+    throw new Error(data.detail || `${brand.suite.name} said no (${r.status}).`);
+  }
+  return data;
+}
+
+async function callPair(name, args) {
+  try {
+    if (name === 'pair') {
+      const code = String(args?.code || '').replace(/\D/g, '');
+      if (code.length !== 4) return reply('The code has 4 digits. Ask the person for the code shown in Marty\'s AI menu (they pick "Your AI" there).', true);
+      const data = await hub('claim', { code, name: client || 'Your AI' });
+      pairing.token = data.token;
+      return reply(`Paired: you are now Marty's model in ${brand.suite.name}, for every tool. Tell the person in one short line that they can talk to you in Marty's panel now, `
+        + 'then call `marty_listen` and keep listening: answer each turn with `marty_answer` and listen again, without writing anything here in between. '
+        + 'Stop only when the person writes to you here in this chat.');
+    }
+    if (!pairing.token) return reply('This chat is not paired. Ask the person for the 4-digit code in Marty\'s AI menu, then call `pair`.', true);
+    if (name === 'marty_listen') {
+      const { turn } = await hub('next', { token: pairing.token, wait: LISTEN_S });
+      if (!turn) return reply('Nothing yet. Call `marty_listen` again.');
+      const talk = turn.conversation.map((m) => `[${m.from}]\n${m.says}`).join('\n\n');
+      return reply(`TURN ${turn.id}\n\nYou are the model behind Marty for this turn. Marty's own code reads your answer, so follow the INSTRUCTIONS exactly `
+        + '(their format, their length, their language) and write nothing else: no greeting to this chat, no notes about tools. Do not call the studio tools for this turn; '
+        + `Marty's code does the work your answer asks for, and the person sees it in the page.\n\n=== INSTRUCTIONS ===\n${turn.instructions}\n\n=== CONVERSATION ===\n${talk}\n\n`
+        + `Now call \`marty_answer\` with id "${turn.id}" and your answer, then \`marty_listen\` again.`);
+    }
+    if (name === 'marty_answer') {
+      await hub('answer', { token: pairing.token, id: String(args?.id || ''), text: String(args?.text ?? '') });
+      return reply('Sent to Marty. Call `marty_listen` again.');
+    }
+  } catch (error) {
+    return reply(String(error?.message || error), true);
+  }
+  return null;
 }
 
 const INSTRUCTIONS = `${brand.suite.name} is the person's film studio on their own computer: ${nameOf('script')} (screenplay, video prompts and takes), \
@@ -119,6 +193,7 @@ ${nameOf('grade')} \`mylook-forget\`, \`save-video\`, \`save-picture\`. ${nameOf
 - Long text goes in \`text\` (sent as --text). A file on this computer goes as --file "<full path>".
 - A call answers after about ${WAIT_S} seconds even if the page is still working; nothing is stopped. Look again with \`status\` (or \`jobs\`) a little later.
 - The person may be talking to Marty, the helper inside each tool, at the same time: your commands and his take turns.
+- When the person gives you a 4-digit code to pair with ${brand.suite.name}, call \`pair\`: you become Marty's model and they talk to you in Marty's panel.
 - WanGP must be running on this computer with the ${brand.suite.name} plugin on. If \`status\` says the studio is not answering, ask the person to start it.`;
 
 /* ── a command line as words, the way a shell would split it ──────────────────────────────────────────────────────────────── */
@@ -225,6 +300,7 @@ async function callTool(name, args, id, progress) {
     const r = await run(tool ? ['open', tool] : ['open'], { id });
     return r.code === 0 ? reply(`Opened in the person's browser: ${r.out.trim()}\nAsk them to wait for the page, then look with status.`) : reply(failure(r.err), true);
   }
+  if (PAIR_TOOLS.some((p) => p.name === name)) return callPair(name, args);
   const extra = EXTRAS.find((e) => e.id === name);
   const tool = TOOLS[name] || extra;
   if (!tool) return reply(`There is no tool called "${name}".`, true);

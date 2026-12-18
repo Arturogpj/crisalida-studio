@@ -59,6 +59,20 @@
           "ifNot": "Your AI says the studio is not answering? Start WanGP with the plugin on. It says a tool is not open? Open that tool's tab (or let your AI open it), then ask again. The Claude app shows no Crisálida tools? Look in its Settings, under Extensions, that Crisálida Studio is switched on."
         },
         {
+          "title": "Talk to your own AI in Marty's panel",
+          "label": "Your AI as Marty",
+          "short": "Pair the Claude app, OpenCode or any AI app with the connector, and it answers for Marty in every tool: you talk to it in Marty's panel and watch its work in the page.",
+          "when": "You want Marty to think with your own AI app and your own plan, instead of a key or a model on your graphics card.",
+          "steps": [
+            "Install the connector in your AI app once (see Connect your AI to the studio).",
+            "Press **AI**, pick **Your AI**. It shows a 4-digit code.",
+            "In your AI app, open a chat and write: **pair with Helicon** and the code. Leave that chat open.",
+            "Talk to Marty in any tool as usual. Your AI answers there, and Marty does the work in the page."
+          ],
+          "text": "Your app takes each of Marty's turns through the connector and gives the answer back; Marty's own code does the rest, so every mode and every change on the page work as with any other model. It reads words only, not pictures. The menu always shows a code, so another chat or app can take over at any time.",
+          "ifNot": "Marty says your AI stopped answering? Its chat was closed or stopped: write the pairing line again in a chat, with the code the menu shows now."
+        },
+        {
           "title": "Watch what your AI does",
           "label": "Watch your AI",
           "short": "A small note on the page names each change as it happens. History lists them, and a click goes back.",
