@@ -51,7 +51,7 @@
           "when": "You want your own AI to do things in the studio for you, live in your open tab, instead of only advising you.",
           "steps": [
             "Start WanGP with the Helicon plugin on, and open the tool you want to work in.",
-            "**The Claude app:** press **Connect your AI** at the bottom of the start page and download the connector. Open the file: Claude asks once whether to install it.",
+            "**The Claude app:** press **Connect your AI** at the bottom of the start page and download the connector. In the Claude app open Settings, then Extensions (in the newer layout: Desktop app, then Manage next to Extensions), then Advanced settings and **Install Extension…**, and pick the file.",
             "**Claude Code or OpenCode:** run `crisalida connect claude-code` or `crisalida connect opencode` once in a terminal (the command is in the plugin's `cli` folder), then start your AI again. Any other app that takes an MCP server: `crisalida connect` shows the lines it needs.",
             "Ask your AI what is open in the studio, then tell it what you want. Anything that uses your graphics card waits for your yes."
           ],
@@ -394,7 +394,7 @@
         "items": [
           {
             "cmd": "crisalida connect",
-            "text": "Connect your AI app to the studio: `claude-app` (opens the connector file for the Claude app), `claude-code` or `opencode`. With no word it shows what is connected, and the lines for any other app that takes an MCP server."
+            "text": "Connect your AI app to the studio: `claude-app` (shows the connector file and how to install it in the Claude app), `claude-code` or `opencode`. With no word it shows what is connected, and the lines for any other app that takes an MCP server."
           },
           {
             "cmd": "skill/crisalida-studio",

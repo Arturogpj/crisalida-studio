@@ -254,6 +254,13 @@ function runProgram(file, words) {
   return spawnSync(quoted, { encoding: 'utf8', windowsHide: true, shell: true });
 }
 
+/** Open the folder that holds a file, with the file chosen in it. */
+function showInFolder(file) {
+  if (process.platform === 'win32') spawn('explorer.exe', [`/select,"${file}"`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
+  else if (process.platform === 'darwin') spawn('open', ['-R', file], { detached: true, stdio: 'ignore' }).unref();
+  else spawn('xdg-open', [path.dirname(file)], { detached: true, stdio: 'ignore' }).unref();
+}
+
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const opencodeConfig = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode', 'opencode.json');
 const inClaudeCode = () => !!readJson(path.join(os.homedir(), '.claude.json'))?.mcpServers?.crisalida;
@@ -266,10 +273,11 @@ async function connect(args) {
     .find((f) => fs.existsSync(f));
 
   if (what === 'claude-app' || what === 'claude') {
-    if (!file) throw new Fail(`The connector file is not in this copy of the plugin. Download it from ${DOWNLOAD} and open it.`);
-    openInBrowser(file);   // the computer hands a .mcpb file to the Claude app, which asks once whether to install it
-    return process.stdout.write(`Opened ${file}\nThe Claude app asks once whether to install "Crisálida Studio": press Install. `
-      + 'Then ask Claude, in any chat, what is open in the studio.\n');
+    if (!file) throw new Fail(`The connector file is not in this copy of the plugin. Download it from ${DOWNLOAD}, then install it in the Claude app.`);
+    showInFolder(file);   // the Claude app for Windows does not open .mcpb files by a double-click, so the person picks it from inside the app
+    return process.stdout.write(`The connector file is ${file} (its folder is open now).\n`
+      + 'In the Claude app open Settings, then Extensions (in the newer layout: Settings, Desktop app, then Manage next to Extensions), '
+      + 'then Advanced settings and Install Extension…, and pick this file. Then ask Claude, in any chat, what is open in the studio.\n');
   }
   if (what === 'claude-code') {
     const claude = findProgram('claude');
@@ -304,7 +312,7 @@ async function connect(args) {
   const mark = (yes) => (yes ? 'connected' : 'not yet');
   process.stdout.write(`Connect your AI app to ${brand.suite.name}. It then works in your open tools, and you watch every change and can undo it.
 
-  Claude app     crisalida connect claude-app     opens the connector file: Claude asks once whether to install it
+  Claude app     crisalida connect claude-app     shows the connector file and how to install it in the app
   Claude Code    crisalida connect claude-code    ${mark(inClaudeCode())}
   OpenCode       crisalida connect opencode       ${mark(inOpencode())}
 
