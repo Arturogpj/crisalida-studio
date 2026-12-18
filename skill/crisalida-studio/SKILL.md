@@ -21,6 +21,10 @@ It comes with the Crisálida Studio plugin for WanGP. WanGP must be running with
   (on Windows also `<WanGP>\app\plugins\crisalida-studio\cli\crisalida.cmd …`). With Pinokio, `<WanGP>` is usually
   `C:\pinokio\api\wan.git`. If unsure, search the disk for `plugins/crisalida-studio/cli/crisalida.mjs`.
 - `crisalida status` answering "not answering on port 7868" means WanGP or the plugin is off: ask the user to start it.
+- Connected through the studio's connector instead (an MCP server; `crisalida connect` sets it up for Claude Code, OpenCode
+  or the Claude app)? Then the same commands are your tools `status`, `open`, `script`, `score`, `refine` and `grade`: put
+  the words that follow `crisalida <tool>` in `command`. A job on the graphics card also needs `gpu_ok: true`, sent only
+  after the user's yes.
 
 ## The loop
 

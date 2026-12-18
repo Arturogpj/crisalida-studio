@@ -58,6 +58,20 @@ uses your graphics card waits for you to press **Yes, go**. If you also use Clau
 `crisalida` command, its commands show in Marty's panel with its name. In Calliope's studio, Marty's chat can build too: ask for a
 new prompt with its cards and he makes it on the canvas; a render, a delete or a preset change waits for your **Yes, go**.
 
+## Connect your own AI
+
+Your own AI can also work in the studio for you, live in your open tab: you watch every change, and Undo takes it back.
+Anything that uses your graphics card waits for your yes, every time.
+
+- **The Claude app:** at the bottom of the start page press **Connect your AI**, download the connector and open it. Claude asks
+  once whether to install it. Then ask Claude, in any chat, what is open in the studio.
+- **Claude Code or OpenCode:** run this once from this plugin's folder, then start your AI again:
+  `node cli/crisalida.mjs connect claude-code` (or `connect opencode`). On Windows `cli\crisalida.cmd connect claude-code` works too.
+- **Any other app that takes an MCP server** (Cursor, VS Code, Gemini CLI and others): `node cli/crisalida.mjs connect` shows the
+  command to give it.
+
+WanGP must be running while your AI works.
+
 ## Downloads
 
 Nothing extra to install. A tool that needs its own AI model downloads it the first time you use it, and only then: splitting a

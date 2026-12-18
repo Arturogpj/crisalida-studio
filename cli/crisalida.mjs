@@ -3,6 +3,7 @@
 
      crisalida status                 what is running
      crisalida open [script|score|refine|grade]
+     crisalida connect [claude-app|claude-code|opencode]   let your AI app use the studio (the connector, mcp.mjs)
      crisalida script <command…>      Calliope    (crisalida script help)
      crisalida score  <command…>      Euterpe     (crisalida score help)
      crisalida refine <command…>      Morpho      (crisalida refine help)
@@ -16,7 +17,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -118,6 +119,7 @@ const HELP = `crisalida — ${brand.suite.name}, the command line of Crisálida 
 
   crisalida status                       what is running
   crisalida open [script|score|refine|grade]   open the studio, or one tool, in the browser
+  crisalida connect [claude-app|claude-code|opencode]   let your AI app use the studio (with no word: what is connected)
   crisalida script <command…>            ${nameOf('script').padEnd(10)}(crisalida script help)
   crisalida score <command…>             ${nameOf('score').padEnd(10)}(crisalida score help)
   crisalida refine <command…>            ${nameOf('refine').padEnd(10)}(crisalida refine help)
@@ -229,6 +231,92 @@ async function inTab(tool, argv) {
   show(last.result, !!flags.json);
 }
 
+/* ── connect an AI app: the connector (mcp.mjs, next to this file) is an MCP server the app starts by itself ─────────────── */
+const CONNECTOR = path.join(HERE, 'mcp.mjs');
+const DOWNLOAD = 'https://studio.crisalida.pictures/shared/connect/crisalida-studio.mcpb';
+
+function findProgram(name) {
+  const endings = process.platform === 'win32' ? ['.exe', '.cmd', ''] : [''];
+  const dirs = [...(process.env.PATH || '').split(path.delimiter), path.join(os.homedir(), '.local', 'bin'), path.join(process.env.APPDATA || '', 'npm')];
+  for (const dir of dirs.filter(Boolean)) {
+    for (const end of endings) {
+      const file = path.join(dir, name + end);
+      try { if (fs.statSync(file).isFile()) return file; } catch { /* next */ }
+    }
+  }
+  return '';
+}
+
+/** A program with its words, also a .cmd on Windows (those need the shell, so every word is quoted by hand). */
+function runProgram(file, words) {
+  if (!/\.cmd$/i.test(file)) return spawnSync(file, words, { encoding: 'utf8', windowsHide: true });
+  const quoted = [file, ...words].map((w) => `"${String(w).replace(/"/g, '""')}"`).join(' ');
+  return spawnSync(quoted, { encoding: 'utf8', windowsHide: true, shell: true });
+}
+
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const opencodeConfig = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode', 'opencode.json');
+const inClaudeCode = () => !!readJson(path.join(os.homedir(), '.claude.json'))?.mcpServers?.crisalida;
+const inOpencode = () => { const mcp = readJson(opencodeConfig())?.mcp; return !!(mcp?.crisalida || mcp?.servers?.crisalida); };
+
+async function connect(args) {
+  const what = (args[0] || '').toLowerCase();
+  const node = process.execPath;
+  const file = [path.join(HERE, '..', 'web', 'shared', 'connect', 'crisalida-studio.mcpb'), path.join(HERE, '..', 'shared', 'connect', 'crisalida-studio.mcpb')]
+    .find((f) => fs.existsSync(f));
+
+  if (what === 'claude-app' || what === 'claude') {
+    if (!file) throw new Fail(`The connector file is not in this copy of the plugin. Download it from ${DOWNLOAD} and open it.`);
+    openInBrowser(file);   // the computer hands a .mcpb file to the Claude app, which asks once whether to install it
+    return process.stdout.write(`Opened ${file}\nThe Claude app asks once whether to install "Crisálida Studio": press Install. `
+      + 'Then ask Claude, in any chat, what is open in the studio.\n');
+  }
+  if (what === 'claude-code') {
+    const claude = findProgram('claude');
+    if (!claude) {
+      return process.stdout.write('Claude Code is not found as a command on this computer. Where it is, run:\n'
+        + `  claude mcp add --scope user crisalida -- "${node}" "${CONNECTOR}"\n`);
+    }
+    runProgram(claude, ['mcp', 'remove', '--scope', 'user', 'crisalida']);   // one from an older place goes first
+    const done = runProgram(claude, ['mcp', 'add', '--scope', 'user', 'crisalida', '--', node, CONNECTOR]);
+    if (done.status !== 0) throw new Fail(`Claude Code did not take it: ${String(done.stderr || done.stdout || done.error || '').trim().slice(-300)}`);
+    return process.stdout.write('Claude Code is connected to the studio. Start a new Claude Code session: its tools are called crisalida.\n');
+  }
+  if (what === 'opencode') {
+    const config = opencodeConfig();
+    const there = fs.existsSync(config);
+    const data = there ? readJson(config) : {};
+    const entry = { type: 'local', command: [node, CONNECTOR] };
+    if (!data || typeof data !== 'object') {
+      throw new Fail(`${config} is not plain JSON (it may have comments), so it was left alone. Add this inside its "mcp" part by hand: `
+        + `"crisalida": ${JSON.stringify({ ...entry, enabled: true })}`);
+    }
+    if (data.mcp?.servers && typeof data.mcp.servers === 'object') data.mcp.servers.crisalida = entry;   // OpenCode's newer way of writing it
+    else data.mcp = { ...(data.mcp || {}), crisalida: { ...entry, enabled: true } };
+    if (there) fs.copyFileSync(config, `${config}.before-crisalida`);
+    fs.mkdirSync(path.dirname(config), { recursive: true });
+    fs.writeFileSync(config, `${JSON.stringify(data, null, 2)}\n`);
+    return process.stdout.write(`OpenCode is connected to the studio (${config}${there ? '; the file as it was is kept next to it, ending in .before-crisalida' : ''}). `
+      + 'Start OpenCode again: its tools start with crisalida_.\n');
+  }
+  if (what) throw new Fail(`Unknown: "${what}". Use claude-app, claude-code or opencode.`);
+
+  const mark = (yes) => (yes ? 'connected' : 'not yet');
+  process.stdout.write(`Connect your AI app to ${brand.suite.name}. It then works in your open tools, and you watch every change and can undo it.
+
+  Claude app     crisalida connect claude-app     opens the connector file: Claude asks once whether to install it
+  Claude Code    crisalida connect claude-code    ${mark(inClaudeCode())}
+  OpenCode       crisalida connect opencode       ${mark(inOpencode())}
+
+Any other app that takes an MCP server on this computer (Cursor, VS Code, Gemini CLI, …):
+  command  "${node}"
+  argument "${CONNECTOR}"
+
+The connector file for the Claude app, to download: ${DOWNLOAD}
+WanGP must be running with the plugin on while your AI works.
+`);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const first = argv[0] || 'help';
@@ -236,6 +324,7 @@ async function main() {
   if (first === 'help' || first === '--help' || first === '-h') return process.stdout.write(HELP);
   if (first === 'status') return status(parseArgs(rest).flags);
   if (first === 'open') return open(parseArgs(rest).args);
+  if (first === 'connect') return connect(parseArgs(rest).args);
   if (['script', 'score', 'refine', 'grade'].includes(first)) return inTab(first, rest);
   throw new Fail(`Unknown: "${first}". Try: crisalida help`);
 }

@@ -21,6 +21,9 @@ const WHERE = [
   { id: 'opencodeapp', name: 'opencode app', line: 'The opencode program on this computer, with the login it has.' },
 ];
 const APPS = ['claude', 'opencodeapp'];
+// The Claude app can't answer for Marty, but its Claude can work beside the person in every tool (the connector, on the start page)
+const CONNECT_PAGE = location.hostname.endsWith('.crisalida.pictures') ? 'https://studio.crisalida.pictures/#connect' : new URL('../index.html#connect', import.meta.url).href;
+const CLAUDE_APP = `<p class="say">Using the Claude app? It can't be Marty's model, but it can work beside you in every tool: <a href="${CONNECT_PAGE}" target="_blank" rel="noreferrer">Connect your AI</a>.</p>`;
 const nameOf = (id) => WHERE.find((w) => w.id === id)?.name || id;
 
 let state = null;
@@ -222,7 +225,7 @@ class CrisalidaAI extends HTMLElement {
       return `${this.listBox(role, at)}${address}`;
     }
     if (APPS.includes(at)) {
-      if (!p.ready) return `<p class="say">${esc(p.detail)}</p>`;
+      if (!p.ready) return `<p class="say">${esc(p.detail)}</p>${at === 'claude' ? CLAUDE_APP : ''}`;
       return `<p class="say">It reads words only, not pictures. What it costs is whatever your login there costs.</p>${this.listBox(role, at)}`;
     }
     const link = at === 'openrouter' ? 'https://openrouter.ai/settings/keys' : 'https://opencode.ai/auth';

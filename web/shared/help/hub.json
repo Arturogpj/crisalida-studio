@@ -1,6 +1,6 @@
 {
   "tool": "hub",
-  "updated": "2026-12-10",
+  "updated": "2026-12-18",
   "intro": "Four tools for making a film with WanGP, in one place. They share one look, one help and one connection to WanGP.",
   "start": [
     {
@@ -47,16 +47,16 @@
         {
           "title": "Connect your AI to the studio",
           "label": "Connect your AI",
-          "short": "Your AI can work beside you in the open tool, one visible step at a time. You watch, and History takes anything back.",
-          "when": "You use an AI you choose (Claude Code, OpenCode, Gemini, Antigravity or another) and want it to drive this tool live in your open tab, instead of only advising you.",
+          "short": "Your own AI (the Claude app, Claude Code, OpenCode and others) can work beside you in the open tool. You watch every change, and Undo takes it back.",
+          "when": "You want your own AI to do things in the studio for you, live in your open tab, instead of only advising you.",
           "steps": [
-            "Start WanGP with the Crisálida Studio plugin on, and open this tool in your browser.",
-            "Give your AI the skill folder `skill/crisalida-studio` from the plugin, or from https://github.com/Arturogpj/crisalida-studio/tree/main/skill/crisalida-studio — it teaches the AI the commands and the rule: one visible step at a time, and ask before any render uses your graphics card.",
-            "Check the link with `crisalida status`. It answers only while this tool's tab is open, so keep the tab open.",
-            "Work as normal. The AI acts through the same buttons you would press, on the page in front of you."
+            "Start WanGP with the Helicon plugin on, and open the tool you want to work in.",
+            "**The Claude app:** press **Connect your AI** at the bottom of the start page and download the connector. Open the file: Claude asks once whether to install it.",
+            "**Claude Code or OpenCode:** run `crisalida connect claude-code` or `crisalida connect opencode` once in a terminal (the command is in the plugin's `cli` folder), then start your AI again. Any other app that takes an MCP server: `crisalida connect` shows the lines it needs.",
+            "Ask your AI what is open in the studio, then tell it what you want. Anything that uses your graphics card waits for your yes."
           ],
-          "text": "The command line is one command for all four tools: `crisalida`. Every tool command runs inside that tool's open tab, so you see each change happen and can undo it. Nothing to pair, and no address to paste.",
-          "ifNot": "No answer, or no tab found? Open this tool's tab first, then run `crisalida status` again. If the command itself is not found, it comes with the plugin in its `cli` folder (`crisalida.cmd` on Windows)."
+          "text": "The connector gives your AI one tool for each studio tool. Each command runs inside the open tab, through the same buttons you would press, so you see each change happen and can undo it. An AI that runs commands by itself can also use the `crisalida` command directly: give it the skill folder `skill/crisalida-studio` from the plugin, which teaches it the commands and the rule of one visible step at a time.",
+          "ifNot": "Your AI says the studio is not answering? Start WanGP with the plugin on. It says a tool is not open? Open that tool's tab (or let your AI open it), then ask again. The Claude app shows no Crisálida tools? Look in its Settings, under Extensions, that Crisálida Studio is switched on."
         },
         {
           "title": "Watch what your AI does",
@@ -392,6 +392,10 @@
       {
         "title": "Your AI",
         "items": [
+          {
+            "cmd": "crisalida connect",
+            "text": "Connect your AI app to the studio: `claude-app` (opens the connector file for the Claude app), `claude-code` or `opencode`. With no word it shows what is connected, and the lines for any other app that takes an MCP server."
+          },
           {
             "cmd": "skill/crisalida-studio",
             "text": "Give this folder from the plugin to your AI (Claude Code, Gemini, OpenCode, Antigravity…). It teaches it to work beside you in the open tool, one visible step at a time, and to ask before any render. Also on GitHub: https://github.com/Arturogpj/crisalida-studio/tree/main/skill/crisalida-studio"

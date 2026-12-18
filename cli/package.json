@@ -1,9 +1,13 @@
 {
   "name": "crisalida-cli",
-  "version": "0.1.0",
-  "description": "The command line of Crisálida Studio (Calliope, Euterpe, Morpho and the grade tool).",
+  "version": "0.2.0",
+  "description": "The command line of Crisálida Studio (Calliope, Euterpe, Morpho and Iris), and its connector for AI apps (mcp.mjs).",
   "type": "module",
   "private": true,
-  "bin": { "crisalida": "crisalida.mjs" },
-  "engines": { "node": ">=18" }
+  "bin": {
+    "crisalida": "crisalida.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

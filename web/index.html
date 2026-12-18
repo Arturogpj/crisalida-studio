@@ -82,6 +82,26 @@
   .note { margin: 0; padding: 0 clamp(22px, 4vw, 64px) 18px; font: 400 12px/1.5 var(--cr-mono); color: var(--cr-ivory-3); }
   .note:empty { display: none; }
 
+
+  /* "Connect your AI": the person's own AI app (the Claude app, Claude Code, OpenCode) works beside them in the open tools */
+  .connect { width: min(640px, calc(100vw - 40px)); max-height: calc(100vh - 40px); padding: clamp(26px, 4vw, 44px); background: var(--cr-ink); color: var(--cr-ivory); border: 1px solid var(--cr-line-2); border-top: 1px solid var(--cr-gold); }
+  .connect::backdrop { background: rgba(0, 0, 0, .72); }
+  .connect h2 { margin: 0; font: 400 clamp(40px, 5vw, 58px)/.9 var(--cr-display); text-transform: uppercase; padding-top: .06em; }
+  .connect .lead { margin: 14px 0 26px; font: 400 17px/1.45 var(--cr-serif); color: var(--cr-ivory-2); }
+  .connect .way { padding: 18px 0; border-top: 1px solid var(--cr-line); }
+  .connect .way > b { display: block; margin-bottom: 8px; font: 400 12px/1 var(--cr-ui); letter-spacing: .22em; text-transform: uppercase; }
+  .connect .way p { margin: 8px 0 0; font: 400 14px/1.5 var(--cr-serif); color: var(--cr-ivory-2); }
+  .connect .get { display: inline-block; font: 400 12px/1 var(--cr-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--cr-ivory); border-bottom: 1px solid var(--cr-gold); padding-bottom: 6px; }
+  .connect .get:hover { color: var(--cr-gold-hi); }
+  .connect .line { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .connect code { flex: 1; min-width: 0; font: 400 13px/1.4 var(--cr-mono); color: var(--cr-ivory); overflow-wrap: anywhere; }
+  .connect .copy { all: unset; cursor: pointer; flex: none; font: 400 11px/1 var(--cr-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--cr-ivory-2); border-bottom: 1px solid var(--cr-gold-dim); padding-bottom: 4px; }
+  .connect .copy:hover, .connect .copy:focus-visible { color: var(--cr-ivory); }
+  .connect .small { margin: 18px 0 0; font: 400 12.5px/1.5 var(--cr-ui); color: var(--cr-ivory-3); }
+  .connect .small code { font-size: 12px; color: var(--cr-ivory-2); }
+  .connect .close { all: unset; cursor: pointer; position: absolute; top: 18px; right: 22px; font: 400 26px/1 var(--cr-ui); color: var(--cr-ivory-2); }
+  .connect .close:hover { color: var(--cr-ivory); }
+
   @media (max-width: 1280px) and (min-width: 901px) {
     .leaves { grid-template-columns: repeat(2, 1fr); }
     .leaf:nth-child(odd) { border-left: 0; }
@@ -127,12 +147,32 @@
     <div class="base">
       <span id="links" style="display: contents"></span>
       <span class="where">
+        <button type="button" id="connect-open" title="Let your own AI (the Claude app, Claude Code, OpenCode) work beside you in the open tools">Connect your AI</button>
         <button type="button" id="reveal" title="Your projects are saved on this computer">Projects folder</button>
       </span>
     </div>
     <p class="note" id="note"></p>
   </footer>
 </div>
+
+<dialog class="connect" id="connect" aria-labelledby="connect-title">
+  <button type="button" class="close" data-close aria-label="Close">×</button>
+  <h2 id="connect-title">Connect your AI</h2>
+  <p class="lead">Your own AI works beside you in the open tools. You watch every change, and Undo takes it back. Anything that uses your graphics card waits for your yes.</p>
+  <div class="way">
+    <b>The Claude app</b>
+    <a class="get" href="shared/connect/crisalida-studio.mcpb" download="Crisalida Studio.mcpb">Download the connector</a>
+    <p>Open the file: Claude asks once whether to install it. Then ask Claude, in any chat, what is open in the studio.</p>
+  </div>
+  <div class="way">
+    <b>Claude Code or OpenCode</b>
+    <div class="line"><code>crisalida connect claude-code</code><button type="button" class="copy" data-copy="claude-code">Copy</button></div>
+    <div class="line"><code>crisalida connect opencode</code><button type="button" class="copy" data-copy="opencode">Copy</button></div>
+    <p>Run it once in a terminal on this computer, then start your AI again.</p>
+  </div>
+  <p class="small">Copy gives the whole command for a WanGP installed with Pinokio. Elsewhere, <code>crisalida</code> is in the plugin's <code>cli</code> folder,
+    and <code>crisalida connect</code> shows the lines for any other app that takes an MCP server. WanGP must be running while your AI works.</p>
+</dialog>
 
 <crisalida-help tool="hub"></crisalida-help>
 <script type="module" src="shared/help.js"></script>
@@ -235,6 +275,23 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
   $('reveal').addEventListener('click', () => json('api/hub/reveal/all', { method: 'POST' }));
+
+  /* Connect your AI: the panel, opened from the footer or by an address ending in #connect (the AI menu links here). */
+  const connect = $('connect');
+  const PINOKIO = 'C:\\pinokio\\api\\wan.git\\app\\plugins\\crisalida-studio\\cli\\crisalida.cmd';
+  const showConnect = () => { if (!connect.open) connect.showModal(); };
+  $('connect-open').addEventListener('click', showConnect);
+  connect.addEventListener('click', async (event) => {
+    if (event.target === connect || event.target.closest('[data-close]')) return connect.close();   // a click on the dark around it closes it too
+    const copy = event.target.closest('[data-copy]');
+    if (!copy) return;
+    try { await navigator.clipboard.writeText(`${PINOKIO} connect ${copy.dataset.copy}`); copy.textContent = 'Copied'; }
+    catch { copy.textContent = 'Select it'; }
+    setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
+  });
+  connect.addEventListener('close', () => { if (location.hash === '#connect') history.replaceState(null, '', location.pathname + location.search); });
+  if (location.hash === '#connect') showConnect();
+  window.addEventListener('hashchange', () => { if (location.hash === '#connect') showConnect(); });
 
   /* On this computer, a tool opens at its own address (calliope.crisalida.pictures) when that site answers; offline it opens the copy
      inside the plugin, so nothing ever fails to open. The hosted start page needs none of this: its links already go to the domain. */
