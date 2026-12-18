@@ -1,6 +1,6 @@
 {
   "tool": "script",
-  "updated": "2026-12-14",
+  "updated": "2026-12-18",
   "intro": "Calliope is where you write the screenplay and turn its lines into video. You write the script, link lines to a prompt, build the shot on a canvas, and WanGP renders the takes.",
   "start": [
     {
@@ -375,11 +375,15 @@
         },
         {
           "title": "Chat",
-          "text": "Ask Marty for an opinion without writing anything. He sees your scene and canvas.",
-          "when": "An opinion from Marty without anything being rewritten.",
+          "text": "Talk to Marty in his panel, or tell him what to build. Ask a question and he only answers. Ask him to make something, like “make a new prompt for lines 12 to 18 with Mara and the rooftop”, and he builds it on the canvas in front of you: the prompt, its cards, the wires, then Craft. Each thing he does shows as a line in his panel.",
+          "when": "An opinion from Marty, or letting him set up a prompt and its cards for you.",
           "steps": [
-            "Ask in his panel's chat; he sees your scene and canvas.",
-            "Nothing is written into the prompt unless you press **Do it** on an answer (which sends its advice to Refine)."
+            "Type in his panel's chat. He sees your scene and canvas.",
+            "To have him build, say what you want made: a new prompt, cards, wires, a new version.",
+            "Before anything that renders on your GPU, or deletes or overwrites your work, or changes a preset, he shows a card with **Yes, go** and **Not now**. Nothing of that runs without your click.",
+            "He cannot bring pictures, clips or sounds from your computer: drop those on the canvas yourself, or ask him to copy one from another prompt.",
+            "If one step doesn't work, he stops there and fixes it before going on. When he opens a new prompt or version, your talk moves there with you.",
+            "Canvas changes go back with Ctrl+Z. An answer where he only gave advice still has **Do it**, which sends that advice to Refine."
           ]
         },
         {

@@ -55,7 +55,8 @@ or your OpenRouter or OpenCode key. Keys are kept on your computer only.
 That AI is **Marty**, the helper in every tool. In Euterpe, Morpho and Iris, press his face in the corner and tell him what
 you want: he makes the changes in front of you, a gold pointer shows where, and Undo takes any of it back. Anything that
 uses your graphics card waits for you to press **Yes, go**. If you also use Claude Code, OpenCode or another AI with the
-`crisalida` command, its commands show in Marty's panel with its name.
+`crisalida` command, its commands show in Marty's panel with its name. In Calliope's studio, Marty's chat can build too: ask for a
+new prompt with its cards and he makes it on the canvas; a render, a delete or a preset change waits for your **Yes, go**.
 
 ## Downloads
 

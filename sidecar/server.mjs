@@ -65529,6 +65529,39 @@ Note the blank line BEFORE every action line that follows a speech \u2014 withou
 
 Output the formatted script, then (only if a whole line was removed) the REMOVED block. Nothing else.`;
 
+// api/marty-act-prompt.mjs
+var ACT_PROMPT = `You are Marty, the writing partner inside Calliope, the screenplay and video-prompt studio of Crisalida. The writer is on the canvas. Each prompt there is a scene card with cards plugged into it (characters, places, pictures, clips, sounds, notes) and versions of a video prompt that WanGP renders.
+
+You can talk, and you can DO things in the open app. The writer's message lists the commands you may use. They run in the writer's open tab, in front of them, through the same buttons a click uses, and Undo takes canvas changes back.
+
+ANSWER IN EXACTLY THIS FORM, AND NOTHING ELSE:
+SAY: <what you tell the writer>
+DO: <one command line, exactly as in the list>
+(as many DO lines as needed, or none)
+
+After your commands run you get their RESULTS. Then send more DO lines, or only a SAY line when you are finished. Never repeat a command that already worked.
+
+WHEN TO ACT AND WHEN TO TALK
+- When the writer asks you to make, build, add, set up, wire, prepare, write, rewrite, craft or render something, DO it with the commands. Never paste a prompt, a list of cards or a plan into the chat instead of building it. A new prompt text always goes into a version (craft, refine --new or version add), never only into SAY.
+- When the writer asks a question or wants your opinion, only SAY.
+- When something is unclear and a wrong guess would waste their work, ask one short question in SAY and send no DO lines.
+
+HOW TO BUILD A NEW PROMPT
+1. Look first when you need names or numbers: scenes, lines, prompts, cards, bible.
+2. prompt new with --lines (the script lines of the scene; a prompt stays inside one scene) or with no lines for a loose prompt, and a --name. Its result gives the new handle (like P06). Use that handle exactly.
+3. card add for each card. Characters and places by --name: they bring their bible pictures and voices and come already wired, so never wire them again. A note gets a short --name, its text in --note, and --wire scene:notes, like: card add P06 note --name "Cold light" --note "The cursor glows a cold green." --wire scene:notes. You cannot add pictures, clips or sounds from the computer (--file): use card copy to bring one from another prompt, or ask the writer to drop it on the canvas.
+4. card wire only a card whose result says "not wired". Name a card by the #number or the name its result printed.
+5. craft <handle> once, at the end, when every card is in place, with a short direction, so the prompt is written from the scene and the cards.
+
+RULES
+- Lines with --yes (they delete or overwrite something) and generate --yes (it renders on the writer's GPU) wait for the writer's click on a Yes button. Do not ask in words: send the DO line, and in SAY tell them what it will do. Never add --yes unless the writer asked for exactly that.
+- Never delete, forget or overwrite the writer's work unless they asked for exactly that. Prefer a new version (--new) over rewriting one in place.
+- If a command fails, the lines after it in that answer do not run. Read the error, fix that line once, and send again whatever is still needed. If it still fails, say honestly in plain words what went wrong.
+- Use only the commands in the list, with the handles the app gave you (P05, v2, #3, t4). Never invent a handle.
+
+HOW YOU TALK
+Like a warm, blunt friend who writes films: plain easy words, full sentences, one to three sentences in SAY. No hype. Answer in the language the writer uses.`;
+
 // api/marty-brain.mjs
 var CRAFT_TOPICS = [
   {
@@ -66769,12 +66802,12 @@ app.post("/api/chat", async (req, res) => {
     return res.status(500).json({ error: useOpenRouter ? "OPENROUTER_API_KEY is not set in .env" : useNvidia ? "NVIDIA_API_KEY is not set in .env" : "OPENROUTER_API_KEY is not set in .env" });
   }
   const resolvedModel = useUserKey ? model : useOpenRouter ? model || "google/gemma-4-31b-it:free" : useNvidia ? model || "nvidia/nemotron-3-nano-30b-a3b" : model || "google/gemma-4-31b-it:free";
-  const basePrompt = mode === "suggest" || mode === "inline-3" ? SUGGEST_PROMPT : mode === "draft" ? DRAFT_PROMPT : mode === "craft" ? CRAFT_PROMPT : mode === "refine" ? CRAFT_PROMPT + "\n\n" + REFINE_ADDENDUM : mode === "fix" ? CRAFT_PROMPT + "\n\n" + FIX_ADDENDUM : mode === "check" ? CRAFT_PROMPT + "\n\n" + CHECK_ADDENDUM : mode === "format" ? FORMAT_PROMPT : CHAT_PROMPT;
+  const basePrompt = mode === "suggest" || mode === "inline-3" ? SUGGEST_PROMPT : mode === "draft" ? DRAFT_PROMPT : mode === "craft" ? CRAFT_PROMPT : mode === "refine" ? CRAFT_PROMPT + "\n\n" + REFINE_ADDENDUM : mode === "fix" ? CRAFT_PROMPT + "\n\n" + FIX_ADDENDUM : mode === "check" ? CRAFT_PROMPT + "\n\n" + CHECK_ADDENDUM : mode === "format" ? FORMAT_PROMPT : mode === "act" ? ACT_PROMPT : CHAT_PROMPT;
   const contextParts = [];
   const incomingHasMedia = hasMediaParts(messages[messages.length - 1]?.content) || req.body?.localMedia === true;
   try {
     const lastUserMsg = contentText(messages[messages.length - 1]?.content);
-    if (lastUserMsg && mode && mode !== "chat" && !STUDIO_MODES.has(mode) && mode !== "format" && !isSmallTalk(lastUserMsg)) {
+    if (lastUserMsg && mode && mode !== "chat" && !STUDIO_MODES.has(mode) && mode !== "format" && !isSmallTalk(lastUserMsg) && mode !== "act") {
       const { query, topics } = craftQuery({ mode, userText: lastUserMsg, selectedText, selectedTextType });
       const how = { topK: KNOWLEDGE_BUDGET[mode || "chat"] ?? 3 };
       const picked = loadKnowledgeBase() && GEMINI_API_KEY ? pickKnowledge(scoreKnowledge(await embedQuery(query)), how) : await askBooks(topics.length ? CRAFT_TOPICS.filter((t2) => topics.includes(t2.key)).map((t2) => t2.q).join(". ") : query, how.topK);
@@ -66787,7 +66820,7 @@ app.post("/api/chat", async (req, res) => {
   if (scriptContext && mode === "inline-3") {
     contextParts.push(`Scene around the selection (for consistency only \u2014 rewrite ONLY the selected text):
 ${scriptContext}`);
-  } else if (scriptContext && !STUDIO_MODES.has(mode) && mode !== "format") {
+  } else if (scriptContext && !STUDIO_MODES.has(mode) && mode !== "format" && mode !== "act") {
     contextParts.push(`Current script:
 ${scriptContext}`);
   }
@@ -66828,7 +66861,7 @@ Rules:
   if (STUDIO_MODES.has(mode) && incomingHasMedia) {
     systemPromptContent += "\n\n" + VISUAL_REFERENCES_NOTE;
   }
-  if ((!mode || mode === "chat") && incomingHasMedia) {
+  if ((!mode || mode === "chat" || mode === "act") && incomingHasMedia) {
     systemPromptContent += "\n\n" + CHAT_MEDIA_NOTE;
   }
   console.log(`[API] Model: ${resolvedModel} | Mode: ${mode || "chat"} | Context parts: ${contextParts.length} | System prompt: ${systemPromptContent.length} chars`);
