@@ -87,7 +87,9 @@ any RTX card) and **Fast HDR** (NVIDIA TrueHDR, HDR10 out). They need NVIDIA's f
 there and Morpho fetches them straight from NVIDIA (the DLSS file, about 60 MB, checked by its hash, and TrueHDR, about
 870 MB, which needs Python 3.12 from python.org) into its own folder on your computer, never into this plugin. They stay
 under NVIDIA's licences, and nothing downloads without your press. **Neural DLSS** needs no download: it runs through
-NVIDIA's graphics driver, so its tick wakes up on a PC whose driver offers it.
+NVIDIA's graphics driver, so its tick wakes up on a PC whose driver offers it. Which HDR to pick: Fast HDR is a quick,
+gentle lift (the brightest lights rise a little, every pixel of the refine stays); Convert to HDR by LTX takes longer
+and redraws the picture, but its lights go far past normal white, so pick it when lamps, headlights or sun matter.
 
 ## The music models
 

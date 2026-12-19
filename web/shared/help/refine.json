@@ -372,15 +372,16 @@
         {
           "title": "Fast HDR and HDR by",
           "label": "Fast HDR",
-          "short": "Convert to HDR by: LTX (AI, slow) or Fast (NVIDIA TrueHDR, about a minute). In the other modes Fast HDR is a finish tick.",
-          "when": "You want HDR10 without LTX's slow whole-video re-render, or you want to choose between the two HDR engines.",
+          "short": "Convert to HDR by: LTX (AI, slow) or Fast (NVIDIA TrueHDR, about a minute). Pick LTX when bright lights matter; Fast is a quick, gentle lift. In the other modes Fast HDR is a finish tick.",
+          "when": "You want HDR10 and wonder which engine to pick, or you want HDR10 without LTX's slow whole-video re-render.",
           "steps": [
             "In **02 What to do**, choose **Convert to HDR**. In **04 Quality**, **HDR by** offers LTX or Fast; the default stays LTX.",
-            "With Fast, set Contrast, Saturation, Middle gray and Peak (400 to 2000 nits, default 1000).",
+            "**Which to pick:** LTX when bright lights matter (lamps, headlights, sun, neon). Its lights go far past normal white and keep their colour when you darken the shot in Iris. Fast when you want it quick and the refine kept exactly as it is: the brightest lights rise a little, the rest stays the same.",
+            "With Fast, set Contrast, Saturation, Middle gray and Peak (400 to 2000 nits, default 1000). Contrast and Peak move the lights only a little.",
             "In Upscale and enhance or Refine objects, **Fast HDR** is a plain tick under **Finish**.",
             "Render. Fast HDR runs last, after the shots are joined, with the sound copied untouched."
           ],
-          "text": "Fast HDR is NVIDIA TrueHDR (NVIDIA's own package) through Morpho's small Python 3.12 helper: Contrast, Saturation, Middle gray and Peak luminance (default 1000 nits rather than NVIDIA's 650). The result is HDR10: 10-bit HEVC, BT.2020 colours, PQ light, with HDR10 metadata, ready for Iris or YouTube. It stays 10-bit, as Visual Enhancer does for video. An already-HDR clip greys Fast HDR. With LTX picked, Neural DLSS and Bigger with DLSS still run first and LTX HDR runs last on that result: every combination is allowed."
+          "text": "Fast HDR is NVIDIA TrueHDR (NVIDIA's own package) through Morpho's small Python 3.12 helper: Contrast, Saturation, Middle gray and Peak luminance (default 1000 nits rather than NVIDIA's 650). The result is HDR10: 10-bit HEVC, BT.2020 colours, PQ light, with HDR10 metadata, ready for Iris or YouTube. It stays 10-bit, as Visual Enhancer does for video. An already-HDR clip greys Fast HDR. With LTX picked, Neural DLSS and Bigger with DLSS still run first and LTX HDR runs last on that result: every combination is allowed. How they compare (tested on 19 Dec 2026, the same normal clip of a night street sent to both, normal white = 203 nits): the normal clip's headlights were 142 nits; Fast HDR lifted them to 270 nits in 5 seconds (335 with Contrast at 200, 303 with Peak at 2000); LTX took about 2.5 minutes for 2 seconds of video and lifted them to about 6,500 nits. So at 5 stops darker LTX's headlights still shine with their colour and shape, while Fast HDR's go grey like the normal clip's. In the shadows all three were clean, with no banding. On a normal screen the three look almost the same: the gain shows on an HDR screen, or when you lower the exposure while grading. LTX redraws the picture with AI, so small details can change a little; Fast keeps every pixel of the refine. LTX's brightest lights go past what any screen shows, so the TV softens them."
         },
         {
           "title": "Only these steps",

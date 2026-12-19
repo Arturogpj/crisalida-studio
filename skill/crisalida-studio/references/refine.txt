@@ -21,9 +21,9 @@
   dlss-preset <Default|J|K|L|M>
       DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require.
   fast-hdr [on|off]
-      Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. No value shows it. In Convert to HDR, use hdr-engine instead.
+      Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. A gentle lift: only the brightest lights rise a little; for lights that really shine, use Convert to HDR with hdr-engine ltx. No value shows it. In Convert to HDR, use hdr-engine instead.
   hdr-engine <ltx|fast>
-      HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Fast lifts the LTX restrictions (things, shot ticks, one/apart).
+      HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Which to pick: LTX when bright lights matter (they go far past normal white and keep their colour when darkened in Iris); Fast for a quick, gentle lift that keeps the refine as it is (Contrast and Peak move the lights only a little). Fast lifts the LTX restrictions (things, shot ticks, one/apart).
   hdr-value <contrast|saturation|middle-gray|peak> <number>
       One Fast HDR slider: contrast 0-200, saturation 0-200, middle gray 10-100, peak 400-2000 nits in steps of 50 (default 1000, not NVIDIA's 650). Packed 10-bit only.
   fast-finish [on|off]

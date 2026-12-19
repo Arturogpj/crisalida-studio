@@ -294,7 +294,7 @@ export function linkAgent(app) {
       },
       {
         usage: 'fast-hdr [on|off]',
-        text: 'Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. No value shows it. In Convert to HDR, use hdr-engine instead.',
+        text: 'Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. A gentle lift: only the brightest lights rise a little; for lights that really shine, use Convert to HDR with hdr-engine ltx. No value shows it. In Convert to HDR, use hdr-engine instead.',
         run: async ({ args }) => {
           if (args[0] === undefined) return { data: veNow(), text: veText() };
           await setVeCmd({ fast_hdr: onOff(args[0], 'Fast HDR') }, `fast-hdr ${args[0]}`);
@@ -303,7 +303,7 @@ export function linkAgent(app) {
       },
       {
         usage: 'hdr-engine <ltx|fast>',
-        text: 'HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Fast lifts the LTX restrictions (things, shot ticks, one/apart).',
+        text: 'HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Which to pick: LTX when bright lights matter (they go far past normal white and keep their colour when darkened in Iris); Fast for a quick, gentle lift that keeps the refine as it is (Contrast and Peak move the lights only a little). Fast lifts the LTX restrictions (things, shot ticks, one/apart).',
         run: async ({ args, need }) => {
           need(1);
           const v = String(args[0]).toLowerCase();

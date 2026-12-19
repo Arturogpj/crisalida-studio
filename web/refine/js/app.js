@@ -738,16 +738,16 @@ function veGroupHtml() {
     veRange('veHdrSaturation', 'Saturation', 0, 200, 1, ve.hdr_saturation) +
     veRange('veHdrMiddle', 'Middle gray', 10, 100, 1, ve.hdr_middle_gray) +
     veRange('veHdrPeak', 'Peak (nits)', 400, 2000, 50, ve.hdr_peak) +
-    '</div><p class="hint-s">The result is HDR10: 10-bit, BT.2020 colours, PQ light, ready for Iris or for YouTube.</p>';
+    '</div><p class="hint-s">The result is HDR10: 10-bit, BT.2020 colours, PQ light, ready for Iris or for YouTube. Contrast and Peak move the lights only a little.</p>';
   if (state.mode === 'hdr') {
     html += `<div class="fin-step is-on"><div class="fin-row fin-row-static"><span class="fin-name">HDR by</span>` +
       `<div class="seg" role="radiogroup" aria-label="HDR by" id="veHdrEngine">` +
       `<button type="button" role="radio" id="veHdrEngine-ltx" data-engine="ltx" aria-checked="${ve.hdr_engine !== 'fast'}">LTX (AI, slow)</button>` +
       `<button type="button" role="radio" id="veHdrEngine-fast" data-engine="fast" aria-checked="${ve.hdr_engine === 'fast'}" ${whyHdr && ve.hdr_engine !== 'fast' ? 'disabled' : ''}>Fast (NVIDIA)</button></div></div>` +
-      `<p class="fin-text fin-under">${esc(ve.hdr_engine === 'fast' ? (whyHdr || 'NVIDIA TrueHDR turns the refined video into HDR10 in about a minute.') : 'LTX refines and converts in one long AI render. Fast (NVIDIA) is quicker and keeps the refine as it is.')}</p>` +
+      `<p class="fin-text fin-under">${esc(ve.hdr_engine === 'fast' ? (whyHdr || 'NVIDIA TrueHDR turns the refined video into HDR10 in about a minute. It is a gentle lift: the brightest lights rise a little and the rest stays as it was. For lights that really shine, pick LTX.') : 'LTX refines and converts in one long AI render. Its lights really shine, far past normal white, so they keep their colour when you darken the shot in Iris. Recommended when bright lights matter; Fast (NVIDIA) is quicker and keeps the refine as it is.')}</p>` +
       (ve.hdr_engine === 'fast' && !whyHdr ? `<div class="fin-drawer">${hdrDrawer()}</div>` : '') + '</div>';
   } else {
-    html += step('veFastHdr', 'Fast HDR', 'NVIDIA TrueHDR turns the finished video into HDR10 in about a minute.', ve.fast_hdr, whyHdr, hdrDrawer);
+    html += step('veFastHdr', 'Fast HDR', 'NVIDIA TrueHDR turns the finished video into HDR10 in about a minute. A gentle lift: only the brightest lights rise a little. For lights that really shine, use Convert to HDR by LTX.', ve.fast_hdr, whyHdr, hdrDrawer);
   }
   html += '</div>';
   if (any && !ltx) {
