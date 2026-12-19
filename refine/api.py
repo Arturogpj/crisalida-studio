@@ -245,10 +245,11 @@ def file(path: str, request: Request):
 
 def _source_payload(source):
     from .runner import _shots_and_ticks
+    from .ve import is_hdr
     source = _file(source)
     shots, total, ticked = _shots_and_ticks(source)
     facts = _info(source)
-    return {"source": source, "name": os.path.basename(source), "info": facts, "total": total,
+    return {"source": source, "name": os.path.basename(source), "info": facts, "hdr": is_hdr(source), "total": total,
             "shots": [{"index": index, "start": start, "end": end, "frames": end - start,
                        "seconds": round((end - start) / facts["fps"], 2), "ticked": index in ticked}
                       for index, (start, end) in enumerate(shots)]}
@@ -519,10 +520,14 @@ def _write_config(change):
 
 def _settings_out():
     from .ltx_tiled import _load_config
+    from .ve import clean_ve
     config = _load_config()
     reference = config.get("reference_image")
+    ve = clean_ve(config.get("ve") if isinstance(config.get("ve"), dict) else None)
+    if ve["nr_mask"] and not os.path.isfile(ve["nr_mask"]):
+        ve["nr_mask"] = ""
     return {"tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
-            "reference": reference if reference and os.path.isfile(reference) else None}
+            "reference": reference if reference and os.path.isfile(reference) else None, "ve": ve}
 
 
 @router.get("/settings")
@@ -540,12 +545,24 @@ def put_settings(body: dict = Body(...)):
         raise ValueError("Tiles must be quality, balanced or fast.")
     if phase1 is not None and phase1 not in ("fast", "tiled"):
         raise ValueError("Phase 1 draft must be fast or tiled.")
+    ve_change = body.get("ve")
+    cleaned = None
+    if ve_change is not None:
+        from .ltx_tiled import _load_config
+        from .ve import clean_ve
+        if not isinstance(ve_change, dict):
+            raise ValueError("The finish steps settings were not understood.")
+        cleaned = clean_ve(ve_change, base=_load_config().get("ve") if isinstance(_load_config().get("ve"), dict) else None)
+        if cleaned["nr_mask"]:
+            cleaned["nr_mask"] = _photo_ok(cleaned["nr_mask"])   # kept by Morpho, checked like a thing's photo
 
     def change(config):
         if tiles is not None:
             config["tiles"] = tiles
         if phase1 is not None:
             config["phase1_single_window"] = phase1 != "tiled"
+        if cleaned is not None:
+            config["ve"] = cleaned
     _write_config(change)
     return _settings_out()
 
@@ -570,14 +587,55 @@ def remove_reference():
     return _settings_out()
 
 
+# ---- the three finish steps: what is downloaded, and downloading it (only on the person's press) ----
+
+_ve_download_state = {"running": False, "report": None, "error": None, "share": 0.0, "step": ""}
+
+
+@router.get("/ve/status")
+@plain
+def ve_status(refresh: int = 0):
+    from .ve import download_status
+    return dict(download_status(refresh=bool(refresh)), download=dict(_ve_download_state))
+
+
+@router.post("/ve/download")
+@plain
+def ve_download(body: dict = Body(default={})):
+    """Start the one-time download of NVIDIA's files into Morpho's own folder. Needs {"agree": true}:
+    the person has read the consent sentence on the page first. Nothing downloads without it."""
+    import threading
+    from .ve import CONSENT, download_all
+    if not (body or {}).get("agree"):
+        raise ValueError(CONSENT)
+    if _ve_download_state["running"]:
+        return {"started": False, "download": dict(_ve_download_state)}
+    _ve_download_state.update(running=True, report=None, error=None, share=0.0, step="Starting")
+
+    def run():
+        try:
+            _ve_download_state["report"] = download_all(
+                tell=lambda share, text: _ve_download_state.update(share=round(float(share), 3), step=text))
+        except Exception as error:  # one plain sentence for the page; the trace stays in the console
+            import traceback
+            traceback.print_exc()
+            _ve_download_state["error"] = f"The download did not finish: {error}"
+        finally:
+            _ve_download_state["running"] = False
+
+    threading.Thread(target=run, name="morpho-ve-download", daemon=True).start()
+    return {"started": True, "download": dict(_ve_download_state)}
+
+
 # ---- render ----
 
 @router.post("/render")
 @plain
 def render(body: dict = Body(...)):
-    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart} -> the job."""
+    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "ve": {...}} -> the job."""
     from .runner import start
-    return start(_file(body.get("source")), body.get("mode") or "upscale", body.get("size") or "fullhd", body.get("how") or "one")
+    return start(_file(body.get("source")), body.get("mode") or "upscale", body.get("size") or "fullhd",
+                 body.get("how") or "one", ve=body.get("ve"))
 
 
 @router.get("/job")

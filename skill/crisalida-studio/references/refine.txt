@@ -1,3 +1,35 @@
+  finish
+      The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.
+  neural [on|off]
+      Neural DLSS tick: on or off. It runs through NVIDIA's graphics driver, so it can be ticked only where the driver offers it. No value shows its settings. Undo puts the old settings back.
+  neural-style <0|1|2>
+      Neural DLSS style: 0, 1 or 2 (Visual Enhancer's NR Style).
+  neural-value <intensity|passes|tone|structure|skin> <number>
+      One Neural DLSS fine control: intensity 0-2 (above 1 pushes the look further), passes 1-4, tone/structure/skin 0-1. Skin is used with Automatic Mask on.
+  neural-automask [on|off]
+      Neural Automatic Mask: on or off (no value shows it). A custom mask turns it off. Skin Structure Strength shows with it on.
+  neural-mask --file <picture> | neural-mask off
+      The Neural Custom Control Mask: a picture (red intensity, green tone, blue structure; grey drives all three). No file and no off shows it. Undo puts the old one back.
+  neural-flow <high|medium|low>
+      Neural DLSS Optical Flow Quality: High, Medium or Low (how carefully Morpho works out the motion it hands to NVIDIA; Low is faster).
+  neural-depth <on|off|full|half|quarter>
+      Neural DLSS depth guide: on/off, or its resolution Full/Half/Quarter (from WanGP's Depth Anything model, the one Iris uses). Off by default. on uses Full unless a resolution was picked.
+  dlss [on|off]
+      Bigger with DLSS (DLSS upscale) tick: on or off. No value shows its mode and preset. Undo puts the old settings back.
+  dlss-mode <DLAA|Quality|Balanced|Performance|Ultra Performance>
+      DLSS upscale mode: DLAA (x1), Quality (x1.5), Balanced (x1.724), Performance (x2) or Ultra Performance (x3).
+  dlss-preset <Default|J|K|L|M>
+      DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require.
+  fast-hdr [on|off]
+      Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. No value shows it. In Convert to HDR, use hdr-engine instead.
+  hdr-engine <ltx|fast>
+      HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Fast lifts the LTX restrictions (things, shot ticks, one/apart).
+  hdr-value <contrast|saturation|middle-gray|peak> <number>
+      One Fast HDR slider: contrast 0-200, saturation 0-200, middle gray 10-100, peak 400-2000 nits in steps of 50 (default 1000, not NVIDIA's 650). Packed 10-bit only.
+  fast-finish [on|off]
+      Fast finish only: on skips the LTX refine and runs the ticked finish steps on the source clip (ticked shots, one whole video or each shot its own file). No value shows it.
+  ve-download [--agree]
+      Show whether this PC can run each finish step. With --agree it starts the one-time download of NVIDIA's own files (DLSS about 60 MB from NVIDIA's DLSS kit, TrueHDR about 870 MB from NVIDIA's package server) into Morpho's folder on this computer, the same as the Download button in step 04. Nothing downloads without --agree. Neural DLSS needs no download: it comes with NVIDIA's driver.
   status
       What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running.
   videos [--last N]

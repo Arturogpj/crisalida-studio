@@ -11,8 +11,18 @@ const MODE_NAMES = { upscale: 'Upscale and enhance', objects: 'Refine objects', 
 const SIZE_NAMES = { fullhd: 'Full HD (1920 x 1088)', '2k': '2K (2048 x 1152)' };
 const HOW_NAMES = { one: 'One whole video', apart: 'Each shot its own file' };
 
+const VE_DEFAULT = {
+  neural: false, dlss: false, fast_hdr: false, fast_finish: false, hdr_engine: 'ltx',
+  nr_style: 0, nr_intensity: 1.0, nr_passes: 1, nr_tone: 1.0, nr_structure: 1.0, nr_skin: 1.0,
+  nr_automask: false, nr_mask: '', nr_flow: 'high', nr_depth: false, nr_depth_res: 'full',
+  dlss_mode: 'Quality', dlss_preset: 'Default',
+  hdr_contrast: 100, hdr_saturation: 100, hdr_middle_gray: 50, hdr_peak: 1000,
+};
+const DLSS_MODES = ['DLAA', 'Quality', 'Balanced', 'Performance', 'Ultra Performance'];
+const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, 'Ultra Performance': 3 };
+
 const state = {
-  brand: null, status: null, settings: null, preview: false,
+  brand: null, status: null, settings: null, preview: false, ve: { ...VE_DEFAULT }, veStatus: null,
   source: null, shot: 0, clip: null, frames: 1, clipInfo: null, frame: 0,
   mode: 'upscale', size: 'fullhd', how: 'one',
   notes: null, layout: null, sel: null, pick: 'things', showSquares: true,
@@ -43,6 +53,23 @@ const debounce = (fn, ms) => { let t = 0; return (...a) => { clearTimeout(t); t 
 const selectedThing = () => (state.sel?.kind === 'thing' ? state.notes?.things.find((t) => t.id === state.sel.id) : null);
 const multiShot = () => (state.source?.shots.length || 0) > 1;
 
+// ---------- the three finish steps (Neural DLSS, Bigger with DLSS, Fast HDR) ----------
+const veOf = () => (state.ve = { ...VE_DEFAULT, ...(state.ve || {}) });
+const ltxHdr = () => state.mode === 'hdr' && veOf().hdr_engine !== 'fast';
+const fastHdrOn = () => (state.mode === 'hdr' ? veOf().hdr_engine === 'fast' : !!veOf().fast_hdr);
+const dlssFinal = (w, h) => { const f = DLSS_FACTORS[veOf().dlss_mode] || 1; return [Math.round(w * f) & ~1, Math.round(h * f) & ~1]; };
+async function saveVe() {
+  const s = await attempt(() => put('settings', { ve: veOf() }));
+  if (s) state.settings = s;
+  return s;
+}
+function setVe(patch) {
+  Object.assign(veOf(), patch);
+  saveVe();
+  renderQuality(); renderRender(); renderSums(); renderStrip();
+  markDirty();
+}
+
 function markDirty() {
   state.dirty = true;
   $('dirty').hidden = false;
@@ -62,11 +89,12 @@ const HISTORY_MAX = 50;
 let historyStack = [], lastHistoryClip = null;       // [{label, snap}] oldest first; current point = historyIndex
 let historyIndex = -1, historyTimer = 0, restoringHistory = false;
 const snapNow = () => JSON.stringify({
-  clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, how: state.how,
+  clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, how: state.how, ve: veOf(),
   ticked: state.source?.shots?.map((s) => !!s.ticked) || null,
 });
 function inferLabel(prev, cur) {
   const a = JSON.parse(prev), b = JSON.parse(cur);
+  if (JSON.stringify(a.ve) !== JSON.stringify(b.ve)) return 'Changed the finish steps';
   if (a.mode !== b.mode) return `Changed to ${MODE_NAMES[b.mode] || b.mode}`;
   if (a.size !== b.size) return `Changed size to ${SIZE_NAMES[b.size] || b.size}`;
   if (a.how !== b.how) return `Changed to ${HOW_NAMES[b.how] || b.how}`;
@@ -110,7 +138,8 @@ function applySnap(snap) {
   const s = JSON.parse(snap);
   restoringHistory = true;
   try {
-    state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how;
+    state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how; state.ve = { ...VE_DEFAULT, ...(s.ve || {}) };
+    saveVe();
     if (Array.isArray(s.ticked) && state.source) s.ticked.forEach((t, i) => { if (state.source.shots[i]) state.source.shots[i].ticked = t; });
     if (!selectedThing() && state.sel?.kind === 'thing') state.sel = null;
     pushNotes(); renderDescribe(); renderQuality(); renderRender(); renderStrip(); renderSums(); stage.drawOverlay();
@@ -176,7 +205,7 @@ function newId() {
 
 function placeThing(spot) {
   if (!state.notes) return;
-  if (state.mode === 'hdr') { toast('Convert to HDR uses the squares only. Switch to Squares to describe a part of the picture.'); return; }
+  if (ltxHdr()) { toast('Convert to HDR by LTX uses the squares only. Switch to Squares to describe a part of the picture.'); return; }
   let thing = selectedThing();
   if (!thing) {
     thing = { id: newId(), name: `Thing ${state.notes.things.length + 1}`, text: '', photo: '', size: 0.2, moves: false, keys: {}, trust: 1.0 };
@@ -192,7 +221,7 @@ function placeThing(spot) {
 
 function addThing() {
   if (!state.clipInfo) { toast('Put your video in step 1 first.'); return; }
-  if (state.mode === 'hdr') { toast('Convert to HDR uses the squares only.'); return; }
+  if (ltxHdr()) { toast('Convert to HDR by LTX uses the squares only.'); return; }
   const thing = { id: newId(), name: `Thing ${state.notes.things.length + 1}`, text: '', photo: '', size: 0.2, moves: false,
     keys: { [String(state.frame)]: [state.clipInfo.w / 2, state.clipInfo.h / 2] }, trust: 1.0 };
   state.notes.things.push(thing);
@@ -245,10 +274,12 @@ document.querySelectorAll('.step-head').forEach((head) => head.addEventListener(
 function renderSums() {
   $('sum1').textContent = state.source ? state.source.name : '';
   $('sum2').textContent = MODE_NAMES[state.mode];
-  const things = state.mode === 'hdr' ? 0 : (state.notes?.things.length || 0);
+  const things = ltxHdr() ? 0 : (state.notes?.things.length || 0);
   const squares = state.mode === 'objects' ? 0 : Object.values(state.notes?.squares || {}).filter((t) => t.trim()).length;
   $('sum3').textContent = state.notes ? [things && `${things} thing${things > 1 ? 's' : ''}`, squares && `${squares} square${squares > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'nothing yet' : '';
-  $('sum4').textContent = state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD');
+  const ve = veOf();
+  $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')),
+    ve.neural && 'Neural DLSS', ve.dlss && 'DLSS bigger', fastHdrOn() && 'Fast HDR', ve.fast_finish && 'only these'].filter(Boolean).join(' · ');
   const job = state.job;
   $('sum5').textContent = job && ['queued', 'running'].includes(job.state) ? `${Math.round((job.progress || 0) * 100)}%` : job?.state === 'done' ? 'done' : '';
   document.querySelectorAll('#modeChoices .choice').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
@@ -324,7 +355,7 @@ async function openShot(index, { frame = null } = {}) {
   if (lastHistoryClip !== state.clip) { lastHistoryClip = state.clip; historyStack = []; historyIndex = -1; paintHistoryButtons(); scheduleHistory(); }
   state.frame = frame ?? Math.floor(data.frames / 2);
   if (state.sel?.kind === 'thing' && !state.notes.things.some((t) => t.id === state.sel.id)) state.sel = null;
-  if (!state.sel && state.notes.things.length && state.mode !== 'hdr') state.sel = { kind: 'thing', id: state.notes.things[state.notes.things.length - 1].id };
+  if (!state.sel && state.notes.things.length && !ltxHdr()) state.sel = { kind: 'thing', id: state.notes.things[state.notes.things.length - 1].id };
   if (state.sel?.kind === 'square' && (state.sel.col >= state.notes.cols || state.sel.row >= state.notes.rows)) state.sel = null;
   await loadLayout();
   document.body.classList.add('has-clip');
@@ -354,15 +385,15 @@ function renderStrip() {
   const many = src.shots.length > 1;
   $('shotCount').textContent = `${src.shots.length} shot${many ? 's' : ''}`;
   $('joinBtn').disabled = state.shot <= 0;
-  $('howSeg').hidden = !many || state.mode === 'hdr';
+  $('howSeg').hidden = !many || ltxHdr();
   $('howSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.how === state.how)));
   $('shots').innerHTML = many ? src.shots.map((shot) => `<div class="shot${shot.index === state.shot ? ' on' : ''}${shot.ticked ? '' : ' off'}" role="listitem">` +
     `<button class="thumb" type="button" data-shot="${shot.index}" aria-label="Shot ${shot.index + 1}, ${shot.seconds} seconds" aria-current="${shot.index === state.shot}">` +
     `<img alt="" loading="lazy" src="${frameUrl(src.source, Math.floor((shot.start + shot.end) / 2), 320)}" style="width:100%;height:100%;object-fit:cover;display:block"></button>` +
     `<span class="meta"><input class="tick" type="checkbox" data-tick="${shot.index}" ${shot.ticked ? 'checked' : ''} aria-label="Do shot ${shot.index + 1}">` +
     `<span class="n">${shot.index + 1}</span><span class="s">${shot.seconds.toFixed(1)} s</span></span></div>`).join('') : '';
-  $('stripNote').textContent = state.mode === 'hdr'
-    ? 'Convert to HDR renders the whole video in one go: the shots are not used.'
+  $('stripNote').textContent = ltxHdr()
+    ? 'Convert to HDR by LTX renders the whole video in one go: the shots are not used. Neural DLSS and Bigger with DLSS still run first, on the normal-colour clip.'
     : many
       ? (state.how === 'one'
         ? (state.mode === 'objects'
@@ -432,7 +463,7 @@ async function setMode(mode) {
   if (mode === state.mode) return;
   state.mode = mode;
   if (mode === 'objects' && state.pick === 'squares') state.pick = 'things';
-  if (mode === 'hdr') state.pick = 'squares';
+  if (mode === 'hdr' && veOf().hdr_engine !== 'fast') state.pick = 'squares';
   state.sel = null;
   renderSums();
   setPick(state.pick);
@@ -444,11 +475,11 @@ async function setMode(mode) {
 // ---------- what clicking the picture does ----------
 function setPick(pick) {
   if (pick === 'squares' && state.mode === 'objects') pick = 'things';
-  if (pick === 'things' && state.mode === 'hdr') pick = 'squares';
+  if (pick === 'things' && ltxHdr()) pick = 'squares';
   state.pick = pick;
   $('pickThings').setAttribute('aria-pressed', String(pick === 'things'));
   $('pickSquares').setAttribute('aria-pressed', String(pick === 'squares'));
-  $('pickThings').disabled = state.mode === 'hdr';
+  $('pickThings').disabled = ltxHdr();
   $('pickSquares').disabled = state.mode === 'objects';
   stage.drawOverlay();
   renderThingHint();
@@ -472,7 +503,7 @@ function renderDescribe() {
   const body = $('describe');
   renderThingHint();
   if (!state.notes) { body.innerHTML = '<p class="p">Put your video in step 1 first.</p>'; return; }
-  const squaresOn = state.mode !== 'objects', thingsOn = state.mode !== 'hdr';
+  const squaresOn = state.mode !== 'objects', thingsOn = !ltxHdr();
   let html = '';
   if (squaresOn) {
     const sq = state.sel?.kind === 'square' ? state.sel : null;
@@ -521,7 +552,7 @@ function renderDescribe() {
     }
     html += '</div>';
   } else {
-    html += '<div class="group"><p class="p small">Convert to HDR refines the whole picture only: things are not used.</p></div>';
+    html += '<div class="group"><p class="p small">Convert to HDR by LTX refines the whole picture only: things are not used. With the Fast engine, things work as in Upscale and enhance.</p></div>';
   }
   body.innerHTML = html;
   bindDescribe();
@@ -619,7 +650,193 @@ function setMoves(thing, moves) {
 }
 
 // ---------- step 4: quality ----------
+const VE_CONSENT = 'Morpho downloads NVIDIA’s own files straight from NVIDIA into its folder on this PC: DLSS (about 60 MB, from NVIDIA’s DLSS kit on GitHub) and TrueHDR for Fast HDR (about 870 MB, from NVIDIA’s package server). They stay under NVIDIA’s licences, and nothing is uploaded.';
+const veFix = (v) => Number(v).toFixed(2);
+function veRange(id, label, min, max, step, value, fmt = (v) => v) {
+  return `<label class="field"><span class="cr-cap">${label}</span><span class="range-row"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}"><output id="${id}Out">${fmt(value)}</output></span></label>`;
+}
+function veSeg(id, label, options, current) {
+  return `<div class="field"><span class="cr-cap">${label}</span><div class="seg" role="radiogroup" aria-label="${label}" id="${id}">` +
+    options.map(([v, n]) => `<button type="button" role="radio" id="${id}-${esc(String(v)).replace(/\s+/g, '')}" data-v="${esc(String(v))}" aria-checked="${String(current) === String(v)}">${esc(n)}</button>`).join('') +
+    '</div></div>';
+}
+// Why a finish step cannot run on this PC ('' = it can). The preview simulates renders, so nothing is greyed there.
+function veWhy() {
+  const st = state.veStatus, live = !state.preview && st;
+  const dl = 'Needs the one-time download below.';
+  if (live && st.old) {
+    const old = 'Needs the newest Helicon in WanGP: update it, then restart WanGP.';
+    return { neural: old, dlss: old, hdr: old };
+  }
+  return {
+    neural: live && !st.neural ? (st.why?.neural || 'NVIDIA’s driver does not offer Neural DLSS on this PC.') : '',
+    dlss: live && !st.dlss ? (st.why?.dlss || dl) : '',
+    hdr: state.source?.hdr ? 'This clip is already HDR.' : (live && !st.fast_hdr ? (st.why?.fast_hdr || dl) : ''),
+  };
+}
+// What runs, in order: the line at the top of the finish group (lit = will run on this render).
+function veFlowHtml() {
+  const ve = veOf(), ltx = ltxHdr(), why = veWhy();
+  const neural = ve.neural && !why.neural, dlss = ve.dlss && !why.dlss, hdr = fastHdrOn() && !why.hdr;
+  const skip = !!ve.fast_finish && !ltx && (neural || dlss || hdr);
+  const factor = DLSS_FACTORS[ve.dlss_mode] || 1;
+  const steps = ltx
+    ? [['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['LTX HDR', true]]
+    : [[state.mode === 'objects' ? 'Refine things' : 'LTX refine', !skip], ['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['Fast HDR', hdr]];
+  return `<ol class="fin-flow" aria-label="What runs, in this order">${steps.map(([n, on]) => `<li class="${on ? 'on' : ''}"><span>${esc(n)}</span></li>`).join('')}</ol>`;
+}
+function veGroupHtml() {
+  const ve = veOf(), st = state.veStatus, live = !state.preview && st;
+  const { neural: whyNeural, dlss: whyDlss, hdr: whyHdr } = veWhy();
+  const ltx = ltxHdr();
+  const any = (ve.neural && !whyNeural) || (ve.dlss && !whyDlss) || (fastHdrOn() && !whyHdr);
+  // One finish step: the tick, its name, one line (what it does, or why it cannot run here), and its settings when ticked.
+  const step = (id, name, text, on, why, drawer) => {
+    const usable = on && !why;
+    return `<div class="fin-step${usable ? ' is-on' : ''}${why ? ' is-off' : ''}">` +
+      `<label class="fin-row"><input class="tick" type="checkbox" id="${id}" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}>` +
+      `<span class="fin-name">${name}</span><span class="fin-text">${esc(why || text)}</span></label>` +
+      (usable && drawer ? `<div class="fin-drawer">${drawer()}</div>` : '') + '</div>';
+  };
+  const r = state.layout?.render;
+  const fin = r ? dlssFinal(r.w, r.h) : null;
+  let html = '<div class="group fin"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Finish</span></div>' +
+    '<p class="p small">NVIDIA’s finishing tools, run by Morpho on your video. Tick any of them, in any mix: they run in the order below.</p>' +
+    veFlowHtml() + '<div class="fin-steps">';
+
+  html += step('veNeural', 'Neural DLSS', 'NVIDIA’s AI look pass: richer light, texture and skin, at the same size.', ve.neural, whyNeural, () =>
+    veSeg('veNrStyle', 'Style', [[0, 'Style 0'], [1, 'Style 1'], [2, 'Style 2']], ve.nr_style) +
+    '<div class="fin-grid">' +
+    veRange('veNrIntensity', 'Intensity', 0, 2, 0.05, ve.nr_intensity, veFix) +
+    veSeg('veNrPasses', 'Passes', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], ve.nr_passes) +
+    veRange('veNrTone', 'Local tone', 0, 1, 0.05, ve.nr_tone, veFix) +
+    veRange('veNrStructure', 'Local structure', 0, 1, 0.05, ve.nr_structure, veFix) +
+    '</div>' +
+    '<p class="hint-s">Intensity above 1 pushes the look further than NVIDIA’s own maximum. More passes run it again on its own result.</p>' +
+    `<label class="check"><input class="tick" type="checkbox" id="veNrAutomask" ${ve.nr_automask && !ve.nr_mask ? 'checked' : ''} ${ve.nr_mask ? 'disabled' : ''}>Automatic mask${ve.nr_mask ? ' (off while your own mask is set)' : ''}</label>` +
+    (ve.nr_automask && !ve.nr_mask ? veRange('veNrSkin', 'Skin structure', 0, 1, 0.05, ve.nr_skin, veFix) : '') +
+    `<div class="photo"><div class="ph" id="veMaskView" style="${ve.nr_mask ? `background-image:url('${fileUrl(ve.nr_mask)}')` : ''}">${ve.nr_mask ? '' : 'No mask'}</div>` +
+    `<div class="acts"><span class="cr-cap fin-cap">Your own control mask</span>` +
+    `<label class="tb" tabindex="0" id="veMaskPick">${ve.nr_mask ? 'Change it' : 'Choose a picture'}<input type="file" id="veMask" accept="image/*" hidden></label>` +
+    (ve.nr_mask ? '<button class="tb" type="button" id="veMaskOff">Remove it</button>' : '') + '</div></div>' +
+    '<p class="hint-s">Optional. Red sets the intensity, green the tone, blue the structure; a grey picture sets all three.</p>' +
+    '<div class="fin-grid">' +
+    veSeg('veNrFlow', 'Optical flow quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], ve.nr_flow || 'high') +
+    veSeg('veNrDepthPick', 'Depth guide', [['off', 'Off'], ['full', 'Full'], ['half', 'Half'], ['quarter', 'Quarter']], ve.nr_depth ? ve.nr_depth_res : 'off') +
+    '</div>' +
+    (ve.nr_depth ? '<p class="hint-s">The depth guide comes from WanGP’s Depth Anything model, the one Iris uses, and adds a little time.</p>' : ''));
+
+  html += step('veDlss', 'Bigger with DLSS', fin ? `NVIDIA’s upscaler: ${r.w} x ${r.h} becomes ${fin[0]} x ${fin[1]}.` : 'NVIDIA’s upscaler: a bigger, sharper video.', ve.dlss, whyDlss, () =>
+    '<div class="fin-grid">' +
+    `<label class="field"><span class="cr-cap">Mode</span><select id="veDlssMode">${DLSS_MODES.map((m) => `<option value="${esc(m)}" ${ve.dlss_mode === m ? 'selected' : ''}>${esc(m)} (×${DLSS_FACTORS[m]})</option>`).join('')}</select></label>` +
+    veSeg('veDlssPreset', 'Preset', [['Default', 'Default'], ['J', 'J'], ['K', 'K'], ['L', 'L'], ['M', 'M']], ve.dlss_preset) +
+    '</div>' +
+    '<p class="hint-s">DLAA keeps the size and only cleans the picture. Default lets NVIDIA pick the preset.</p>');
+
+  const hdrDrawer = () => '<div class="fin-grid">' +
+    veRange('veHdrContrast', 'Contrast', 0, 200, 1, ve.hdr_contrast) +
+    veRange('veHdrSaturation', 'Saturation', 0, 200, 1, ve.hdr_saturation) +
+    veRange('veHdrMiddle', 'Middle gray', 10, 100, 1, ve.hdr_middle_gray) +
+    veRange('veHdrPeak', 'Peak (nits)', 400, 2000, 50, ve.hdr_peak) +
+    '</div><p class="hint-s">The result is HDR10: 10-bit, BT.2020 colours, PQ light, ready for Iris or for YouTube.</p>';
+  if (state.mode === 'hdr') {
+    html += `<div class="fin-step is-on"><div class="fin-row fin-row-static"><span class="fin-name">HDR by</span>` +
+      `<div class="seg" role="radiogroup" aria-label="HDR by" id="veHdrEngine">` +
+      `<button type="button" role="radio" id="veHdrEngine-ltx" data-engine="ltx" aria-checked="${ve.hdr_engine !== 'fast'}">LTX (AI, slow)</button>` +
+      `<button type="button" role="radio" id="veHdrEngine-fast" data-engine="fast" aria-checked="${ve.hdr_engine === 'fast'}" ${whyHdr && ve.hdr_engine !== 'fast' ? 'disabled' : ''}>Fast (NVIDIA)</button></div></div>` +
+      `<p class="fin-text fin-under">${esc(ve.hdr_engine === 'fast' ? (whyHdr || 'NVIDIA TrueHDR turns the refined video into HDR10 in about a minute.') : 'LTX refines and converts in one long AI render. Fast (NVIDIA) is quicker and keeps the refine as it is.')}</p>` +
+      (ve.hdr_engine === 'fast' && !whyHdr ? `<div class="fin-drawer">${hdrDrawer()}</div>` : '') + '</div>';
+  } else {
+    html += step('veFastHdr', 'Fast HDR', 'NVIDIA TrueHDR turns the finished video into HDR10 in about a minute.', ve.fast_hdr, whyHdr, hdrDrawer);
+  }
+  html += '</div>';
+  if (any && !ltx) {
+    html += `<label class="check fin-skip"><input class="tick" type="checkbox" id="veFastFinish" ${ve.fast_finish ? 'checked' : ''}>` +
+      `<span><b>Only these steps.</b> Skip the ${state.mode === 'objects' ? 'refine of the things' : 'LTX refine'} and run only the ticked steps on your video as it is, like Visual Enhancer did.</span></label>`;
+  }
+
+  const down = st?.download;
+  if (live && !st.old && (st.needs_download || down?.running || down?.error)) {
+    const share = Math.round((down?.share || 0) * 100);
+    html += '<div class="fin-get">' +
+      '<p class="cr-cap fin-cap">One-time download from NVIDIA</p>' +
+      `<p class="hint-s">${esc(st.consent || VE_CONSENT)}</p>` +
+      (down?.running
+        ? `<div class="fin-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${share}" aria-label="Download"><i style="width:${Math.max(share, 2)}%"></i></div>` +
+          `<p class="hint-s fin-step-now">${esc(down.step || 'Downloading')}… <span class="mono">${share}%</span></p>`
+        : `<button class="tb" type="button" id="veDownload">Agree and download</button>`) +
+      (down?.error ? `<p class="hint-s fin-err">${esc(down.error)}</p>` : '') +
+      '</div>';
+  }
+  return html + '</div>';
+}
+let vePollTimer = 0;
+function pollVeDownload() {
+  clearTimeout(vePollTimer);
+  const tick2 = async () => {
+    const d = await get('ve/status').catch(() => null);
+    if (!d) return;
+    state.veStatus = d;
+    renderQuality();
+    if (d.download?.running) { vePollTimer = setTimeout(tick2, 1500); return; }
+    const report = d.download?.report;
+    if (report) toast(report.notes?.length ? `Download finished with notes: ${report.notes.join(' ')}` : 'Downloaded. DLSS and Fast HDR are ready on this PC.', !!report.notes?.length);
+    else if (d.download?.error) toast(d.download.error, true);
+  };
+  vePollTimer = setTimeout(tick2, 1000);
+}
+function bindVeGroup() {
+  const on = (id, fn) => $(id)?.addEventListener('change', (e) => fn(e.target));
+  const seg = (id, fn) => $(id)?.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-v]');
+    if (b && !b.disabled && b.getAttribute('aria-checked') !== 'true') fn(b.dataset.v);
+  });
+  on('veNeural', (el) => setVe({ neural: el.checked }));
+  on('veDlss', (el) => setVe({ dlss: el.checked }));
+  on('veFastHdr', (el) => setVe({ fast_hdr: el.checked }));
+  on('veFastFinish', (el) => setVe({ fast_finish: el.checked }));
+  on('veNrAutomask', (el) => setVe({ nr_automask: el.checked }));
+  on('veDlssMode', (el) => setVe({ dlss_mode: el.value }));
+  seg('veNrStyle', (v) => setVe({ nr_style: Number(v) }));
+  seg('veNrPasses', (v) => setVe({ nr_passes: Number(v) }));
+  seg('veNrFlow', (v) => setVe({ nr_flow: v }));
+  seg('veNrDepthPick', (v) => setVe(v === 'off' ? { nr_depth: false } : { nr_depth: true, nr_depth_res: v }));
+  seg('veDlssPreset', (v) => setVe({ dlss_preset: v }));
+  $('veHdrEngine')?.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-engine]');
+    if (b && !b.disabled) setVe({ hdr_engine: b.dataset.engine });
+  });
+  const range = (id, key, fmt) => {
+    $(id)?.addEventListener('input', (e) => { $(id + 'Out').textContent = fmt ? fmt(e.target.value) : e.target.value; });
+    $(id)?.addEventListener('change', (e) => setVe({ [key]: Number(e.target.value) }));
+  };
+  range('veNrIntensity', 'nr_intensity', veFix);
+  range('veNrTone', 'nr_tone', veFix);
+  range('veNrStructure', 'nr_structure', veFix);
+  range('veNrSkin', 'nr_skin', veFix);
+  range('veHdrContrast', 'hdr_contrast');
+  range('veHdrSaturation', 'hdr_saturation');
+  range('veHdrMiddle', 'hdr_middle_gray');
+  range('veHdrPeak', 'hdr_peak');
+  $('veMaskPick')?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('veMask').click(); } });
+  $('veMask')?.addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const kept = await attempt(() => post('photo', file, { name: file.name }));
+    if (kept) setVe({ nr_mask: kept.photo, nr_automask: false });
+  });
+  $('veMaskOff')?.addEventListener('click', () => setVe({ nr_mask: '' }));
+  $('veDownload')?.addEventListener('click', async () => {
+    const started = await attempt(() => post('ve/download', { agree: true }));
+    if (started) {
+      state.veStatus = { ...(state.veStatus || {}), download: started.download };
+      renderQuality();
+      pollVeDownload();
+    }
+  });
+}
 function renderQuality() {
+  const focused = document.activeElement?.id && $('quality')?.contains(document.activeElement) ? document.activeElement.id : '';
   const s = state.settings || { tiles: 'quality', phase1: 'fast', reference: null };
   const render = state.layout?.render;
   const sizePart = state.mode === 'objects'
@@ -627,7 +844,7 @@ function renderQuality() {
     : `<div class="seg" role="radiogroup" aria-label="Size" id="sizeSeg">${Object.entries(SIZE_NAMES).map(([key, name]) =>
       `<button type="button" role="radio" data-size="${key}" aria-checked="${state.size === key}">${name.split(' (')[0]}</button>`).join('')}</div>` +
       `<p class="p small" style="margin-top:14px">Full HD is 1920 x 1088 and 2K is 2048 x 1152 for a 16:9 video. Any other video keeps its shape, with the same number of pixels.${render ? ` This shot renders at <span class="mono">${render.w} x ${render.h}</span>.` : ''} 2K needs more memory and more time.</p>`;
-  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` +
+  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + veGroupHtml() +
     `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">WanGP's own form</span></div>` +
     '<p class="p small">The LTX Tiled Refine settings of WanGP\'s main form, kept here too. They apply to Refine Details renders you start from WanGP\'s form. Morpho\'s own renders always use quality tiles, one phase and no face reference, as before.</p>' +
     `<label class="field"><span class="cr-cap">Tiles</span><select id="qTiles">${[['quality', 'Quality (slowest)'], ['balanced', 'Balanced'], ['fast', 'Fast']].map(([v, n]) =>
@@ -658,6 +875,8 @@ function renderQuality() {
   });
   $('qRefOff')?.addEventListener('click', removeReference);
   $('qStill').addEventListener('change', (event) => { const f = event.target.files[0]; if (f) uploadSource(f); });
+  bindVeGroup();
+  if (focused && $(focused)) $(focused).focus({ preventScroll: true });
 }
 async function setSize(size) {
   state.size = size;
@@ -687,16 +906,27 @@ function renderRender() {
   const ticked = src ? src.shots.filter((s) => s.ticked).length : 0;
   const things = state.notes ? state.notes.things.length : 0;
   const squares = state.notes ? Object.values(state.notes.squares).filter((t) => t.trim()).length : 0;
-  const rows = [['What', MODE_NAMES[state.mode] + (state.mode === 'hdr' ? ' (experimental)' : '')]];
-  if (state.mode !== 'objects') rows.push(['Size', state.layout?.render ? `${state.layout.render.w} x ${state.layout.render.h}` : SIZE_NAMES[state.size]]);
-  if (src && src.shots.length > 1 && state.mode !== 'hdr') rows.push(['Shots', `${ticked} of ${src.shots.length} ticked`], ['You get', HOW_NAMES[state.how]]);
-  if (state.mode !== 'hdr') rows.push(['Things in this shot', String(things)]);
-  if (state.mode !== 'objects') rows.push(['Squares with words', String(squares)]);
-  const hint = state.mode === 'objects'
+  const ve = veOf(), ltx = ltxHdr(), skipping = ve.fast_finish && (ve.neural || ve.dlss || fastHdrOn()) && !ltx;
+  const what = skipping ? 'Fast finish only (no LTX refine)' : MODE_NAMES[state.mode] + (state.mode === 'hdr' && ltx ? ' by LTX (experimental)' : state.mode === 'hdr' ? ' by Fast (NVIDIA)' : '');
+  const rows = [['What', what]];
+  if (state.mode !== 'objects' && !skipping) rows.push(['Size', state.layout?.render ? `${state.layout.render.w} x ${state.layout.render.h}` : SIZE_NAMES[state.size]]);
+  if (ve.dlss && state.layout?.render) { const fin = dlssFinal(state.layout.render.w, state.layout.render.h); rows.push(['Final size', `${fin[0]} x ${fin[1]}`]); }
+  if (src && src.shots.length > 1 && !ltx) rows.push(['Shots', `${ticked} of ${src.shots.length} ticked`], ['You get', HOW_NAMES[state.how]]);
+  if (!ltx && !skipping) rows.push(['Things in this shot', String(things)]);
+  if (state.mode !== 'objects' && !skipping) rows.push(['Squares with words', String(squares)]);
+  if (ve.neural) rows.push(['Neural DLSS', `style ${ve.nr_style}, intensity ${Number(ve.nr_intensity).toFixed(2)}, ${ve.nr_passes} pass${ve.nr_passes > 1 ? 'es' : ''}, tone ${Number(ve.nr_tone).toFixed(2)}, structure ${Number(ve.nr_structure).toFixed(2)}${ve.nr_automask && !ve.nr_mask ? `, skin ${Number(ve.nr_skin).toFixed(2)} + automatic mask` : ''}${ve.nr_mask ? ', your mask' : ''}, flow ${ve.nr_flow || 'high'}${ve.nr_depth ? `, depth ${ve.nr_depth_res}` : ''}`]);
+  if (ve.dlss) rows.push(['Bigger with DLSS', `${ve.dlss_mode}, preset ${ve.dlss_preset}`]);
+  if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
+  if (fastHdrOn()) rows.push(['Fast HDR', `contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits, HDR10`]);
+  const wholePicture = state.mode === 'objects' && (ve.neural || ve.dlss || fastHdrOn());
+  const hint = (state.mode === 'objects'
     ? 'Only your boxed things are refined; the rest of your video stays exactly as it is, at its own size and with its sound. About a minute per thing for a 2 second shot. Pressing again only redoes what you changed.'
-    : state.mode === 'hdr'
-      ? 'Experimental: the whole video is refined and converted to HDR10 in 2 Phases. It has not been tested from this page yet and needs much more time and memory than a normal render.'
-      : 'It picks the model and all the settings, and keeps your video\'s sound. About 3 minutes for the picture of a 2 second shot, plus about a minute per thing. Pressing again only redoes what you changed.';
+    : ltx
+      ? 'Experimental: the whole video is refined and converted to HDR10 in 2 Phases. It has not been tested from this page yet and needs much more time and memory than a normal render.' + ((ve.neural || ve.dlss) ? ' Neural DLSS and Bigger with DLSS run first on the normal-colour clip; LTX HDR runs last on that result.' : '')
+      : skipping
+        ? 'Fast finish only: the LTX refine is skipped, and the ticked steps run on your clip as it is (ticked shots only, in the way you chose above).'
+        : 'It picks the model and all the settings, and keeps your video\'s sound. About 3 minutes for the picture of a 2 second shot, plus about a minute per thing. Pressing again only redoes what you changed.')
+    + (wholePicture ? ' The ticked finish steps change the whole picture, not only the things.' : '');
   let html = src ? `<ul class="summary">${rows.map(([k, v]) => `<li>${k}<b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="p">Put your video in step 1 first.</p>';
   html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${MODE_NAMES[state.mode]}</button>` +
     '</div>';
@@ -739,7 +969,7 @@ async function startRender() {
     return;
   }
   await saving;
-  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how }));
+  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ve: veOf() }));
   if (!data) return null;
   state.job = data;
   openStep(5);
@@ -866,7 +1096,9 @@ async function openProjectText(text, fileName, fromFolder) {
   state.mode = project.mode in MODE_NAMES ? project.mode : 'upscale';
   state.size = project.size in SIZE_NAMES ? project.size : 'fullhd';
   state.how = project.how in HOW_NAMES ? project.how : 'one';
-  setPick(state.mode === 'hdr' ? 'squares' : 'things');
+  state.ve = { ...VE_DEFAULT, ...(project.ve || {}) };
+  saveVe();
+  setPick(state.mode === 'hdr' && state.ve.hdr_engine !== 'fast' ? 'squares' : 'things');
   const restored = await attempt(() => post('project/restore', { source: project.source, mode: state.mode, shots: project.project?.shots || [] }));
   if (!restored) return;
   setProjectName(fileName.replace(/\.(morpho|json)$/i, ''));
@@ -890,7 +1122,7 @@ async function save(askName = false) {
   const data = await attempt(() => get('project', { source: state.source.source, mode: state.mode }));
   if (!data) return;
   const body = JSON.stringify({ morpho: 1, app: state.brand?.tools?.refine?.name || 'Morpho', saved: new Date().toISOString(), source: state.source.source,
-    mode: state.mode, size: state.size, how: state.how, shot: state.shot, frame: state.frame, project: data }, null, 1);
+    mode: state.mode, size: state.size, how: state.how, ve: veOf(), shot: state.shot, frame: state.frame, project: data }, null, 1);
   const headers = state.project.modified ? { 'If-Unmodified-Since-Ms': String(state.project.modified) } : {};
   const name = state.project.name + ext();
   let done = await attempt(() => hubJSON('PUT', 'files/refine/' + encodeURIComponent(name), body, headers));
@@ -920,7 +1152,7 @@ $('saveBtn').addEventListener('click', (event) => save(event.shiftKey));
 // ---------- remembered across restarts and new ports (the hub's kv, on disk) ----------
 const rememberLast = debounce(() => {
   if (!state.source) return;
-  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, shot: state.shot,
+  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ve: veOf(), shot: state.shot,
     frame: state.frame, project: state.project.name, pick: state.pick }).catch(() => {});
   try { localStorage.setItem('morpho-last', JSON.stringify({ source: state.source.source })); } catch (_) { /* cache only */ }
 }, 800);
@@ -1014,6 +1246,9 @@ async function boot() {
     pill.title = 'Connected to the studio on this computer. Click to reload.';
   }
   state.settings = settings;
+  if (settings?.ve) state.ve = { ...VE_DEFAULT, ...settings.ve };
+  get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
+    .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
   renderQuality();
   get('known').then((d) => { state.known = d.things || []; }).catch(() => {});
   loadVideos();
@@ -1025,7 +1260,8 @@ async function boot() {
     state.mode = last.mode in MODE_NAMES ? last.mode : 'upscale';
     state.size = last.size in SIZE_NAMES ? last.size : 'fullhd';
     state.how = last.how in HOW_NAMES ? last.how : 'one';
-    setPick(last.pick || (state.mode === 'hdr' ? 'squares' : 'things'));
+    if (last.ve) state.ve = { ...VE_DEFAULT, ...last.ve };
+    setPick(last.pick || (state.mode === 'hdr' && veOf().hdr_engine !== 'fast' ? 'squares' : 'things'));
     if (last.project) setProjectName(last.project);
     await chooseSource(last.source, { shot: last.shot || 0, frame: last.frame ?? null }).catch(() => {});
     if (state.source) openStep(3, { keep: true });
@@ -1036,7 +1272,7 @@ boot();
 // ---------- the AI link: `crisalida refine <command>` runs here, through the same functions as the buttons ----------
 linkAgent({
   state, stage, toast, openStep, renderDescribe, renderSums, renderStrip, renderRender, renderQuality, commitNotes, markDirty,
-  loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setHow, setTicks, cutHere, joinBefore,
+  loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
   setView, showCompare, setProjectName, save, openProjectText,
   saving: () => saving, failures: () => failures, lastError: () => lastError,

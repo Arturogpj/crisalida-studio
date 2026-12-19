@@ -1,6 +1,6 @@
 {
   "tool": "refine",
-  "updated": "2026-12-17",
+  "updated": "2026-12-19",
   "intro": "Morpho adds real detail to a finished video. It renders the picture again square by square with the LTX Refine Details LoRA, and gives faces and objects you mark their own words, photo and box.",
   "start": [
     {
@@ -75,7 +75,7 @@
             "Anything that uses your graphics card (Render) waits for you to press **Yes, go**.",
             "Undo, or History, takes back any of his changes."
           ],
-          "text": "Marty thinks with the AI you picked on the studio's start page (WanGP's own model, LM Studio, Claude Code, OpenCode, OpenRouter, or Your AI: an AI app such as the Claude app paired with a code). He can only use this tool's own commands, the same ones your other AI uses, so he never works behind your back. When Claude Code, OpenCode or another AI sends a command from its terminal, it shows in Marty's panel too, with its name, and they take turns.",
+          "text": "Marty thinks with the AI you picked on the studio's start page (WanGP's own model, LM Studio, OpenCode, OpenRouter, or Your AI: Claude, OpenCode or another AI app paired with a code). He can only use this tool's own commands, the same ones your other AI uses, so he never works behind your back. When Claude Code, OpenCode or another AI sends a command from its terminal, it shows in Marty's panel too, with its name, and they take turns.",
           "ifNot": "No face in the corner? Marty needs WanGP running with the plugin on, on this computer (the tool sites reach it from your browser). If he says no AI is picked, press **AI** on the studio's start page and choose one."
         },
         {
@@ -239,12 +239,13 @@
         {
           "title": "Convert to HDR",
           "short": "Experimental. Refines the whole picture and converts it to HDR10. It has not been tested from this page yet.",
-          "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases. It has not been tested from this page yet, it uses the squares only, and it renders the whole video in one go.",
+          "text": "Experimental. Refines the whole picture and converts it to HDR10 in 2 Phases with the LTX engine (the default), or with the Fast NVIDIA engine after a normal refine (step 04, HDR by). It has not been tested from this page yet. With LTX: squares only, whole video in one go. With Fast: things, shot ticks and one/apart all work, as in Upscale and enhance.",
           "when": "Turning a finished shot into HDR10 with a full-picture refine (experimental).",
           "steps": [
-            "In **02 What to do**, choose **Convert to HDR**. It has not been tested from this page yet — treat results as a trial.",
-            "It uses the squares only (Things and shot choices are not used) and renders the whole video in one go, in 2 Phases, needing much more time and memory than a normal render.",
-            "Describe squares as usual, then render and compare before trusting it."
+            "In **02 What to do**, choose **Convert to HDR**. It has not been tested from this page yet: treat results as a trial.",
+            "In **04 Quality**, **HDR by** chooses LTX (default, 2 Phases, squares only, whole video in one go) or Fast (NVIDIA TrueHDR after a normal refine).",
+            "Neural DLSS and Bigger with DLSS stay usable with either engine; with LTX they run first and LTX HDR runs last.",
+            "Describe squares (and, with Fast, things) as usual, then render and compare before trusting it."
           ],
           "ifNot": "Render fails or looks wrong? Fall back to Upscale and enhance for the picture, and use WanGP's own SDR→HDR conversion for the HDR step."
         }
@@ -341,6 +342,70 @@
             "Describe squares/things and render as usual.",
             "The refined picture is also saved as a PNG in WanGP's outputs folder."
           ]
+        },
+        {
+          "title": "Neural DLSS",
+          "label": "Neural DLSS",
+          "short": "NVIDIA's AI look pass with all of Visual Enhancer's fine controls. It runs through NVIDIA's graphics driver, so it works where the driver offers it.",
+          "when": "You want Visual Enhancer's neural look on the whole picture, with style, intensity and the rest under your control.",
+          "steps": [
+            "In **04 Quality**, under **Finish**, tick **Neural DLSS**. Its controls open under the tick.",
+            "Set Style, Intensity, Passes, Local tone, Local structure, and (with Automatic mask on) Skin structure.",
+            "Optionally choose your own control mask picture, the Optical flow quality and a Depth guide.",
+            "Render in step 05. The summary shows every value before you press anything."
+          ],
+          "text": "Neural DLSS is NVIDIA's neural rendering pass (the one Visual Enhancer calls NR), driven by Morpho's own worker through NVIDIA's public NGX route in the graphics driver, with Visual Enhancer's settings: Style 0-2, Intensity 0-2 (NVIDIA takes up to 1; above 1 Morpho pushes the same change further), Passes 1-4 (it runs again on its own result), Local tone, Local structure, Skin structure with Automatic mask, and a control mask picture (red sets the intensity, green the tone, blue the structure; a grey picture sets all three; it turns Automatic mask off). Optical flow quality sets how carefully Morpho works out the motion it hands to NVIDIA. The depth guide comes from WanGP's Depth Anything model, the one Iris uses (off by default). Morpho never ships, copies or unlocks NVIDIA's Neural DLSS file: the tick lights up on a PC whose NVIDIA driver offers Neural DLSS.",
+          "ifNot": "The tick is grey and says the driver does not offer it yet? NVIDIA's driver on this PC does not include Neural DLSS. It lights up by itself once NVIDIA's driver brings it; the other two finish steps work meanwhile."
+        },
+        {
+          "title": "Bigger with DLSS",
+          "label": "DLSS upscale",
+          "short": "NVIDIA DLSS makes the video bigger and sharper, by mode and preset. Tick it in step 04; step 05 shows the final size.",
+          "when": "You want the picture bigger with NVIDIA DLSS, at Visual Enhancer's mode sizes.",
+          "steps": [
+            "In **04 Quality**, under **Finish**, tick **Bigger with DLSS**. The line under it shows the size before and after.",
+            "Choose the Mode (DLAA x1, Quality x1.5, Balanced x1.724, Performance x2, Ultra Performance x3) and the Preset (Default, J, K, L, M).",
+            "Render. Step 05 shows the final size before you press anything."
+          ],
+          "text": "DLSS upscale is Morpho's own NGX worker driving NVIDIA's official DLSS file (310.9.16, from NVIDIA's DLSS kit, checked by its hash) on any NVIDIA RTX card. Morpho works out the motion between frames itself and hands it to DLSS, so detail builds up over the frames instead of smearing. DLAA keeps the size and only cleans the picture. Default lets NVIDIA pick the preset. The Size picker in step 04 still works: Morpho renders at that size, then DLSS makes it bigger."
+        },
+        {
+          "title": "Fast HDR and HDR by",
+          "label": "Fast HDR",
+          "short": "Convert to HDR by: LTX (AI, slow) or Fast (NVIDIA TrueHDR, about a minute). In the other modes Fast HDR is a finish tick.",
+          "when": "You want HDR10 without LTX's slow whole-video re-render, or you want to choose between the two HDR engines.",
+          "steps": [
+            "In **02 What to do**, choose **Convert to HDR**. In **04 Quality**, **HDR by** offers LTX or Fast; the default stays LTX.",
+            "With Fast, set Contrast, Saturation, Middle gray and Peak (400 to 2000 nits, default 1000).",
+            "In Upscale and enhance or Refine objects, **Fast HDR** is a plain tick under **Finish**.",
+            "Render. Fast HDR runs last, after the shots are joined, with the sound copied untouched."
+          ],
+          "text": "Fast HDR is NVIDIA TrueHDR (NVIDIA's own package) through Morpho's small Python 3.12 helper: Contrast, Saturation, Middle gray and Peak luminance (default 1000 nits rather than NVIDIA's 650). The result is HDR10: 10-bit HEVC, BT.2020 colours, PQ light, with HDR10 metadata, ready for Iris or YouTube. It stays 10-bit, as Visual Enhancer does for video. An already-HDR clip greys Fast HDR. With LTX picked, Neural DLSS and Bigger with DLSS still run first and LTX HDR runs last on that result: every combination is allowed."
+        },
+        {
+          "title": "Only these steps",
+          "label": "Only these steps",
+          "short": "Skip the LTX refine. The ticked finish steps run on your video as it is, like Visual Enhancer.",
+          "when": "You have a finished clip and only want Neural DLSS, DLSS upscale or Fast HDR, without an LTX re-render first.",
+          "steps": [
+            "In **04 Quality**, tick the finish steps you want. **Only these steps** appears under them: tick it.",
+            "The line at the top of **Finish** dims LTX refine, so you see what will run.",
+            "Render in step 05."
+          ],
+          "text": "With Only these steps, Morpho skips the LTX refine and runs the ticked finish steps on the source clip: Neural DLSS and DLSS upscale per ticked shot, then the shots joined, then Fast HDR once on the joined file (or per shot file in each-shot mode). Mode, Size and Describe do not apply then."
+        },
+        {
+          "title": "Downloading the NVIDIA files",
+          "label": "Download files",
+          "short": "DLSS and Fast HDR need NVIDIA's files once (about 60 MB and 870 MB). Nothing downloads until you press the button in step 04.",
+          "when": "Bigger with DLSS or Fast HDR says: Needs the one-time download below.",
+          "steps": [
+            "Open **04 Quality**. Under **Finish**, read the box **One-time download from NVIDIA**.",
+            "Press **Agree and download**. A thin bar shows each step; TrueHDR takes a few minutes.",
+            "When it finishes, the ticks wake up. If something could not finish, the box says so in plain words; press the button again to retry."
+          ],
+          "text": "Morpho downloads only from NVIDIA: the DLSS file from NVIDIA's DLSS kit on GitHub (310.9.16, checked against its published hash), and TrueHDR from NVIDIA's package server into a small Python 3.12 of Morpho's own. Everything goes to Morpho's folder on this PC, never into the plugin, and stays under NVIDIA's licences. Neural DLSS needs no download: it comes with NVIDIA's graphics driver. Fast HDR needs Python 3.12 on the PC (python.org); the box says so if it is missing. Morpho's own workers (the NGX worker and the HDR helper) ship with the plugin.",
+          "ifNot": "All three finish steps say they need the newest Helicon? The page is newer than the plugin inside WanGP: update Helicon in WanGP, then restart WanGP."
         }
       ]
     },
@@ -566,6 +631,70 @@
           {
             "cmd": "crisalida refine known",
             "text": "Things described before (in any video), by name: use one again with: thing <id> use <name>."
+          },
+          {
+            "cmd": "crisalida refine finish",
+            "text": "The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one."
+          },
+          {
+            "cmd": "crisalida refine neural [on|off]",
+            "text": "Neural DLSS tick: on or off. It runs through NVIDIA's graphics driver, so it can be ticked only where the driver offers it. No value shows its settings. Undo puts the old settings back."
+          },
+          {
+            "cmd": "crisalida refine neural-style <0|1|2>",
+            "text": "Neural DLSS style: 0, 1 or 2 (Visual Enhancer's NR Style)."
+          },
+          {
+            "cmd": "crisalida refine neural-value <intensity|passes|tone|structure|skin> <number>",
+            "text": "One Neural DLSS fine control: intensity 0-2 (above 1 pushes the look further), passes 1-4, tone/structure/skin 0-1. Skin is used with Automatic Mask on."
+          },
+          {
+            "cmd": "crisalida refine neural-automask [on|off]",
+            "text": "Neural Automatic Mask: on or off (no value shows it). A custom mask turns it off. Skin Structure Strength shows with it on."
+          },
+          {
+            "cmd": "crisalida refine neural-mask --file <picture> | neural-mask off",
+            "text": "The Neural Custom Control Mask: a picture (red intensity, green tone, blue structure; grey drives all three). No file and no off shows it. Undo puts the old one back."
+          },
+          {
+            "cmd": "crisalida refine neural-flow <high|medium|low>",
+            "text": "Neural DLSS Optical Flow Quality: High, Medium or Low (how carefully Morpho works out the motion it hands to NVIDIA; Low is faster)."
+          },
+          {
+            "cmd": "crisalida refine neural-depth <on|off|full|half|quarter>",
+            "text": "Neural DLSS depth guide: on/off, or its resolution Full/Half/Quarter (from WanGP's Depth Anything model, the one Iris uses). Off by default. on uses Full unless a resolution was picked."
+          },
+          {
+            "cmd": "crisalida refine dlss [on|off]",
+            "text": "Bigger with DLSS (DLSS upscale) tick: on or off. No value shows its mode and preset. Undo puts the old settings back."
+          },
+          {
+            "cmd": "crisalida refine dlss-mode <DLAA|Quality|Balanced|Performance|Ultra Performance>",
+            "text": "DLSS upscale mode: DLAA (x1), Quality (x1.5), Balanced (x1.724), Performance (x2) or Ultra Performance (x3)."
+          },
+          {
+            "cmd": "crisalida refine dlss-preset <Default|J|K|L|M>",
+            "text": "DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require."
+          },
+          {
+            "cmd": "crisalida refine fast-hdr [on|off]",
+            "text": "Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. No value shows it. In Convert to HDR, use hdr-engine instead."
+          },
+          {
+            "cmd": "crisalida refine hdr-engine <ltx|fast>",
+            "text": "HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Fast lifts the LTX restrictions (things, shot ticks, one/apart)."
+          },
+          {
+            "cmd": "crisalida refine hdr-value <contrast|saturation|middle-gray|peak> <number>",
+            "text": "One Fast HDR slider: contrast 0-200, saturation 0-200, middle gray 10-100, peak 400-2000 nits in steps of 50 (default 1000, not NVIDIA's 650). Packed 10-bit only."
+          },
+          {
+            "cmd": "crisalida refine fast-finish [on|off]",
+            "text": "Fast finish only: on skips the LTX refine and runs the ticked finish steps on the source clip (ticked shots, one whole video or each shot its own file). No value shows it."
+          },
+          {
+            "cmd": "crisalida refine ve-download [--agree]",
+            "text": "Show whether this PC can run each finish step. With --agree it starts the one-time download of NVIDIA's own files (DLSS about 60 MB from NVIDIA's DLSS kit, TrueHDR about 870 MB from NVIDIA's package server) into Morpho's folder on this computer, the same as the Download button in step 04. Nothing downloads without --agree. Neural DLSS needs no download: it comes with NVIDIA's driver."
           },
           {
             "cmd": "crisalida refine settings",

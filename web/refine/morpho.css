@@ -243,6 +243,51 @@ textarea.words::placeholder, .field input::placeholder { color: var(--cr-ivory-3
 .face { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: center; }
 .face .ph { width: 120px; aspect-ratio: 16 / 9; border: 1px solid var(--cr-line-2); background: var(--cr-ink) center / contain no-repeat; display: grid; place-items: center; font: 400 11px/1 var(--cr-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--cr-ivory-3); }
 
+/* step 4: the finish steps */
+.fin .p.small { margin-bottom: 18px; }
+.fin-flow { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 0 24px; padding: 0; }
+.fin-flow li { position: relative; padding-top: 16px; font: 400 10.5px/1.35 var(--cr-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--cr-ivory-4); transition: color .35s ease; }
+.fin-flow li span { display: block; padding-right: 10px; }
+.fin-flow li::before { content: ''; position: absolute; left: 0; top: 2px; width: 7px; height: 7px; box-sizing: border-box; border: 1px solid var(--cr-ivory-4); border-radius: 50%; background: var(--cr-ink); z-index: 1; transition: background .35s ease, border-color .35s ease, box-shadow .35s ease; }
+.fin-flow li:not(:last-child)::after { content: ''; position: absolute; left: 7px; right: 0; top: 5px; height: 1px; background: var(--cr-line); }
+.fin-flow li.on { color: var(--cr-ivory); }
+.fin-flow li.on::before { background: var(--cr-gold); border-color: var(--cr-gold); box-shadow: 0 0 10px var(--cr-gold-dim); }
+.fin-flow li.on:has(+ li.on)::after { background: var(--cr-gold-dim); }
+.fin-step { border-top: 1px solid var(--cr-line); }
+.fin-row { display: grid; grid-template-columns: 12px minmax(0, 1fr); column-gap: 12px; row-gap: 6px; align-items: center; padding: 14px 0 15px; cursor: pointer; }
+.fin-row .tick { grid-row: 1; }
+.fin-name { font: 400 12px/1.3 var(--cr-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--cr-ivory-2); transition: color .25s ease; }
+.fin-text { grid-column: 2; font: 300 13px/1.5 var(--cr-ui); color: var(--cr-ivory-2); }
+.fin-row:hover .fin-name, .fin-step.is-on .fin-name { color: var(--cr-ivory); }
+.fin-step.is-on .tick { border-color: var(--cr-gold); }
+.fin-step.is-on .tick:checked::after { background: var(--cr-gold); }
+.fin-step.is-off .fin-row { cursor: default; }
+.fin-step.is-off .fin-name { color: var(--cr-ivory-3); }
+.fin-step.is-off .fin-text { color: var(--cr-ivory-3); font-style: italic; }
+.fin-step.is-off .tick:disabled { opacity: .4; cursor: default; }
+.fin-row-static { grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; cursor: default; padding-bottom: 6px; }
+.fin-under { display: block; margin: 0 0 14px; }
+.fin-drawer { margin: -2px 0 18px 5px; padding: 4px 0 2px 19px; border-left: 1px solid var(--cr-gold-dim); animation: rise .45s var(--cr-ease); }
+.fin-drawer .field:last-child, .fin-drawer .hint-s:last-child { margin-bottom: 4px; }
+.fin-drawer .seg { flex-wrap: wrap; row-gap: 6px; }
+.fin-drawer .hint-s { margin-top: 2px; }
+.fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); column-gap: 26px; }
+.fin-drawer .photo { grid-template-columns: 56px minmax(0, 1fr); margin-bottom: 14px; }
+.fin-drawer .photo .ph { width: 56px; height: 56px; font-size: 9px; letter-spacing: .12em; }
+.fin-drawer .photo .acts { gap: 6px; }
+.fin-cap { font-size: 10.5px; letter-spacing: .2em; color: var(--cr-ivory-3); }
+.fin-skip { align-items: flex-start; margin: 16px 0 4px; line-height: 1.5; }
+.fin-skip .tick { margin-top: 4px; }
+.fin-skip b { font-weight: 400; color: var(--cr-ivory); }
+.fin-get { margin-top: 22px; padding: 16px 18px 18px; border: 1px solid var(--cr-line-2); background: linear-gradient(180deg, rgba(201, 165, 90, .05), transparent 70%); }
+.fin-get .fin-cap { display: block; margin: 0 0 10px; color: var(--cr-gold); }
+.fin-get .hint-s { margin: 0 0 14px; }
+.fin-bar { height: 2px; background: var(--cr-line); overflow: hidden; margin: 4px 0 10px; }
+.fin-bar i { display: block; height: 100%; background: var(--cr-gold); transition: width .6s var(--cr-ease); }
+.fin-step-now .mono { font: 400 12px/1 var(--cr-mono); color: var(--cr-gold-hi); margin-left: 4px; }
+.fin-err { color: #e3a0a8; }
+@media (prefers-reduced-motion: reduce) { .fin-drawer { animation: none; } .fin-bar i, .fin-flow li, .fin-flow li::before { transition: none; } }
+
 /* step 5 */
 .go { width: 100%; height: 54px; font-size: 12.5px; letter-spacing: .34em; }
 .go-row { display: flex; gap: 12px; }

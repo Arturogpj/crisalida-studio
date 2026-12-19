@@ -82,6 +82,13 @@ next try continues where it left off. In Calliope, the starting presets use the 
 needs a model that is not on your PC yet, Calliope says so and asks before anything downloads (possibly several GB): use a
 model already on this PC, download it and render, or cancel.
 
+Morpho's finish steps, in step 04 Quality, are NVIDIA's tools run by Morpho's own code: **Bigger with DLSS** (NVIDIA DLSS,
+any RTX card) and **Fast HDR** (NVIDIA TrueHDR, HDR10 out). They need NVIDIA's files once: press **Agree and download**
+there and Morpho fetches them straight from NVIDIA (the DLSS file, about 60 MB, checked by its hash, and TrueHDR, about
+870 MB, which needs Python 3.12 from python.org) into its own folder on your computer, never into this plugin. They stay
+under NVIDIA's licences, and nothing downloads without your press. **Neural DLSS** needs no download: it runs through
+NVIDIA's graphics driver, so its tick wakes up on a PC whose driver offers it.
+
 ## The music models
 
 In Euterpe, YuE2 writes the melody, and [ACE Music](https://acemusic.ai) or YuE2 records the final song. ACE Music needs

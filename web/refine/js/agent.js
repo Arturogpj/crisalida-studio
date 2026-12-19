@@ -126,6 +126,234 @@ export function linkAgent(app) {
     ].filter(Boolean).join('\n');
   }
 
+  /* ── the finish steps: helpers ── */
+  const veNow = () => state.ve || {};
+  function veText() {
+    const ve = veNow(), st = state.veStatus;
+    const on = (v) => (v ? 'on' : 'off');
+    const lines = [
+      `  Neural DLSS      ${on(ve.neural)}  style ${ve.nr_style}, intensity ${ve.nr_intensity}, passes ${ve.nr_passes}, tone ${ve.nr_tone}, structure ${ve.nr_structure}${ve.nr_automask ? `, skin ${ve.nr_skin} + automatic mask` : ''}${ve.nr_mask ? ', custom mask set' : ''}, optical flow ${ve.nr_flow || 'high'}, depth ${ve.nr_depth ? ve.nr_depth_res : 'off'}`,
+      `  Bigger with DLSS ${on(ve.dlss)}  ${ve.dlss_mode}, preset ${ve.dlss_preset}`,
+      state.mode === 'hdr'
+        ? `  HDR by           ${ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)'}`
+        : `  Fast HDR         ${on(ve.fast_hdr)}`,
+      `  Fast HDR values  contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits (packed 10-bit)`,
+      `  Fast finish only ${on(ve.fast_finish)}  (skip the LTX refine)`,
+    ];
+    if (st) {
+      lines.push(`  On this PC       Neural DLSS ${st.neural ? 'ready' : 'not offered'}, DLSS ${st.dlss ? 'ready' : 'not ready'}, Fast HDR ${st.fast_hdr ? 'ready' : 'not ready'}${st.download?.running ? ' (downloading…)' : ''}`);
+      for (const [name, key] of [['Neural DLSS', 'neural'], ['DLSS', 'dlss']]) if (st.why?.[key]) lines.push(`  ${name.padEnd(16)} ${st.why[key]}`);
+      if (st.needs_download) lines.push('  Download         ve-download --agree fetches the missing NVIDIA files (once).');
+    }
+    return lines.join('\n');
+  }
+  async function setVeCmd(patch, what) {
+    const before = clone(veNow());
+    app.setVe(patch);
+    await act(() => app.saveVe());
+    app.openStep(4, { keep: true });
+    remember(what, async () => { app.setVe(before); await act(() => app.saveVe()); return 'Finish steps back to how they were.'; });
+  }
+  const onOff = (v, what) => {
+    const s = String(v || '').toLowerCase();
+    if (['on', 'yes', 'true', '1'].includes(s)) return true;
+    if (['off', 'no', 'false', '0'].includes(s)) return false;
+    throw new Error(`${what} needs on or off.`);
+  };
+  const veNum = (v, low, high, what) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < low || n > high) throw new Error(`${what} goes from ${low} to ${high}.`);
+    return n;
+  };
+  function finishCommands() {
+    return [
+      {
+        usage: 'finish',
+        text: 'The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.',
+        run: async () => {
+          const d = await get('ve/status').catch(() => null);
+          if (d) state.veStatus = d;
+          return { data: { ve: veNow(), files: state.veStatus }, text: veText() };
+        },
+      },
+      {
+        usage: 'neural [on|off]',
+        text: 'Neural DLSS tick: on or off. It runs through NVIDIA\'s graphics driver, so it can be ticked only where the driver offers it. No value shows its settings. Undo puts the old settings back.',
+        run: async ({ args }) => {
+          if (args[0] === undefined) return { data: veNow(), text: veText() };
+          await setVeCmd({ neural: onOff(args[0], 'Neural DLSS') }, `neural ${args[0]}`);
+          return { data: veNow(), text: `Neural DLSS ${veNow().neural ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 'neural-style <0|1|2>',
+        text: 'Neural DLSS style: 0, 1 or 2 (Visual Enhancer\'s NR Style).',
+        run: async ({ args, need }) => {
+          need(1);
+          const n = intArg(args[0], 'The style');
+          if (![0, 1, 2].includes(n)) throw new Error('The style must be 0, 1 or 2.');
+          await setVeCmd({ nr_style: n }, `neural-style ${n}`);
+          return { data: veNow(), text: `Neural style ${n}.` };
+        },
+      },
+      {
+        usage: 'neural-value <intensity|passes|tone|structure|skin> <number>',
+        text: 'One Neural DLSS fine control: intensity 0-2 (above 1 pushes the look further), passes 1-4, tone/structure/skin 0-1. Skin is used with Automatic Mask on.',
+        run: async ({ args, need }) => {
+          need(2);
+          const keys = { intensity: ['nr_intensity', 0, 2, 'Intensity'], passes: ['nr_passes', 1, 4, 'Passes'],
+            tone: ['nr_tone', 0, 1, 'Local Tone Strength'], structure: ['nr_structure', 0, 1, 'Local Structure Strength'],
+            skin: ['nr_skin', 0, 1, 'Skin Structure Strength'] };
+          const spec = keys[String(args[0]).toLowerCase()];
+          if (!spec) throw new Error('The control must be intensity, passes, tone, structure or skin.');
+          const [key, low, high, what] = spec;
+          const v = veNum(args[1], low, high, what);
+          await setVeCmd({ [key]: key === 'nr_passes' ? Math.round(v) : Math.round(v * 1000) / 1000 }, `neural-value ${args[0]} ${v}`);
+          return { data: veNow(), text: `${what} ${v}.` };
+        },
+      },
+      {
+        usage: 'neural-automask [on|off]',
+        text: 'Neural Automatic Mask: on or off (no value shows it). A custom mask turns it off. Skin Structure Strength shows with it on.',
+        run: async ({ args }) => {
+          if (args[0] === undefined) return { data: veNow(), text: `Automatic Mask ${veNow().nr_automask ? 'on' : 'off'}.` };
+          await setVeCmd({ nr_automask: onOff(args[0], 'Automatic Mask') }, `neural-automask ${args[0]}`);
+          return { data: veNow(), text: `Automatic Mask ${veNow().nr_automask ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 'neural-mask --file <picture> | neural-mask off',
+        text: 'The Neural Custom Control Mask: a picture (red intensity, green tone, blue structure; grey drives all three). No file and no off shows it. Undo puts the old one back.',
+        run: async ({ args, flags, files, fetchFile }) => {
+          if (String(args[0] || '').toLowerCase() === 'off' || flags.off) {
+            await setVeCmd({ nr_mask: '' }, 'neural-mask off');
+            return { data: veNow(), text: 'Custom mask removed.' };
+          }
+          if (!files.length && !flags.file) return { data: veNow(), text: veNow().nr_mask ? `Custom mask: ${veNow().nr_mask}` : 'No custom mask. Set one with: neural-mask --file <picture>' };
+          const file = await pickFile(files, fetchFile, 'mask picture');
+          const kept = await post('photo', file, { name: file.name });
+          await setVeCmd({ nr_mask: kept.photo, nr_automask: false }, 'neural-mask');
+          return { data: veNow(), text: `Custom mask set from ${file.name} (Automatic Mask turned off).` };
+        },
+      },
+      {
+        usage: 'neural-flow <high|medium|low>',
+        text: 'Neural DLSS Optical Flow Quality: High, Medium or Low (how carefully Morpho works out the motion it hands to NVIDIA; Low is faster).',
+        run: async ({ args, need }) => {
+          need(1);
+          const v = String(args[0]).toLowerCase();
+          if (!['high', 'medium', 'low'].includes(v)) throw new Error('Optical Flow Quality must be High, Medium or Low.');
+          await setVeCmd({ nr_flow: v }, `neural-flow ${v}`);
+          return { data: veNow(), text: `Optical Flow Quality ${v[0].toUpperCase()}${v.slice(1)}.` };
+        },
+      },
+      {
+        usage: 'neural-depth <on|off|full|half|quarter>',
+        text: 'Neural DLSS depth guide: on/off, or its resolution Full/Half/Quarter (from WanGP\'s Depth Anything model, the one Iris uses). Off by default. on uses Full unless a resolution was picked.',
+        run: async ({ args, need }) => {
+          need(1);
+          const v = String(args[0]).toLowerCase();
+          const patch = ['full', 'half', 'quarter'].includes(v) ? { nr_depth: true, nr_depth_res: v }
+            : { nr_depth: onOff(v, 'Depth guide') };
+          await setVeCmd(patch, `neural-depth ${v}`);
+          return { data: veNow(), text: veNow().nr_depth ? `Depth guide on at ${veNow().nr_depth_res}.` : 'Depth guide off.' };
+        },
+      },
+      {
+        usage: 'dlss [on|off]',
+        text: 'Bigger with DLSS (DLSS upscale) tick: on or off. No value shows its mode and preset. Undo puts the old settings back.',
+        run: async ({ args }) => {
+          if (args[0] === undefined) return { data: veNow(), text: veText() };
+          await setVeCmd({ dlss: onOff(args[0], 'Bigger with DLSS') }, `dlss ${args[0]}`);
+          return { data: veNow(), text: `Bigger with DLSS ${veNow().dlss ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 'dlss-mode <DLAA|Quality|Balanced|Performance|Ultra Performance>',
+        text: 'DLSS upscale mode: DLAA (x1), Quality (x1.5), Balanced (x1.724), Performance (x2) or Ultra Performance (x3).',
+        run: async ({ args, need }) => {
+          need(1);
+          const want = args.join(' ').toLowerCase();
+          const modes = { dlaa: 'DLAA', quality: 'Quality', balanced: 'Balanced', performance: 'Performance', 'ultra performance': 'Ultra Performance', ultraperformance: 'Ultra Performance', ultra: 'Ultra Performance' };
+          const mode = modes[want] || modes[want.replace(/\s+/g, '')];
+          if (!mode) throw new Error('The DLSS mode must be DLAA, Quality, Balanced, Performance or Ultra Performance.');
+          await setVeCmd({ dlss_mode: mode }, `dlss-mode ${mode}`);
+          return { data: veNow(), text: `DLSS mode ${mode}.` };
+        },
+      },
+      {
+        usage: 'dlss-preset <Default|J|K|L|M>',
+        text: 'DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA\'s parameters require.',
+        run: async ({ args, need }) => {
+          need(1);
+          const v = String(args[0]).toLowerCase() === 'default' ? 'Default' : String(args[0]).toUpperCase();
+          if (!['Default', 'J', 'K', 'L', 'M'].includes(v)) throw new Error('The DLSS preset must be Default, J, K, L or M.');
+          await setVeCmd({ dlss_preset: v }, `dlss-preset ${v}`);
+          return { data: veNow(), text: `DLSS preset ${v}.` };
+        },
+      },
+      {
+        usage: 'fast-hdr [on|off]',
+        text: 'Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. No value shows it. In Convert to HDR, use hdr-engine instead.',
+        run: async ({ args }) => {
+          if (args[0] === undefined) return { data: veNow(), text: veText() };
+          await setVeCmd({ fast_hdr: onOff(args[0], 'Fast HDR') }, `fast-hdr ${args[0]}`);
+          return { data: veNow(), text: `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 'hdr-engine <ltx|fast>',
+        text: 'HDR engine for Convert to HDR: LTX (AI, slow, refines while converting) or Fast (NVIDIA TrueHDR after the refine). Default LTX. Fast lifts the LTX restrictions (things, shot ticks, one/apart).',
+        run: async ({ args, need }) => {
+          need(1);
+          const v = String(args[0]).toLowerCase();
+          if (!['ltx', 'fast'].includes(v)) throw new Error('The HDR engine must be LTX or Fast.');
+          await setVeCmd({ hdr_engine: v }, `hdr-engine ${v}`);
+          return { data: veNow(), text: `HDR by ${v === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)'}.` };
+        },
+      },
+      {
+        usage: 'hdr-value <contrast|saturation|middle-gray|peak> <number>',
+        text: 'One Fast HDR slider: contrast 0-200, saturation 0-200, middle gray 10-100, peak 400-2000 nits in steps of 50 (default 1000, not NVIDIA\'s 650). Packed 10-bit only.',
+        run: async ({ args, need }) => {
+          need(2);
+          const keys = { contrast: ['hdr_contrast', 0, 200, 'Contrast'], saturation: ['hdr_saturation', 0, 200, 'Saturation'],
+            'middle-gray': ['hdr_middle_gray', 10, 100, 'Middle Gray'], middlegray: ['hdr_middle_gray', 10, 100, 'Middle Gray'],
+            peak: ['hdr_peak', 400, 2000, 'Peak Luminance'] };
+          const spec = keys[String(args[0]).toLowerCase()];
+          if (!spec) throw new Error('The HDR slider must be contrast, saturation, middle-gray or peak.');
+          const [key, low, high, what] = spec;
+          let v = veNum(args[1], low, high, what);
+          if (key === 'hdr_peak') v = Math.round(v / 50) * 50;
+          await setVeCmd({ [key]: Math.round(v) }, `hdr-value ${args[0]} ${v}`);
+          return { data: veNow(), text: `${what} ${v}.` };
+        },
+      },
+      {
+        usage: 'fast-finish [on|off]',
+        text: 'Fast finish only: on skips the LTX refine and runs the ticked finish steps on the source clip (ticked shots, one whole video or each shot its own file). No value shows it.',
+        run: async ({ args }) => {
+          if (args[0] === undefined) return { data: veNow(), text: veText() };
+          await setVeCmd({ fast_finish: onOff(args[0], 'Fast finish only') }, `fast-finish ${args[0]}`);
+          return { data: veNow(), text: `Fast finish only ${veNow().fast_finish ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 've-download [--agree]',
+        text: 'Show whether this PC can run each finish step. With --agree it starts the one-time download of NVIDIA\'s own files (DLSS about 60 MB from NVIDIA\'s DLSS kit, TrueHDR about 870 MB from NVIDIA\'s package server) into Morpho\'s folder on this computer, the same as the Download button in step 04. Nothing downloads without --agree. Neural DLSS needs no download: it comes with NVIDIA\'s driver.',
+        run: async ({ flags }) => {
+          if (!flags.agree) {
+            const d = await get('ve/status').catch(() => null);
+            if (d) state.veStatus = d;
+            return { data: state.veStatus, text: veText() };
+          }
+          const started = await post('ve/download', { agree: true });
+          return { data: started, text: 'Downloading NVIDIA\'s files into Morpho\'s folder on this computer. Watch step 04 Quality: DLSS and Fast HDR un-grey when their files arrive.' };
+        },
+      },
+    ];
+  }
+
   /* ── the commands ── */
   const commands = [
     /* reading */
@@ -137,13 +365,14 @@ export function linkAgent(app) {
         const data = {
           preview: state.preview, video: s ? { name: s.name, path: s.source } : null, shot: s ? state.shot + 1 : null, shots: s ? s.shots.length : 0,
           frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, size: state.size, how: state.how,
-          project: state.project.name || null, unsaved: state.dirty, view: state.view, job: state.job, undo: undos.length,
+          project: state.project.name || null, unsaved: state.dirty, view: state.view, job: state.job, undo: undos.length, ve: veNow(),
         };
         const lines = [
           `Morpho${state.preview ? ' (preview: renders are simulated)' : ''}`,
           s ? `  Video    ${s.name}` : '  Video    none open (see: videos, open <n>, add --file <path>)',
           s ? `  On show  shot ${state.shot + 1} of ${s.shots.length}, frame ${state.frame} of ${state.frames - 1}` : '',
-          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${s && s.shots.length > 1 && state.mode !== 'hdr' ? ` · ${HOWS[state.how]}` : ''}`,
+          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
+          `  Finish   Neural ${veNow().neural ? 'on' : 'off'} · DLSS ${veNow().dlss ? 'on' : 'off'} · ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}`}${veNow().fast_finish ? ' · Fast finish only' : ''} (see: finish)`,
           `  Project  ${state.project.name || 'not saved yet'}${state.dirty ? ' (changed since saved)' : ''}`,
           `  Render   ${live(state.job) ? `${state.job.state} ${pct(state.job)}: ${state.job.stage || ''}` : state.job ? `last one ${state.job.state}` : 'nothing running'}`,
           `  Undo     ${undos.length ? `${undos.length} AI change${undos.length > 1 ? 's' : ''} can be taken back (last: ${undos[undos.length - 1].what})` : 'nothing to take back'}`,
@@ -214,10 +443,13 @@ export function linkAgent(app) {
       run: async () => {
         const s = state.settings || {};
         return {
-          data: { mode: state.mode, size: state.size, how: state.how, tiles: s.tiles, phase1: s.phase1, reference: s.reference || null, render: state.layout?.render || null },
+          data: { mode: state.mode, size: state.size, how: state.how, tiles: s.tiles, phase1: s.phase1, reference: s.reference || null, render: state.layout?.render || null, ve: veNow() },
           text: [`  Do         ${state.mode} (${MODES[state.mode]})`, `  Size       ${state.size} (${SIZES[state.size]})${state.layout?.render ? `, this shot renders at ${state.layout.render.w} x ${state.layout.render.h}` : ''}`,
             `  You get    ${state.how} (${HOWS[state.how]})`, `  Tiles      ${s.tiles || '?'}   (WanGP's form)`, `  Phase 1    ${s.phase1 || '?'}   (WanGP's form)`,
-            `  Face ref.  ${s.reference || 'none'}   (WanGP's form)`].join('\n'),
+            `  Face ref.  ${s.reference || 'none'}   (WanGP's form)`,
+            `  Neural     ${veNow().neural ? 'on' : 'off'} style ${veNow().nr_style} intensity ${veNow().nr_intensity} passes ${veNow().nr_passes}   (see: finish)`,
+            `  DLSS       ${veNow().dlss ? 'on' : 'off'} ${veNow().dlss_mode} preset ${veNow().dlss_preset}   (see: finish)`,
+            `  Fast HDR   ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `${veNow().fast_hdr ? 'on' : 'off'}`} contrast ${veNow().hdr_contrast} saturation ${veNow().hdr_saturation} middle gray ${veNow().hdr_middle_gray} peak ${veNow().hdr_peak}${veNow().fast_finish ? ' · Fast finish only' : ''}`].join('\n'),
         };
       },
     },
@@ -633,6 +865,9 @@ export function linkAgent(app) {
         return { data: state.settings, text: `Face reference set from ${file.name}.` };
       },
     },
+
+    /* the three finish steps (Neural DLSS, Bigger with DLSS, Fast HDR) */
+    ...finishCommands(),
 
     /* looking */
     {

@@ -15,12 +15,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const WHERE = [
   { id: 'wangp', name: 'WanGP', line: 'The model inside WanGP, on your graphics card. Free.' },
   { id: 'lmstudio', name: 'LM Studio', line: 'A model you run on this computer. Free.' },
-  { id: 'claude', name: 'Claude Code', line: 'Claude Code on this computer, with your own login.' },
   { id: 'openrouter', name: 'OpenRouter', line: 'Hundreds of models online, some free. Needs your key.' },
   { id: 'opencode', name: 'OpenCode', line: 'Zen and Go models online. Needs your key.' },
   { id: 'paired', name: 'Your AI', line: 'Claude, OpenCode or any AI app with the studio\'s connector, paired with a code.' },
 ];
-const APPS = ['claude', 'opencodeapp', 'paired'];   // opencodeapp stays for a choice made before; the menu no longer offers it
+const APPS = ['claude', 'opencodeapp', 'paired'];   // claude and opencodeapp stay for a choice made before; the menu no longer offers them
 // An AI app pairs through the connector (cli/mcp.mjs); installing the connector is on the start page
 const CONNECT_PAGE = location.hostname.endsWith('.crisalida.pictures') ? 'https://studio.crisalida.pictures/#connect' : new URL('../index.html#connect', import.meta.url).href;
 const CLAUDE_APP = '<p class="say">Using the Claude app? Pick <b>Your AI</b>.</p>';
