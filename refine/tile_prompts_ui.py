@@ -30,6 +30,7 @@ from .tile_cells import CELLS_DIR, frame_layout
 GENERAL = "sharp photographic detail, crisp natural texture, fine surface detail, clean edges, natural film grain, high resolution footage"
 DETAIL = " Sharp photographic detail, natural texture, fine surface detail, natural film grain."
 TILES_MODE = "quality"  # squares overlap by half: the cleanest joins
+FAST_TILES = "balanced"  # fast: half the windows or less, still 128 px of overlap (no seams seen in the tests)
 PHOTO_DIR = os.path.join(CELLS_DIR, "things")
 REFERENCE_WIDTH = 380  # widest a photo is laid inside a box's window (it is never enlarged)
 GOLD, WHITE, DARK = (40, 190, 255), (255, 255, 255), (20, 20, 20)  # BGR
@@ -45,6 +46,22 @@ def render_size(clip_w, clip_h, choice=DEFAULT_SIZE):
     aspect = max(min(clip_w / max(clip_h, 1), 4.0), 0.25)
     height = (long_side * short_side / aspect) ** 0.5
     return max(int(round(height * aspect / 64)) * 64, 576), max(int(round(height / 64)) * 64, 576)
+
+
+def made_size(clip_w, clip_h, choice=DEFAULT_SIZE):
+    """The size the finished video really has. WanGP lays the clip into the size we ask for by its own rule (its "fit_canvas" setting)
+    and rounds each side to 64 again, in 1 Phase and in 2: a 1536x640 clip asked at 2368x960 comes out at 2304x960.
+    Only for showing: renders still ask for render_size, and the squares' grid still comes from it, so nothing saved changes."""
+    from . import store
+    width, height = render_size(clip_w, clip_h, choice)
+    fit = store.server_config.get("fit_canvas", 0)
+    if fit is None or fit == 2:   # cropped to the size we ask for
+        return width, height
+    if fit == 1:
+        scale = max(min(height / clip_h, width / clip_w), min(width / clip_h, height / clip_w))
+    else:
+        scale = (height * width / (clip_h * clip_w)) ** 0.5
+    return round(clip_w * scale / 64) * 64, round(clip_h * scale / 64) * 64
 
 
 def grid_of(clip_w, clip_h):
@@ -132,20 +149,25 @@ def known_things(stores=("tile_notes", "thing_notes")):
     return sorted(found.values(), key=lambda thing: thing["name"].lower())
 
 
-def cells_for_render(notes):
+def tiles_for(notes, speed="fast"):
+    """The windows of the whole-picture pass. Fast uses fewer, except when squares have words: then every square keeps its own window."""
+    return TILES_MODE if speed == "full" or notes["squares"] else FAST_TILES
+
+
+def cells_for_render(notes, speed="fast"):
     """The squares' words as the whole-picture render reads them (tile_cells)."""
     cells = {f"{col},{row}": {"prompt": text.strip().rstrip(".") + "." + DETAIL, "image": ""} for (col, row), text in sorted(notes["squares"].items())}
-    return {"on": True, "mode": TILES_MODE, "cols": notes["cols"], "rows": notes["rows"], "cells": cells}
+    return {"on": True, "mode": tiles_for(notes, speed), "cols": notes["cols"], "rows": notes["rows"], "cells": cells}
 
 
-def switch_render_cells(notes):
+def switch_render_cells(notes, speed="fast"):
     """notes -> the whole-picture render uses the squares' words; None -> switched off again."""
     def change(config):
         if notes is None:
             if isinstance(config.get("tile_cells"), dict):
                 config["tile_cells"]["on"] = False
         else:
-            config["tile_cells"] = cells_for_render(notes)
+            config["tile_cells"] = cells_for_render(notes, speed)
     _write(change)
 
 
@@ -246,12 +268,13 @@ def keep_photo(path, thing_id):
 
 # ---- renders ----
 
-def room_settings(clip_path, frames, width, height):
-    """The whole picture: Refine Details on the Distilled model, 1 Phase, fused windows, keeping the clip's sound."""
+def room_settings(clip_path, frames, width, height, speed="fast"):
+    """The whole picture: Refine Details on the Distilled model, fused windows, keeping the clip's sound.
+    fast = 2 Phases (8 steps on a half-size draft, then the last 3 at full size); full = 1 Phase (all 8 steps at full size)."""
     return {
         "model_type": "ltx2_25_22B_distilled", "prompt": GENERAL, "negative_prompt": "", "image_mode": 0, "resolution": f"{width}x{height}",
         "video_length": (max(int(frames), 1) + 6) // 8 * 8 + 1, "seed": 78355457, "force_fps": "", "num_inference_steps": 8, "custom_sigmas": "",
-        "guidance_phases": 1, "audio_scale": 1, "repeat_generation": 1, "multi_prompts_gen_type": "FG", "multi_images_gen_type": 0,
+        "guidance_phases": 1 if speed == "full" else 2, "audio_scale": 1, "repeat_generation": 1, "multi_prompts_gen_type": "FG", "multi_images_gen_type": 0,
         "activated_loras": [REFINE_LORA], "loras_multipliers": "1", "image_prompt_type": "", "input_video_strength": 1,
         "video_prompt_type": "|VG", "video_guide": clip_path, "keep_frames_video_guide": "", "denoising_strength": 1, "masking_strength": 0,
         "video_guide_outpainting": "#", "video_guide_outpainting_ratio": "", "replace_voice_method": "", "audio_prompt_type": "",
@@ -265,7 +288,9 @@ def _key(*parts):
     return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
 
 
-def room_key(clip, size_choice, notes):
+def room_key(clip, size_choice, notes, speed="full"):
+    """full keeps the key it always had, so pictures finished before the fast way existed are still found."""
+    size_choice += "" if speed == "full" else " fast"
     return "room_" + _key(os.path.basename(clip), _file_stamp(clip), size_choice, sorted((list(key), text.strip()) for key, text in notes["squares"].items()))
 
 

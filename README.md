@@ -82,6 +82,10 @@ next try continues where it left off. In Calliope, the starting presets use the 
 needs a model that is not on your PC yet, Calliope says so and asks before anything downloads (possibly several GB): use a
 model already on this PC, download it and render, or cancel.
 
+Morpho's **Speed**, in step 04 Quality: **Fast** (the default) makes a half-size draft first and finishes it at full size;
+**Full** does every step at full size, the way Morpho worked before. On an RTX 4080 Super, 128 frames of a wide shot took 4 and a half to 5 and a half minutes
+the fast way (2176 x 896) and 13 min 4 s the full way (2240 x 960).
+
 Morpho's finish steps, in step 04 Quality, are NVIDIA's tools run by Morpho's own code: **Bigger with DLSS** (NVIDIA DLSS,
 any RTX card) and **Fast HDR** (NVIDIA TrueHDR, HDR10 out). They need NVIDIA's files once: press **Agree and download**
 there and Morpho fetches them straight from NVIDIA (the DLSS file, about 60 MB, checked by its hash, and TrueHDR, about

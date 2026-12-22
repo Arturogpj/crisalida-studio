@@ -25,6 +25,7 @@ from . import store
 
 SIZE_CHOICES = {"fullhd": "Full HD (1920 x 1088)", "2k": "2K (2048 x 1152)"}
 MODES = ("upscale", "objects", "hdr")
+SPEEDS = ("fast", "full")   # fast: 2 Phases and fewer windows; full: 1 Phase and every window (what Morpho always did before 1.10)
 HOW = {"one": "One whole video", "apart": "Only the ticked shots, each as its own file"}
 RESULTS = store.DATA / "results.json"
 
@@ -35,6 +36,12 @@ _live = {"api_session": None}   # WanGP's own session, handed over by refine.ses
 
 class RefineError(Exception):
     """A plain sentence for the person using the page."""
+
+
+def saved_speed():
+    from .ltx_tiled import _load_config
+    speed = _load_config().get("speed")
+    return speed if speed in SPEEDS else "fast"
 
 
 def store_for(mode):
@@ -99,12 +106,15 @@ def stop(job_id=None):
     return True
 
 
-def start(source, mode="upscale", size="fullhd", how="one", ve=None):
+def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None):
     """Check the request, then render in a thread. -> the job record (public part)."""
     if mode not in MODES:
         raise RefineError("Pick what to do first: Upscale and enhance, Refine objects or Convert to HDR.")
     if size not in SIZE_CHOICES:
         raise RefineError("Pick a size: Full HD or 2K.")
+    speed = speed or saved_speed()
+    if speed not in SPEEDS:
+        raise RefineError("Pick a speed: Fast or Full.")
     if how not in HOW:
         raise RefineError("Pick what you get: one whole video, or each shot as its own file.")
     if not source or not os.path.isfile(source):
@@ -120,7 +130,7 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None):
     with _lock:
         if current() is not None:
             raise RefineError("Morpho is already rendering. Wait for it to finish, or press Stop.")
-        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "source": source, "ve": ve,
+        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "speed": speed, "source": source, "ve": ve,
                   "stage": "Starting", "progress": 0.0, "shot": None, "files": [], "result": None, "error": None, "message": None,
                   "started": time.time(), "finished": None, "fake": fake, "_stop": False, "_job": None, "_worker": None}
         _jobs[record["id"]] = record
@@ -141,7 +151,7 @@ def _run(record):
             files = out[3] if len(out) > 3 else [final]
             record.update(state="done", stage="Done", progress=1.0, files=files,
                           result={"file": final, "before": before, "spots": json.loads(spots) if isinstance(spots, str) else spots})
-            _remember_result({"id": record["id"], "mode": record["mode"], "size": record["size"], "file": final, "files": files, "before": before,
+            _remember_result({"id": record["id"], "mode": record["mode"], "size": record["size"], "speed": record["speed"], "file": final, "files": files, "before": before,
                               "spots": record["result"]["spots"], "source": record["source"], "fake": record["fake"], "ve": record.get("ve"),
                               "created": time.time(), "message": record.get("message")})
     except RefineError as error:
@@ -238,14 +248,15 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
             raise RefineError(str(getattr(errors[0], "message", errors[0]) if errors else f"WanGP returned no video for {label}."))
         return result.generated_files[0]
 
-    key = room_key(clip, size_choice + (" HDR" if hdr else ""), notes)  # HDR keeps its own finished file
+    speed = "full" if hdr else record.get("speed") or "fast"  # LTX's HDR has its own two phases, set below
+    key = room_key(clip, size_choice + (" HDR" if hdr else ""), notes, speed)  # HDR keeps its own finished file
     room = done.get(key, "") if whole else None  # None: the things go back over the clip as it is
     if whole and not os.path.isfile(room):
-        switch_render_cells(notes)
+        switch_render_cells(notes, speed)
         own_job.clear()
         own_job.update(kind="room")
         try:
-            settings = room_settings(clip, info["n"], width, height)
+            settings = room_settings(clip, info["n"], width, height, speed)
             if hdr:  # Convert SDR to HDR (IC-LoRA) with 2 Phases: ltx_tiled hands it to hdr_two_phase (experimental)
                 settings.update(video_prompt_type="VG&", guidance_phases=2)
             room = run(settings, "The whole picture in HDR" if hdr else "The whole picture", 1)

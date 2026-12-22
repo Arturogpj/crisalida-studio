@@ -1,6 +1,6 @@
 {
   "tool": "refine",
-  "updated": "2026-12-19",
+  "updated": "2026-12-22",
   "intro": "Morpho adds real detail to a finished video. It renders the picture again square by square with the LTX Refine Details LoRA, and gives faces and objects you mark their own words, photo and box.",
   "start": [
     {
@@ -151,10 +151,10 @@
         },
         {
           "title": "The squares",
-          "text": "The thin lines show the squares: each one is a window of the render. Their number depends on the size of the video.",
+          "text": "The thin lines show the squares: each one is a part of the picture that can have its own words. Their number depends on the size of the video.",
           "when": "Understanding the grid lines over your picture before writing square words.",
           "steps": [
-            "The thin lines are the squares: each one is one window of the render, refined with its own words.",
+            "The thin lines are the squares: click one and write what is in it.",
             "How many squares there are depends on the size of your video (step 4, Size).",
             "Click a square in **Squares** mode to write what is in that part of the picture."
           ],
@@ -322,15 +322,28 @@
             "Pick **Full HD** (1920×1088) or **2K** (2048×1152) in step 4. Your video keeps its own shape at that pixel count.",
             "2K needs more memory and more time; Full HD is the faster default."
           ],
-          "ifNot": "Render runs out of memory at 2K? Drop to Full HD — quality tiles in one phase is Morpho's own render path either way."
+          "ifNot": "Render runs out of memory at 2K? Drop to Full HD and keep **Speed** on **Fast**."
+        },
+        {
+          "title": "Speed: Fast or Full",
+          "short": "Fast makes a half-size draft first and finishes it at full size. Full does every step at full size and took about three times as long in our test.",
+          "text": "**Fast** (the default) works in 2 Phases: 8 steps on a half-size draft, then the last 3 steps at full size, with about half the windows. **Full** is how Morpho worked before: all 8 steps at full size, with windows that overlap by half. Measured on 22 Dec 2026 on an RTX 4080 Super, with 128 frames of the same wide shot and a reference picture: Fast took 4 and a half to 5 and a half minutes at 2176 x 896, Full took 13 min 4 s at 2240 x 960. By eye they were about equally sharp. Those two test renders used the same settings but were not started from this page. A shot with words on its squares keeps all its windows in Fast too, so it takes longer than that.",
+          "when": "You want the result sooner, or you want every step done at full size.",
+          "steps": [
+            "In **04 Quality**, under Size, pick **Fast** or **Full (slower)**. Morpho remembers it, and it is saved with your project.",
+            "The finished picture of each speed is kept: going back to the other one does not render it again.",
+            "**Undo** and **History** take the choice back, like Size.",
+            "It is for the whole-picture refine. It is hidden where it changes nothing: Refine objects, HDR by LTX, and Only these steps."
+          ],
+          "ifNot": "The words of your squares don't show enough? Pick **Full**: in Fast they only guide the last steps, at full size. No Speed in step 04? WanGP is still running an older Helicon: update the plugin and restart WanGP."
         },
         {
           "title": "WanGP's own form",
-          "text": "**Tiles**, **Phase 1 draft** and **Face reference** are the settings of the LTX Tiled Refine box in WanGP's main form. They apply to renders you start there. Morpho's own renders always use quality tiles in one phase.",
+          "text": "**Tiles**, **Phase 1 draft** and **Face reference** are the settings of the LTX Tiled Refine box in WanGP's main form. They apply to renders you start there. Morpho's own renders follow **Speed** instead.",
           "when": "You see Tiles/Phase 1/Face reference settings and wonder if Morpho uses them.",
           "steps": [
             "Those three are the settings of the LTX Tiled Refine box in WanGP's **main form** — they apply to renders you start there.",
-            "Morpho's own renders always use quality tiles in one phase and ignore them, deliberately, so page renders are predictable."
+            "Morpho's own renders choose their tiles and phases from **Speed** and never use the face reference. One of the three counts for both: **Phase 1 draft** is also used by Morpho's Fast renders."
           ]
         },
         {
@@ -615,7 +628,7 @@
         "items": [
           {
             "cmd": "crisalida refine status",
-            "text": "What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running."
+            "text": "What is open: the video, the shot and frame on screen, what to do, size, speed, and whether a render is running."
           },
           {
             "cmd": "crisalida refine videos [--last N]",
@@ -699,7 +712,7 @@
           },
           {
             "cmd": "crisalida refine settings",
-            "text": "Size, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference)."
+            "text": "Size, speed, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference)."
           },
           {
             "cmd": "crisalida refine job [id]",
@@ -748,6 +761,10 @@
           {
             "cmd": "crisalida refine size <fullhd|2k>",
             "text": "Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size."
+          },
+          {
+            "cmd": "crisalida refine speed <fast|full>",
+            "text": "Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by Refine objects, HDR by LTX or finish steps only."
           },
           {
             "cmd": "crisalida refine how <one|apart>",

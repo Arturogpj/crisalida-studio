@@ -484,10 +484,10 @@ def layout(clip: str, mode: str = "upscale", frame: int = 0, size: str = "fullhd
     """The squares (the render's windows) and every thing's box on one frame, as shares of the picture (0..1)."""
     from .area_refine import area_box, clip_info
     from .tile_cells import frame_layout
-    from .tile_prompts_ui import TILES_MODE, render_size, thing_centre
+    from .tile_prompts_ui import TILES_MODE, made_size, thing_centre
     clip, _, notes = _clip_notes(clip, mode)
     info = clip_info(clip)
-    width, height = render_size(info["w"], info["h"], _size(size))
+    width, height = made_size(info["w"], info["h"], _size(size))
     windows = frame_layout(width, height, TILES_MODE)
     same = windows["cols"] == notes["cols"] and windows["rows"] == notes["rows"]
     even = lambda count: [(index / count, (index + 1) / count) for index in range(count)]
@@ -526,7 +526,8 @@ def _settings_out():
     ve = clean_ve(config.get("ve") if isinstance(config.get("ve"), dict) else None)
     if ve["nr_mask"] and not os.path.isfile(ve["nr_mask"]):
         ve["nr_mask"] = ""
-    return {"tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
+    from .runner import saved_speed
+    return {"speed": saved_speed(), "tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
             "reference": reference if reference and os.path.isfile(reference) else None, "ve": ve}
 
 
@@ -539,8 +540,12 @@ def get_settings():
 @router.put("/settings")
 @plain
 def put_settings(body: dict = Body(...)):
-    """{"tiles": quality|balanced|fast, "phase1": fast|tiled}. Read by every LTX Refine Details render that starts after."""
-    tiles, phase1 = body.get("tiles"), body.get("phase1")
+    """{"speed": fast|full} is for Morpho's own renders. {"tiles": quality|balanced|fast, "phase1": fast|tiled} are read by
+    every LTX Refine Details render that starts after (phase1 by Morpho's fast renders too)."""
+    from .runner import SPEEDS
+    tiles, phase1, speed = body.get("tiles"), body.get("phase1"), body.get("speed")
+    if speed is not None and speed not in SPEEDS:
+        raise ValueError("Speed must be fast or full.")
     if tiles is not None and tiles not in ("quality", "balanced", "fast"):
         raise ValueError("Tiles must be quality, balanced or fast.")
     if phase1 is not None and phase1 not in ("fast", "tiled"):
@@ -557,6 +562,8 @@ def put_settings(body: dict = Body(...)):
             cleaned["nr_mask"] = _photo_ok(cleaned["nr_mask"])   # kept by Morpho, checked like a thing's photo
 
     def change(config):
+        if speed is not None:
+            config["speed"] = speed
         if tiles is not None:
             config["tiles"] = tiles
         if phase1 is not None:
@@ -632,10 +639,10 @@ def ve_download(body: dict = Body(default={})):
 @router.post("/render")
 @plain
 def render(body: dict = Body(...)):
-    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "ve": {...}} -> the job."""
+    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "speed": fast|full (left out: the saved one), "ve": {...}} -> the job."""
     from .runner import start
     return start(_file(body.get("source")), body.get("mode") or "upscale", body.get("size") or "fullhd",
-                 body.get("how") or "one", ve=body.get("ve"))
+                 body.get("how") or "one", ve=body.get("ve"), speed=body.get("speed"))
 
 
 @router.get("/job")

@@ -14,7 +14,7 @@ from __future__ import annotations
 from ..hub import paths
 
 OLD_PLUGIN_ID = "wan2gp-ltx-tiled-refine"
-VERSION = "1.9.0"   # the engine is LTX Tiled Refine 1.7.2; 1.8.0 = Morpho's page; 1.9.0 = the finish steps (DLSS, Fast HDR, Neural DLSS)
+VERSION = "1.10.0"   # the engine is LTX Tiled Refine 1.7.2; 1.8.0 = Morpho's page; 1.9.0 = the finish steps (DLSS, Fast HDR, Neural DLSS); 1.10.0 = Speed (Fast in 2 Phases, or Full)
 
 _state = {"started": False, "patched": False, "old_on": False, "error": None}
 

@@ -31,7 +31,7 @@
   ve-download [--agree]
       Show whether this PC can run each finish step. With --agree it starts the one-time download of NVIDIA's own files (DLSS about 60 MB from NVIDIA's DLSS kit, TrueHDR about 870 MB from NVIDIA's package server) into Morpho's folder on this computer, the same as the Download button in step 04. Nothing downloads without --agree. Neural DLSS needs no download: it comes with NVIDIA's driver.
   status
-      What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running.
+      What is open: the video, the shot and frame on screen, what to do, size, speed, and whether a render is running.
   videos [--last N]
       Videos Morpho can use (recent WanGP renders and the ones you added), newest first, numbered for open <n>.
   shots
@@ -41,7 +41,7 @@
   known
       Things described before (in any video), by name: use one again with: thing <id> use <name>.
   settings
-      Size, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference).
+      Size, speed, what you get, and the LTX Tiled Refine settings shared with WanGP's form (tiles, phase 1, face reference).
   job [id]
       The render that is running, or the last one: how far it is and where the result is.
   results
@@ -66,6 +66,8 @@
       What to do (step 2): upscale = Upscale and enhance, objects = Refine objects, hdr = Convert to HDR (experimental). Each keeps its own notes.
   size <fullhd|2k>
       Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size.
+  speed <fast|full>
+      Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by Refine objects, HDR by LTX or finish steps only.
   how <one|apart>
       What you get with several shots: one = One whole video, apart = Each shot its own file.
   square <n> [words…]

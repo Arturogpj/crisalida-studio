@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 const MODE_NAMES = { upscale: 'Upscale and enhance', objects: 'Refine objects', hdr: 'Convert to HDR' };
 const SIZE_NAMES = { fullhd: 'Full HD (1920 x 1088)', '2k': '2K (2048 x 1152)' };
+const SPEED_NAMES = { fast: 'Fast', full: 'Full (slower)' };
 const HOW_NAMES = { one: 'One whole video', apart: 'Each shot its own file' };
 
 const VE_DEFAULT = {
@@ -24,7 +25,7 @@ const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, '
 const state = {
   brand: null, status: null, settings: null, preview: false, ve: { ...VE_DEFAULT }, veStatus: null,
   source: null, shot: 0, clip: null, frames: 1, clipInfo: null, frame: 0,
-  mode: 'upscale', size: 'fullhd', how: 'one',
+  mode: 'upscale', size: 'fullhd', speed: 'fast', how: 'one',
   notes: null, layout: null, sel: null, pick: 'things', showSquares: true,
   step: 1, job: null, result: null, results: [], videos: [], known: [],
   project: { name: '', modified: null }, dirty: false, view: 'picture',
@@ -58,6 +59,17 @@ const veOf = () => (state.ve = { ...VE_DEFAULT, ...(state.ve || {}) });
 const ltxHdr = () => state.mode === 'hdr' && veOf().hdr_engine !== 'fast';
 const fastHdrOn = () => (state.mode === 'hdr' ? veOf().hdr_engine === 'fast' : !!veOf().fast_hdr);
 const dlssFinal = (w, h) => { const f = DLSS_FACTORS[veOf().dlss_mode] || 1; return [Math.round(w * f) & ~1, Math.round(h * f) & ~1]; };
+const skippingRefine = () => { const ve = veOf(); return !!ve.fast_finish && (ve.neural || ve.dlss || fastHdrOn()) && !ltxHdr(); };
+// Speed is for the whole-picture refine. An older Helicon still running in WanGP has no `speed` and always renders the full way.
+const hasSpeed = () => !!state.settings?.speed;
+const speedCounts = () => hasSpeed() && state.mode !== 'objects' && !ltxHdr() && !skippingRefine();
+const speedOut = () => (hasSpeed() ? { speed: state.speed } : {});
+async function saveSpeed() {
+  if (!hasSpeed()) return null;
+  const s = await attempt(() => put('settings', { speed: state.speed }));
+  if (s) state.settings = s;
+  return s;
+}
 async function saveVe() {
   const s = await attempt(() => put('settings', { ve: veOf() }));
   if (s) state.settings = s;
@@ -89,7 +101,7 @@ const HISTORY_MAX = 50;
 let historyStack = [], lastHistoryClip = null;       // [{label, snap}] oldest first; current point = historyIndex
 let historyIndex = -1, historyTimer = 0, restoringHistory = false;
 const snapNow = () => JSON.stringify({
-  clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, how: state.how, ve: veOf(),
+  clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, ...speedOut(), how: state.how, ve: veOf(),
   ticked: state.source?.shots?.map((s) => !!s.ticked) || null,
 });
 function inferLabel(prev, cur) {
@@ -97,6 +109,7 @@ function inferLabel(prev, cur) {
   if (JSON.stringify(a.ve) !== JSON.stringify(b.ve)) return 'Changed the finish steps';
   if (a.mode !== b.mode) return `Changed to ${MODE_NAMES[b.mode] || b.mode}`;
   if (a.size !== b.size) return `Changed size to ${SIZE_NAMES[b.size] || b.size}`;
+  if (a.speed && a.speed !== b.speed) return `Changed speed to ${SPEED_NAMES[b.speed] || b.speed}`;
   if (a.how !== b.how) return `Changed to ${HOW_NAMES[b.how] || b.how}`;
   if (JSON.stringify(a.ticked) !== JSON.stringify(b.ticked)) return 'Changed which shots are ticked';
   const ta = a.notes?.things || [], tb = b.notes?.things || [];
@@ -139,6 +152,7 @@ function applySnap(snap) {
   restoringHistory = true;
   try {
     state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how; state.ve = { ...VE_DEFAULT, ...(s.ve || {}) };
+    if (s.speed in SPEED_NAMES && s.speed !== state.speed) { state.speed = s.speed; saveSpeed(); }
     saveVe();
     if (Array.isArray(s.ticked) && state.source) s.ticked.forEach((t, i) => { if (state.source.shots[i]) state.source.shots[i].ticked = t; });
     if (!selectedThing() && state.sel?.kind === 'thing') state.sel = null;
@@ -278,7 +292,7 @@ function renderSums() {
   const squares = state.mode === 'objects' ? 0 : Object.values(state.notes?.squares || {}).filter((t) => t.trim()).length;
   $('sum3').textContent = state.notes ? [things && `${things} thing${things > 1 ? 's' : ''}`, squares && `${squares} square${squares > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'nothing yet' : '';
   const ve = veOf();
-  $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')),
+  $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')), speedCounts() && SPEED_NAMES[state.speed],
     ve.neural && 'Neural DLSS', ve.dlss && 'DLSS bigger', fastHdrOn() && 'Fast HDR', ve.fast_finish && 'only these'].filter(Boolean).join(' · ');
   const job = state.job;
   $('sum5').textContent = job && ['queued', 'running'].includes(job.state) ? `${Math.round((job.progress || 0) * 100)}%` : job?.state === 'done' ? 'done' : '';
@@ -844,15 +858,20 @@ function renderQuality() {
     : `<div class="seg" role="radiogroup" aria-label="Size" id="sizeSeg">${Object.entries(SIZE_NAMES).map(([key, name]) =>
       `<button type="button" role="radio" data-size="${key}" aria-checked="${state.size === key}">${name.split(' (')[0]}</button>`).join('')}</div>` +
       `<p class="p small" style="margin-top:14px">Full HD is 1920 x 1088 and 2K is 2048 x 1152 for a 16:9 video. Any other video keeps its shape, with the same number of pixels.${render ? ` This shot renders at <span class="mono">${render.w} x ${render.h}</span>.` : ''} 2K needs more memory and more time.</p>`;
-  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + veGroupHtml() +
+  const speedPart = !speedCounts() ? '' : '<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Speed</span></div>' +
+    `<div class="seg" role="radiogroup" aria-label="Speed" id="speedSeg">${Object.entries(SPEED_NAMES).map(([key, name]) =>
+      `<button type="button" role="radio" id="speed-${key}" data-speed="${key}" aria-checked="${state.speed === key}">${name}</button>`).join('')}</div>` +
+    '<p class="p small" style="margin-top:14px">Fast makes a half-size draft first and finishes it at full size; Full does every step at full size and took about three times as long in our test.</p></div>';
+  const ownWay = hasSpeed() ? 'Morpho\'s own renders follow Speed above and never use the face reference.' : 'Morpho\'s own renders always use quality tiles, one phase and no face reference.';
+  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + speedPart + veGroupHtml() +
     `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">WanGP's own form</span></div>` +
-    '<p class="p small">The LTX Tiled Refine settings of WanGP\'s main form, kept here too. They apply to Refine Details renders you start from WanGP\'s form. Morpho\'s own renders always use quality tiles, one phase and no face reference, as before.</p>' +
+    `<p class="p small">The LTX Tiled Refine settings of WanGP's main form, kept here too. They apply to Refine Details renders you start from WanGP's form. ${ownWay}</p>` +
     `<label class="field"><span class="cr-cap">Tiles</span><select id="qTiles">${[['quality', 'Quality (slowest)'], ['balanced', 'Balanced'], ['fast', 'Fast']].map(([v, n]) =>
       `<option value="${v}" ${s.tiles === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` +
     '<p class="hint-s">More tiles = cleaner joins, slower. Used at 1080p and above.</p>' +
     `<label class="field"><span class="cr-cap">Phase 1 draft</span><select id="qPhase1">${[['fast', 'One window (faster)'], ['tiled', 'Tiled (slower)']].map(([v, n]) =>
       `<option value="${v}" ${s.phase1 === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` +
-    '<p class="hint-s">Only with 2 Phases. The final pass is always tiled.</p>' +
+    '<p class="hint-s">Only with 2 Phases. The final pass is always tiled.' + (hasSpeed() ? ' Morpho\'s Fast renders use this one too.' : '') + '</p>' +
     `<div class="field"><span class="cr-cap">Face reference</span><div class="face"><div class="ph" style="${s.reference ? `background-image:url('${fileUrl(s.reference)}')` : ''}">${s.reference ? '' : 'None'}</div>` +
     `<div class="acts" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start"><label class="tb" tabindex="0" id="qRefPick">${s.reference ? 'Change it' : 'Choose a picture'}<input type="file" id="qRef" accept="image/*" hidden></label>` +
     (s.reference ? '<button class="tb" type="button" id="qRefOff">Remove it</button>' : '') + '</div></div></div>' +
@@ -863,6 +882,10 @@ function renderQuality() {
   $('sizeSeg')?.addEventListener('click', (event) => {
     const b = event.target.closest('[data-size]');
     if (b) setSize(b.dataset.size);
+  });
+  $('speedSeg')?.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-speed]');
+    if (b && b.dataset.speed !== state.speed) setSpeed(b.dataset.speed);
   });
   $('qTiles').addEventListener('change', (e) => saveSettings({ tiles: e.target.value }));
   $('qPhase1').addEventListener('change', (e) => saveSettings({ phase1: e.target.value }));
@@ -883,6 +906,11 @@ async function setSize(size) {
   await loadLayout();
   stage.drawOverlay();
   renderQuality(); renderRender(); renderSums(); markDirty();
+}
+async function setSpeed(speed) {
+  state.speed = speed;
+  renderQuality(); renderRender(); renderSums(); markDirty();
+  await saveSpeed();
 }
 async function setReference(file) {
   const s2 = await attempt(() => post('settings/reference', file, { name: file.name }));
@@ -906,10 +934,11 @@ function renderRender() {
   const ticked = src ? src.shots.filter((s) => s.ticked).length : 0;
   const things = state.notes ? state.notes.things.length : 0;
   const squares = state.notes ? Object.values(state.notes.squares).filter((t) => t.trim()).length : 0;
-  const ve = veOf(), ltx = ltxHdr(), skipping = ve.fast_finish && (ve.neural || ve.dlss || fastHdrOn()) && !ltx;
+  const ve = veOf(), ltx = ltxHdr(), skipping = skippingRefine();
   const what = skipping ? 'Fast finish only (no LTX refine)' : MODE_NAMES[state.mode] + (state.mode === 'hdr' && ltx ? ' by LTX (experimental)' : state.mode === 'hdr' ? ' by Fast (NVIDIA)' : '');
   const rows = [['What', what]];
   if (state.mode !== 'objects' && !skipping) rows.push(['Size', state.layout?.render ? `${state.layout.render.w} x ${state.layout.render.h}` : SIZE_NAMES[state.size]]);
+  if (speedCounts()) rows.push(['Speed', SPEED_NAMES[state.speed]]);
   if (ve.dlss && state.layout?.render) { const fin = dlssFinal(state.layout.render.w, state.layout.render.h); rows.push(['Final size', `${fin[0]} x ${fin[1]}`]); }
   if (src && src.shots.length > 1 && !ltx) rows.push(['Shots', `${ticked} of ${src.shots.length} ticked`], ['You get', HOW_NAMES[state.how]]);
   if (!ltx && !skipping) rows.push(['Things in this shot', String(things)]);
@@ -919,13 +948,19 @@ function renderRender() {
   if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
   if (fastHdrOn()) rows.push(['Fast HDR', `contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits, HDR10`]);
   const wholePicture = state.mode === 'objects' && (ve.neural || ve.dlss || fastHdrOn());
+  // Measured on 22 Dec 2026 (RTX 4080 Super, 128 frames of a wide video, with a reference picture). Nothing else is promised.
+  const time = !hasSpeed() ? 'About 3 minutes for the picture of a 2 second shot'
+    : state.speed === 'full' ? 'On an RTX 4080 Super, 128 frames took about 13 minutes at 2240 x 960'
+      : 'On an RTX 4080 Super, 128 frames took 4 and a half to 5 and a half minutes at 2176 x 896';
+  const slowSquares = speedCounts() && state.speed === 'fast' && squares
+    ? ' Your squares have words, so this shot keeps all its windows and takes longer.' : '';
   const hint = (state.mode === 'objects'
     ? 'Only your boxed things are refined; the rest of your video stays exactly as it is, at its own size and with its sound. About a minute per thing for a 2 second shot. Pressing again only redoes what you changed.'
     : ltx
       ? 'Experimental: the whole video is refined and converted to HDR10 in 2 Phases. It has not been tested from this page yet and needs much more time and memory than a normal render.' + ((ve.neural || ve.dlss) ? ' Neural DLSS and Bigger with DLSS run first on the normal-colour clip; LTX HDR runs last on that result.' : '')
       : skipping
         ? 'Fast finish only: the LTX refine is skipped, and the ticked steps run on your clip as it is (ticked shots only, in the way you chose above).'
-        : 'It picks the model and all the settings, and keeps your video\'s sound. About 3 minutes for the picture of a 2 second shot, plus about a minute per thing. Pressing again only redoes what you changed.')
+        : `It picks the model and all the settings, and keeps your video's sound. ${time}, plus about a minute per thing.${slowSquares} Pressing again only redoes what you changed.`)
     + (wholePicture ? ' The ticked finish steps change the whole picture, not only the things.' : '');
   let html = src ? `<ul class="summary">${rows.map(([k, v]) => `<li>${k}<b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="p">Put your video in step 1 first.</p>';
   html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${MODE_NAMES[state.mode]}</button>` +
@@ -969,7 +1004,7 @@ async function startRender() {
     return;
   }
   await saving;
-  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ve: veOf() }));
+  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf() }));
   if (!data) return null;
   state.job = data;
   openStep(5);
@@ -1096,6 +1131,7 @@ async function openProjectText(text, fileName, fromFolder) {
   state.mode = project.mode in MODE_NAMES ? project.mode : 'upscale';
   state.size = project.size in SIZE_NAMES ? project.size : 'fullhd';
   state.how = project.how in HOW_NAMES ? project.how : 'one';
+  if (project.speed in SPEED_NAMES && hasSpeed()) { state.speed = project.speed; saveSpeed(); }   // a project from before Speed keeps the one set now
   state.ve = { ...VE_DEFAULT, ...(project.ve || {}) };
   saveVe();
   setPick(state.mode === 'hdr' && state.ve.hdr_engine !== 'fast' ? 'squares' : 'things');
@@ -1122,7 +1158,7 @@ async function save(askName = false) {
   const data = await attempt(() => get('project', { source: state.source.source, mode: state.mode }));
   if (!data) return;
   const body = JSON.stringify({ morpho: 1, app: state.brand?.tools?.refine?.name || 'Morpho', saved: new Date().toISOString(), source: state.source.source,
-    mode: state.mode, size: state.size, how: state.how, ve: veOf(), shot: state.shot, frame: state.frame, project: data }, null, 1);
+    mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf(), shot: state.shot, frame: state.frame, project: data }, null, 1);
   const headers = state.project.modified ? { 'If-Unmodified-Since-Ms': String(state.project.modified) } : {};
   const name = state.project.name + ext();
   let done = await attempt(() => hubJSON('PUT', 'files/refine/' + encodeURIComponent(name), body, headers));
@@ -1152,7 +1188,7 @@ $('saveBtn').addEventListener('click', (event) => save(event.shiftKey));
 // ---------- remembered across restarts and new ports (the hub's kv, on disk) ----------
 const rememberLast = debounce(() => {
   if (!state.source) return;
-  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ve: veOf(), shot: state.shot,
+  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf(), shot: state.shot,
     frame: state.frame, project: state.project.name, pick: state.pick }).catch(() => {});
   try { localStorage.setItem('morpho-last', JSON.stringify({ source: state.source.source })); } catch (_) { /* cache only */ }
 }, 800);
@@ -1246,6 +1282,7 @@ async function boot() {
     pill.title = 'Connected to the studio on this computer. Click to reload.';
   }
   state.settings = settings;
+  if (settings?.speed in SPEED_NAMES) state.speed = settings.speed;
   if (settings?.ve) state.ve = { ...VE_DEFAULT, ...settings.ve };
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
@@ -1272,7 +1309,7 @@ boot();
 // ---------- the AI link: `crisalida refine <command>` runs here, through the same functions as the buttons ----------
 linkAgent({
   state, stage, toast, openStep, renderDescribe, renderSums, renderStrip, renderRender, renderQuality, commitNotes, markDirty,
-  loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
+  loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setSpeed, hasSpeed, speedCounts, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
   setView, showCompare, setProjectName, save, openProjectText,
   saving: () => saving, failures: () => failures, lastError: () => lastError,

@@ -7,6 +7,7 @@ import { thingCentre } from './geometry.js';
 
 const MODES = { upscale: 'Upscale and enhance', objects: 'Refine objects', hdr: 'Convert to HDR' };
 const SIZES = { fullhd: 'Full HD', '2k': '2K' };
+const SPEEDS = { fast: 'Fast', full: 'Full (slower)' };
 const HOWS = { one: 'One whole video', apart: 'Each shot its own file' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -354,24 +355,26 @@ export function linkAgent(app) {
     ];
   }
 
+  const speedNow = () => (app.hasSpeed() ? state.speed : 'full');   // an older Helicon in WanGP always renders the full way
+
   /* ── the commands ── */
   const commands = [
     /* reading */
     {
       usage: 'status',
-      text: 'What is open: the video, the shot and frame on screen, what to do, size, and whether a render is running.',
+      text: 'What is open: the video, the shot and frame on screen, what to do, size, speed, and whether a render is running.',
       run: async () => {
         const s = state.source;
         const data = {
           preview: state.preview, video: s ? { name: s.name, path: s.source } : null, shot: s ? state.shot + 1 : null, shots: s ? s.shots.length : 0,
-          frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, size: state.size, how: state.how,
+          frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, size: state.size, speed: speedNow(), how: state.how,
           project: state.project.name || null, unsaved: state.dirty, view: state.view, job: state.job, undo: undos.length, ve: veNow(),
         };
         const lines = [
           `Morpho${state.preview ? ' (preview: renders are simulated)' : ''}`,
           s ? `  Video    ${s.name}` : '  Video    none open (see: videos, open <n>, add --file <path>)',
           s ? `  On show  shot ${state.shot + 1} of ${s.shots.length}, frame ${state.frame} of ${state.frames - 1}` : '',
-          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
+          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${app.speedCounts() ? `, speed ${SPEEDS[state.speed]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
           `  Finish   Neural ${veNow().neural ? 'on' : 'off'} · DLSS ${veNow().dlss ? 'on' : 'off'} · ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}`}${veNow().fast_finish ? ' · Fast finish only' : ''} (see: finish)`,
           `  Project  ${state.project.name || 'not saved yet'}${state.dirty ? ' (changed since saved)' : ''}`,
           `  Render   ${live(state.job) ? `${state.job.state} ${pct(state.job)}: ${state.job.stage || ''}` : state.job ? `last one ${state.job.state}` : 'nothing running'}`,
@@ -439,12 +442,13 @@ export function linkAgent(app) {
     },
     {
       usage: 'settings',
-      text: 'Size, what you get, and the LTX Tiled Refine settings shared with WanGP\'s form (tiles, phase 1, face reference).',
+      text: 'Size, speed, what you get, and the LTX Tiled Refine settings shared with WanGP\'s form (tiles, phase 1, face reference).',
       run: async () => {
         const s = state.settings || {};
         return {
-          data: { mode: state.mode, size: state.size, how: state.how, tiles: s.tiles, phase1: s.phase1, reference: s.reference || null, render: state.layout?.render || null, ve: veNow() },
+          data: { mode: state.mode, size: state.size, speed: speedNow(), how: state.how, tiles: s.tiles, phase1: s.phase1, reference: s.reference || null, render: state.layout?.render || null, ve: veNow() },
           text: [`  Do         ${state.mode} (${MODES[state.mode]})`, `  Size       ${state.size} (${SIZES[state.size]})${state.layout?.render ? `, this shot renders at ${state.layout.render.w} x ${state.layout.render.h}` : ''}`,
+            `  Speed      ${app.hasSpeed() ? `${state.speed} (${SPEEDS[state.speed]})${app.speedCounts() ? '' : ', not used by what is set now'}` : 'full (the Helicon running in WanGP is older: restart WanGP to choose)'}`,
             `  You get    ${state.how} (${HOWS[state.how]})`, `  Tiles      ${s.tiles || '?'}   (WanGP's form)`, `  Phase 1    ${s.phase1 || '?'}   (WanGP's form)`,
             `  Face ref.  ${s.reference || 'none'}   (WanGP's form)`,
             `  Neural     ${veNow().neural ? 'on' : 'off'} style ${veNow().nr_style} intensity ${veNow().nr_intensity} passes ${veNow().nr_passes}   (see: finish)`,
@@ -658,6 +662,23 @@ export function linkAgent(app) {
         app.openStep(4, { keep: true });
         remember(`size ${s}`, async () => { await act(() => app.setSize(before)); return `Size back to ${SIZES[before]}.`; });
         return { data: { size: s, render: state.layout?.render || null }, text: `${SIZES[s]}${state.layout?.render ? `: this shot renders at ${state.layout.render.w} x ${state.layout.render.h}` : ''}${state.mode === 'objects' ? ' (Refine objects keeps its own size, so this only counts for the other modes)' : ''}.` };
+      },
+    },
+    {
+      usage: 'speed <fast|full>',
+      text: 'Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by Refine objects, HDR by LTX or finish steps only.',
+      run: async ({ args, need }) => {
+        need(1);
+        const s = String(args[0]).toLowerCase();
+        if (!SPEEDS[s]) throw new Error('The speed must be fast or full.');
+        if (!app.hasSpeed()) throw new Error('The Helicon running in WanGP is older and always renders the full way. Update the plugin and restart WanGP to choose the speed.');
+        const before = state.speed;
+        const unused = app.speedCounts() ? '' : ' (not used by what is set now: it counts for the whole-picture refine)';
+        if (s === before) return { data: { speed: s }, text: `Already ${SPEEDS[s]}${unused}.` };
+        await act(() => app.setSpeed(s));
+        app.openStep(4, { keep: true });
+        remember(`speed ${s}`, async () => { await act(() => app.setSpeed(before)); return `Speed back to ${SPEEDS[before]}.`; });
+        return { data: { speed: s }, text: `Speed: ${SPEEDS[s]}${unused}.` };
       },
     },
     {
