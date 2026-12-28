@@ -43,6 +43,7 @@
     <div class="viewbar">
       <div class="seg" role="tablist" aria-label="View">
         <button type="button" role="tab" id="viewPicture" aria-selected="true">Picture</button>
+        <button type="button" role="tab" id="viewSkin" aria-selected="false" hidden title="Real skin on this picture, before and after">Skin</button>
         <button type="button" role="tab" id="viewCompare" aria-selected="false" disabled title="Render first, then compare here">Compare</button>
       </div>
       <div class="seg" id="pickSeg" aria-label="Clicking the picture">
@@ -69,6 +70,7 @@
         <div class="overlay" id="overlay"></div>
       </div>
       <div class="cmp" id="cmp" hidden></div>
+      <div class="cmp" id="skinView" hidden></div>
       <div class="loading cr-cap" id="loading" hidden>Reading the video</div>
     </div>
 

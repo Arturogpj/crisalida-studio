@@ -1,4 +1,4 @@
-"""Morpho's three Visual Enhancer tools (Fast HDR, Neural DLSS, DLSS upscale), with our own code.
+"""Morpho's three Visual Enhancer tools (Fast HDR, Neural DLSS, DLSS upscale), with our own code, and the settings of the whole finish block (Real skin too: skin.py).
 
 Nothing NVIDIA is ever bundled in the plugin: NVIDIA's files live in Morpho's data folder (`ve/` next to
 the notes, outside the plugin) and are downloaded from NVIDIA's own sources only when the person presses
@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import store
+from . import skin, store
 
 VE_DIR = store.DATA / "ve"                      # ~/.crisalida/refine/ve — NVIDIA files live here, never in the plugin
 WORKER_NAME = "morpho-ngx-worker.exe"
@@ -51,6 +51,7 @@ DEFAULT_VE = {
     "nr_mask": "", "nr_flow": "high", "nr_depth": False, "nr_depth_res": "full",
     "dlss_mode": "Quality", "dlss_preset": "Default",
     "hdr_contrast": 100, "hdr_saturation": 100, "hdr_middle_gray": 50, "hdr_peak": 1000,
+    **skin.DEFAULTS,
 }
 
 
@@ -96,6 +97,7 @@ def clean_ve(raw, base=None):
     out["hdr_middle_gray"] = int(_num(out["hdr_middle_gray"], 10, 100, "Middle Gray"))
     peak = int(_num(out["hdr_peak"], 400, 2000, "Peak Luminance"))
     out["hdr_peak"] = int(round(peak / 50.0)) * 50
+    out.update(skin.clean(out))
     return out
 
 

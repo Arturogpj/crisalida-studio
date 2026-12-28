@@ -1,17 +1,17 @@
 // Morpho · before and after: one zoom, one position and one timeline for both, side by side or with a wipe.
-// Same behaviour as the old compare view (compare_view.py), drawn in the brand.
+// Same behaviour as the old compare view (compare_view.py), drawn in the brand. With still = { w, h } the two are pictures: no timeline, and show() swaps them.
 import { fileUrl } from './api.js';
 import { timecode, esc } from './geometry.js';
 
-export function initCompare(root, { before, after, spots = [], fps = 24 }) {
+export function initCompare(root, { before, after, spots = [], fps = 24, still = null, at = null, note = '' }) {
   root.innerHTML = `
     <div class="cmp-panes"></div>
-    <div class="cmp-bar">
+    <div class="cmp-bar">${still ? '<span class="cmp-say" data-ref="say"></span>' : `
       <button class="icon" type="button" data-do="play" aria-label="Play (Space)"><span class="tri"></span></button>
       <button class="tb" type="button" data-do="back" title="One frame back (Left)">Back</button>
       <button class="tb" type="button" data-do="next" title="One frame forward (Right)">Next</button>
       <span class="tc" data-ref="tc">00:00:00</span>
-      <div class="track"><input type="range" min="0" max="1000" step="1" value="0" aria-label="Time"></div>
+      <div class="track"><input type="range" min="0" max="1000" step="1" value="0" aria-label="Time"></div>`}
       <button class="tb" type="button" data-do="out" title="Zoom out (-)">Less</button>
       <span class="zoom" data-ref="zoom">x1.0</span>
       <button class="tb" type="button" data-do="in" title="Zoom in (+)">More</button>
@@ -23,17 +23,17 @@ export function initCompare(root, { before, after, spots = [], fps = 24 }) {
     </div>
     <div class="cmp-spots">${spots.length ? '<span class="cr-cap">Go to</span>' + spots.map((spot, i) =>
       `<button class="tb" type="button" data-spot="${i}">${esc(spot.name)}</button>`).join('') : ''}
-      <span class="cmp-note">Wheel to zoom on a spot, drag to move. Double-click for the whole picture.</span></div>`;
+      <span class="cmp-note">${note || 'Wheel to zoom on a spot, drag to move. Double-click for the whole picture.'}</span></div>`;
   const panesEl = root.querySelector('.cmp-panes');
   const slider = root.querySelector('input[type=range]');
   const tcEl = root.querySelector('[data-ref=tc]'), zoomEl = root.querySelector('[data-ref=zoom]');
   const playBtn = root.querySelector('[data-do=play]');
-  const vb = document.createElement('video'), va = document.createElement('video');
-  for (const v of [vb, va]) { v.muted = true; v.playsInline = true; v.preload = 'auto'; }
-  vb.src = fileUrl(before);
-  va.src = fileUrl(after);
+  const vb = document.createElement(still ? 'img' : 'video'), va = document.createElement(still ? 'img' : 'video');
+  for (const v of [vb, va]) { if (still) { v.alt = ''; v.draggable = false; } else { v.muted = true; v.playsInline = true; v.preload = 'auto'; } }
+  vb.src = still ? before : fileUrl(before);
+  va.src = still ? after : fileUrl(after);
   const view = { z: 1, x: 0, y: 0 };
-  let look = 'wipe', wipe = 0.5, playing = false, alive = true, ratio = 16 / 9, panes = [], size = { w: 0, h: 0 };
+  let look = 'wipe', wipe = 0.5, playing = false, alive = true, ratio = still ? still.w / still.h : 16 / 9, panes = [], size = { w: 0, h: 0 };
   const length = () => (isFinite(va.duration) && va.duration > 0 ? va.duration : 0);
 
   function build() {
@@ -172,12 +172,12 @@ export function initCompare(root, { before, after, spots = [], fps = 24 }) {
     }
     requestAnimationFrame(tick);
   }
-  va.addEventListener('loadedmetadata', () => {
+  if (!still) va.addEventListener('loadedmetadata', () => {
     if (va.videoWidth && va.videoHeight) ratio = va.videoWidth / va.videoHeight;
     fit();
     label();
   });
-  slider.addEventListener('input', () => { pause(); seek(slider.value / 1000 * length()); });
+  slider?.addEventListener('input', () => { pause(); seek(slider.value / 1000 * length()); });
   root.querySelector('.cmp-bar').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -203,6 +203,20 @@ export function initCompare(root, { before, after, spots = [], fps = 24 }) {
   });
 
   build();
+  if (at) { view.z = at.z; view.x = size.w * (.5 - at.x * at.z); view.y = size.h * (.5 - at.y * at.z); paint(); }   // start close by
+  if (still) {
+    return {
+      zoom(f) { zoomAt(size.w / 2, size.h / 2, f); },
+      fitWhole,
+      flip() { look = look === 'wipe' ? 'side' : 'wipe'; build(); },
+      say(text) { root.querySelector('[data-ref=say]').textContent = text; },
+      show(next) {   // the same place and zoom stay on screen, so one change after another can be judged
+        vb.src = next.before; va.src = next.after;
+        if (Math.abs(ratio - next.w / next.h) > .001) { ratio = next.w / next.h; fit(); }
+      },
+      destroy() { alive = false; ro.disconnect(); root.innerHTML = ''; },
+    };
+  }
   requestAnimationFrame(tick);
 
   return {

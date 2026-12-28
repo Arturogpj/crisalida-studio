@@ -19,6 +19,7 @@ const VE_DEFAULT = {
   nr_automask: false, nr_mask: '', nr_flow: 'high', nr_depth: false, nr_depth_res: 'full',
   dlss_mode: 'Quality', dlss_preset: 'Default',
   hdr_contrast: 100, hdr_saturation: 100, hdr_middle_gray: 50, hdr_peak: 1000,
+  skin: false, skin_who: 'woman-41', skin_strength: 1, skin_pores: 1, skin_seed: 0, skin_shine: 1, skin_own: {},
 };
 const DLSS_MODES = ['DLAA', 'Quality', 'Balanced', 'Performance', 'Ultra Performance'];
 const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, 'Ultra Performance': 3 };
@@ -57,12 +58,15 @@ const sleepFor = (ms) => new Promise((r) => setTimeout(r, ms));
 const selectedThing = () => (state.sel?.kind === 'thing' ? state.notes?.things.find((t) => t.id === state.sel.id) : null);
 const multiShot = () => (state.source?.shots.length || 0) > 1;
 
-// ---------- the three finish steps (Neural DLSS, Bigger with DLSS, Fast HDR) ----------
+// ---------- the finish steps (Neural DLSS, Bigger with DLSS, Real skin, Fast HDR) ----------
 const veOf = () => (state.ve = { ...VE_DEFAULT, ...(state.ve || {}) });
 const ltxHdr = () => state.mode === 'hdr' && veOf().hdr_engine !== 'fast';
 const fastHdrOn = () => (state.mode === 'hdr' ? veOf().hdr_engine === 'fast' : !!veOf().fast_hdr);
 const dlssFinal = (w, h) => { const f = DLSS_FACTORS[veOf().dlss_mode] || 1; return [Math.round(w * f) & ~1, Math.round(h * f) & ~1]; };
-const skippingRefine = () => { const ve = veOf(); return !!ve.fast_finish && (ve.neural || ve.dlss || fastHdrOn()) && !ltxHdr(); };
+const skippingRefine = () => { const ve = veOf(); return !!ve.fast_finish && (ve.neural || ve.dlss || skinOn() || fastHdrOn()) && !ltxHdr(); };
+// Real skin (an older Helicon in WanGP has no `skin` in its settings, and then the step is not shown).
+const hasSkin = () => state.settings?.ve?.skin !== undefined;
+const skinOn = () => hasSkin() && !!veOf().skin && !ltxHdr() && !state.source?.hdr;
 // Speed is for the whole-picture refine. An older Helicon still running in WanGP has no `speed` and always renders the full way.
 const hasSpeed = () => !!state.settings?.speed;
 const speedCounts = () => hasSpeed() && state.mode !== 'objects' && !ltxHdr() && !skippingRefine() && !taoOn();
@@ -148,6 +152,7 @@ function setVe(patch) {
   saveVe();
   renderQuality(); renderRender(); renderSums(); renderStrip();
   markDirty();
+  if (state.view === 'skin') askSkin();
 }
 
 function markDirty() {
@@ -245,6 +250,7 @@ function jumpHistory(index) {
   historyIndex = index;
   applySnap(historyStack[index].snap);
   markDirtyLight();
+  if (state.view === 'skin') askSkin();
 }
 function markDirtyLight() {   // undo/redo/jump: dirty, but do not record a new history step
   state.dirty = true;
@@ -264,7 +270,8 @@ $('statusPill')?.addEventListener('click', () => location.reload());
 
 // ---------- the stage ----------
 const stage = initStage(state, {
-  onFrame: () => { rememberLast(); renderThingHint(); },
+  onPlay: () => { if (state.view === 'skin') setView('picture'); },
+  onFrame: () => { rememberLast(); renderThingHint(); if (state.view === 'skin') askSkin(); },
   selectThing(id, { quiet } = {}) {
     state.sel = { kind: 'thing', id };
     stage.drawOverlay();
@@ -375,7 +382,7 @@ function renderSums() {
   if (taoOn()) { const n = state.taoNotes.photos.length; $('sum3').textContent = n ? `${n} photo${n > 1 ? 's' : ''}` : 'no photos yet'; }
   const ve = veOf();
   $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')), speedCounts() && SPEED_NAMES[state.speed], taoOn() && state.tao.faces && 'extra faces',
-    ve.neural && 'Neural DLSS', ve.dlss && 'DLSS bigger', fastHdrOn() && 'Fast HDR', ve.fast_finish && 'only these'].filter(Boolean).join(' · ');
+    ve.neural && 'Neural DLSS', ve.dlss && 'DLSS bigger', skinOn() && 'Real skin', fastHdrOn() && 'Fast HDR', ve.fast_finish && 'only these'].filter(Boolean).join(' · ');
   const job = state.job;
   $('sum5').textContent = job && ['queued', 'running'].includes(job.state) ? `${Math.round((job.progress || 0) * 100)}%` : job?.state === 'done' ? 'done' : '';
   document.querySelectorAll('#modeChoices [data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
@@ -457,10 +464,12 @@ async function openShot(index, { frame = null } = {}) {
   await loadLayout();
   document.body.classList.add('has-clip');
   $('empty').hidden = true;
-  $('pic').hidden = false;
+  $('pic').hidden = state.view === 'skin';
   $('scrub').hidden = false;
   $('strip').hidden = false;
   stage.setClip();
+  skinShown = null; skinFaceAt = null;
+  if (state.view === 'skin') { closeSkin(); refreshSkin(); }
   renderStrip();
   renderDescribe();
   renderQuality();
@@ -567,7 +576,7 @@ function renderEngine() {
   document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pick === state.engine)));
   document.querySelector('[data-pick="taomate"]').setAttribute('aria-disabled', String(cannot));
   $('taomateText').textContent = cannot ? state.taoInfo.why : 'For shots that move. It copies real detail from your photos onto the whole video. No boxes to draw.';
-  $('pickSeg').hidden = state.view === 'compare' || taoOn();
+  $('pickSeg').hidden = state.view !== 'picture' || taoOn();
 }
 $('modeChoices').addEventListener('keydown', (event) => {
   const order = ['upscale', 'objects', 'hdr'];
@@ -812,11 +821,12 @@ function veWhy() {
   const dl = 'Needs the one-time download below.';
   if (live && st.old) {
     const old = 'Needs the newest Helicon in WanGP: update it, then restart WanGP.';
-    return { neural: old, dlss: old, hdr: old };
+    return { neural: old, dlss: old, skin: old, hdr: old };
   }
   return {
     neural: live && !st.neural ? (st.why?.neural || 'NVIDIA’s driver does not offer Neural DLSS on this PC.') : '',
     dlss: live && !st.dlss ? (st.why?.dlss || dl) : '',
+    skin: ltxHdr() ? 'Not with HDR by LTX: it draws the whole picture again, so the skin would be lost. Pick Fast below.' : state.source?.hdr ? 'Real skin works on normal videos, and this one is HDR.' : '',
     hdr: state.source?.hdr ? 'This clip is already HDR.' : (live && !st.fast_hdr ? (st.why?.fast_hdr || dl) : ''),
   };
 }
@@ -824,30 +834,31 @@ function veWhy() {
 function veFlowHtml() {
   const ve = veOf(), ltx = ltxHdr(), why = veWhy();
   const neural = ve.neural && !why.neural, dlss = ve.dlss && !why.dlss, hdr = fastHdrOn() && !why.hdr;
-  const skip = !!ve.fast_finish && !ltx && (neural || dlss || hdr);
+  const skin = hasSkin() && ve.skin && !why.skin, skip = !!ve.fast_finish && !ltx && (neural || dlss || skin || hdr);
   const factor = DLSS_FACTORS[ve.dlss_mode] || 1;
   const steps = ltx
     ? [['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['LTX HDR', true]]
-    : [[state.mode === 'objects' ? 'Refine things' : taoOn() ? 'TaoMate' : 'LTX refine', !skip], ['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['Fast HDR', hdr]];
+    : [[state.mode === 'objects' ? 'Refine things' : taoOn() ? 'TaoMate' : 'LTX refine', !skip], ['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ...(hasSkin() ? [['Real skin', skin]] : []), ['Fast HDR', hdr]];
   return `<ol class="fin-flow" aria-label="What runs, in this order">${steps.map(([n, on]) => `<li class="${on ? 'on' : ''}"><span>${esc(n)}</span></li>`).join('')}</ol>`;
 }
+const drawersOpen = new Set();   // these were open already: they do not fade in again when a value changes
 function veGroupHtml() {
   const ve = veOf(), st = state.veStatus, live = !state.preview && st;
-  const { neural: whyNeural, dlss: whyDlss, hdr: whyHdr } = veWhy();
+  const { neural: whyNeural, dlss: whyDlss, skin: whySkin, hdr: whyHdr } = veWhy();
   const ltx = ltxHdr();
-  const any = (ve.neural && !whyNeural) || (ve.dlss && !whyDlss) || (fastHdrOn() && !whyHdr);
+  const any = (ve.neural && !whyNeural) || (ve.dlss && !whyDlss) || skinOn() || (fastHdrOn() && !whyHdr);
   // One finish step: the tick, its name, one line (what it does, or why it cannot run here), and its settings when ticked.
   const step = (id, name, text, on, why, drawer) => {
     const usable = on && !why;
     return `<div class="fin-step${usable ? ' is-on' : ''}${why ? ' is-off' : ''}">` +
       `<label class="fin-row"><input class="tick" type="checkbox" id="${id}" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}>` +
       `<span class="fin-name">${name}</span><span class="fin-text">${esc(why || text)}</span></label>` +
-      (usable && drawer ? `<div class="fin-drawer">${drawer()}</div>` : '') + '</div>';
+      (usable && drawer ? `<div class="fin-drawer${drawersOpen.has(id) ? ' stays' : ''}">${drawer()}</div>` : '') + '</div>';
   };
   const r = state.layout?.render;
   const fin = r ? dlssFinal(r.w, r.h) : null;
   let html = '<div class="group fin"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Finish</span></div>' +
-    '<p class="p small">NVIDIA’s finishing tools, run by Morpho on your video. Tick any of them, in any mix: they run in the order below.</p>' +
+    '<p class="p small">The last touches on your video. Tick any of them, in any mix: they run in the order below.</p>' +
     veFlowHtml() + '<div class="fin-steps">';
 
   html += step('veNeural', 'Neural DLSS', 'NVIDIA’s AI look pass: richer light, texture and skin, at the same size.', ve.neural, whyNeural, () =>
@@ -878,6 +889,8 @@ function veGroupHtml() {
     veSeg('veDlssPreset', 'Preset', [['Default', 'Default'], ['J', 'J'], ['K', 'K'], ['L', 'L'], ['M', 'M']], ve.dlss_preset) +
     '</div>' +
     '<p class="hint-s">DLAA keeps the size and only cleans the picture. Default lets NVIDIA pick the preset.</p>');
+
+  if (hasSkin()) html += step('veSkin', 'Real skin', 'The pores of a real, scanned person on the faces in your video. The face itself stays the same.', ve.skin, whySkin, skinHtml);
 
   const hdrDrawer = () => '<div class="fin-grid">' +
     veRange('veHdrContrast', 'Contrast', 0, 200, 1, ve.hdr_contrast) +
@@ -916,6 +929,112 @@ function veGroupHtml() {
   }
   return html + '</div>';
 }
+// ---- Real skin: the settings, and one still picture to choose on ----
+let skinPeople = [{ id: 'woman-41', name: 'Woman, 41' }, { id: 'man-50', name: 'Man, 50' }, { id: 'woman-60', name: 'Woman, 60' }];
+let skinView = null, skinShown = null, skinFaceAt = null, skinBusy = false, skinAgain = false, skinMore = false, skinWhy = '';
+const pctOf = (v) => `${Math.round(Number(v) * 100)}%`;
+const skinName = (id) => (id === 'none' ? 'No skin' : skinPeople.find((p) => p.id === id)?.name || id);
+const skinOwnHere = () => {   // the faces of THIS video that have their own skin (they are kept with the video's name and size)
+  const own = veOf().skin_own, name = (state.source?.source || '').split(/[\\/]/).pop();
+  return own?.list && name && String(own.of).startsWith(`${name}|`) ? own.list : [];
+};
+// the skin on the face that is shown: its own, or the one for every face
+function skinNow() {
+  const ve = veOf(), item = skinShown && skinShown.own >= 0 ? ve.skin_own?.list?.[skinShown.own] : null;
+  return item || { who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, seed: ve.skin_seed, shine: ve.skin_shine };
+}
+function skinHtml() {
+  const now = skinNow(), own = !!skinShown && skinShown.own >= 0, several = skinShown && (skinShown.faces.length > 1 || multiShot() || own);
+  const who = [...skinPeople.map((p) => [p.id, p.name]), ...(own ? [['none', 'No skin']] : [])];
+  return veSeg('veSkinWho', 'Whose skin', who, now.who) +
+    (now.who === 'none' ? '' : veRange('veSkinStrength', 'Strength', 0, 2, 0.05, now.strength, pctOf) + veRange('veSkinPores', 'Pore size', 0, 2, 0.05, now.pores ?? 1, pctOf)) +
+    (several ? veSeg('veSkinFor', 'This is for', [['all', 'Every face'], ['one', multiShot() ? 'Only this face, in this shot' : 'Only this face']], own ? 'one' : 'all') : '') +
+    (now.who === 'none' ? '' : `<details class="fin-more" id="veSkinMore" ${skinMore ? 'open' : ''}><summary class="tb">Seed and shine</summary>` +
+      `<div class="field"><span class="cr-cap">Seed</span><div class="seed"><input type="number" id="veSkinSeed" min="0" max="9999" step="1" value="${now.seed}" aria-label="Seed"><button class="tb" type="button" id="veSkinDice">Another one</button></div></div>` +
+      '<p class="hint-s">Every seed puts the pores in other places.</p>' +
+      `<div class="fin-grid">${veRange('veSkinShine', 'Shine', 0, 2, 0.05, now.shine, pctOf)}</div>` +
+      '<p class="hint-s">Above 100% the skin gets oily.</p>' +
+      `<p class="hint-s">Skin scans: <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100" target="_blank" rel="noopener">HSRD-100, Digital Reality Lab</a>, CC BY 4.0.</p></details>`);
+}
+function setSkin(patch) {   // who, strength, pores, seed, shine: for every face, or for the one that has its own
+  const ve = veOf(), own = skinShown && skinShown.own >= 0 ? skinShown.own : -1;
+  if (own >= 0 && ve.skin_own?.list?.[own]) setVe({ skin_own: { ...ve.skin_own, list: ve.skin_own.list.map((item, i) => (i === own ? { ...item, ...patch } : item)) } });
+  else setVe(Object.fromEntries(Object.entries(patch).map(([k, v]) => ['skin_' + k, v])));
+}
+function setSkinFor(which) {   // 'one' = only the face that is shown, 'all' = back to the skin for every face
+  const ve = veOf(), shown = skinShown;
+  if (!shown || (which === 'one') === (shown.own >= 0)) return false;
+  const list = ve.skin_own?.of === shown.of ? [...(ve.skin_own.list || [])] : [];
+  if (which === 'one') {
+    const f = shown.faces[shown.face];
+    shown.own = list.push({ ...skinNow(), frame: shown.at, first: shown.first, last: shown.last, x: f.x, y: f.y }) - 1;
+  } else { list.splice(shown.own, 1); shown.own = -1; }
+  setVe({ skin_own: list.length ? { of: shown.of, list } : {} });
+  return true;
+}
+function skinFace(i) {   // another face in the same picture
+  const f = skinShown?.faces[i];
+  if (!f) return;
+  skinFaceAt = { x: f.x, y: f.y };
+  refreshSkin();
+}
+function bindSkin() {
+  $('veSkin')?.addEventListener('change', (e) => { const on = e.target.checked; setVe({ skin: on }); if (on && state.clip) setView('skin'); });
+  $('veSkinWho')?.addEventListener('click', (event) => { const b = event.target.closest('[data-v]'); if (b && b.getAttribute('aria-checked') !== 'true') setSkin({ who: b.dataset.v }); });
+  $('veSkinFor')?.addEventListener('click', (event) => { const b = event.target.closest('[data-v]'); if (b) setSkinFor(b.dataset.v); });
+  $('veSkinMore')?.addEventListener('toggle', (e) => { skinMore = e.target.open; });
+  $('veSkinSeed')?.addEventListener('change', (e) => setSkin({ seed: Math.min(Math.max(Math.round(Number(e.target.value) || 0), 0), 9999) }));
+  $('veSkinDice')?.addEventListener('click', () => setSkin({ seed: 1 + Math.floor(Math.random() * 9999) }));
+  for (const [id, key] of [['veSkinStrength', 'strength'], ['veSkinPores', 'pores'], ['veSkinShine', 'shine']]) {
+    $(id)?.addEventListener('input', (e) => { $(id + 'Out').textContent = pctOf(e.target.value); });
+    $(id)?.addEventListener('change', (e) => setSkin({ [key]: Number(e.target.value) }));
+  }
+}
+function closeSkin() {
+  if (skinView) { skinView.destroy(); skinView = null; }
+  $('skinView').innerHTML = '';
+}
+function skinNote(text) {   // no picture to show: say why, in the place where it would be
+  closeSkin();
+  $('skinView').innerHTML = `<div class="cmp-panes"><p class="p">${esc(text)}</p></div>`;
+}
+// One question at a time; when something changed meanwhile, ask once more with the newest settings.
+async function refreshSkin() {
+  if (state.view !== 'skin') return;
+  if (!state.clip || !skinOn()) { setView('picture'); return; }
+  if (skinBusy) { skinAgain = true; return; }
+  skinBusy = true; skinAgain = false;
+  if (skinView) skinView.say('Laying the skin on…'); else skinNote('Looking for the face…');
+  const clip = state.clip, start = state.source.shots[state.shot]?.start || 0, r = state.layout?.render;
+  const wide = skippingRefine() || state.mode === 'objects' ? state.clipInfo.w : (r?.w || state.clipInfo.w);
+  const width = veOf().dlss ? dlssFinal(wide, wide)[0] : wide;
+  let answer = null, why = '';
+  try { answer = await post('skin/still', { clip, n: state.frame, ve: veOf(), face: skinFaceAt, width, source: state.source.source, start, frames: state.frames }); }
+  catch (error) { why = error.message; }
+  skinBusy = false;
+  if (state.view !== 'skin') return;
+  if (skinAgain || clip !== state.clip) { refreshSkin(); return; }
+  skinWhy = why;
+  if (!answer) { skinShown = null; skinNote(why); return; }
+  const pictures = { before: api(`skin/picture/${answer.id}/before`), after: api(`skin/picture/${answer.id}/after`), w: answer.w, h: answer.h };
+  const same = skinView && skinShown && skinShown.faces.length === answer.faces.length && skinShown.face === answer.face;
+  const redraw = !skinShown || skinShown.own !== answer.own || skinShown.faces.length !== answer.faces.length;
+  skinShown = answer;
+  if (same) skinView.show(pictures);
+  else {
+    closeSkin();
+    skinView = initCompare($('skinView'), { ...pictures, still: { w: answer.w, h: answer.h }, at: { z: 2, x: answer.x, y: answer.y } });
+    if (answer.faces.length > 1) {
+      const row = $('skinView').querySelector('.cmp-spots');
+      row.insertAdjacentHTML('afterbegin', '<span class="cr-cap">Face</span>' + answer.faces.map((f, i) => `<button class="tb" type="button" data-face="${i}" ${i === answer.face ? 'aria-current="true"' : ''}>${i + 1}</button>`).join(''));
+      row.querySelectorAll('[data-face]').forEach((b) => b.addEventListener('click', () => skinFace(Number(b.dataset.face))));
+    }
+  }
+  skinView.say(skippingRefine() ? '' : state.mode === 'objects' ? 'The render refines your things first, then it adds this skin.' : 'The render makes your video bigger first, then it adds this skin.');
+  if (redraw) renderQuality();
+}
+const askSkin = debounce(refreshSkin, 220);
+
 let vePollTimer = 0;
 function pollVeDownload() {
   clearTimeout(vePollTimer);
@@ -932,6 +1051,8 @@ function pollVeDownload() {
   vePollTimer = setTimeout(tick2, 1000);
 }
 function bindVeGroup() {
+  drawersOpen.clear();
+  document.querySelectorAll('.fin-step.is-on .fin-row .tick').forEach((el) => drawersOpen.add(el.id));
   const on = (id, fn) => $(id)?.addEventListener('change', (e) => fn(e.target));
   const seg = (id, fn) => $(id)?.addEventListener('click', (event) => {
     const b = event.target.closest('[data-v]');
@@ -939,6 +1060,7 @@ function bindVeGroup() {
   });
   on('veNeural', (el) => setVe({ neural: el.checked }));
   on('veDlss', (el) => setVe({ dlss: el.checked }));
+  bindSkin();
   on('veFastHdr', (el) => setVe({ fast_hdr: el.checked }));
   on('veFastFinish', (el) => setVe({ fast_finish: el.checked }));
   on('veNrAutomask', (el) => setVe({ nr_automask: el.checked }));
@@ -982,6 +1104,8 @@ function bindVeGroup() {
   });
 }
 function renderQuality() {
+  $('viewSkin').hidden = !skinOn() || !state.clip;
+  if (state.view === 'skin' && !skinOn()) setView('picture');
   const focused = document.activeElement?.id && $('quality')?.contains(document.activeElement) ? document.activeElement.id : '';
   const s = state.settings || { tiles: 'quality', phase1: 'fast', reference: null };
   const render = state.layout?.render;
@@ -1045,7 +1169,7 @@ function bindSize() {
 // Step 4 with TaoMate: one tick, and the rest one click away.
 function taoFacesHtml() {
   return '<div class="group"><label class="tao-tick"><input class="tick" type="checkbox" id="taoFaces" ' + (state.tao.faces ? 'checked' : '') + '>' +
-    '<span class="fin-name">Extra detail on faces</span><span class="fin-text">Morpho finds each face and follows it. It draws the face again, much bigger, with real skin, and puts it back. This takes longer.</span></label></div>';
+    '<span class="fin-name">Extra detail on faces</span><span class="fin-text">Morpho finds each face and follows it. It draws the face again, much bigger, with more detail in the skin, and puts it back. This takes longer.</span></label></div>';
 }
 let taoMoreOpen = false;
 function taoMoreHtml() {
@@ -1121,6 +1245,7 @@ function renderRender() {
   if (state.mode !== 'objects' && !skipping && !tao) rows.push(['Squares with words', String(squares)]);
   if (ve.neural) rows.push(['Neural DLSS', `style ${ve.nr_style}, intensity ${Number(ve.nr_intensity).toFixed(2)}, ${ve.nr_passes} pass${ve.nr_passes > 1 ? 'es' : ''}, tone ${Number(ve.nr_tone).toFixed(2)}, structure ${Number(ve.nr_structure).toFixed(2)}${ve.nr_automask && !ve.nr_mask ? `, skin ${Number(ve.nr_skin).toFixed(2)} + automatic mask` : ''}${ve.nr_mask ? ', your mask' : ''}, flow ${ve.nr_flow || 'high'}${ve.nr_depth ? `, depth ${ve.nr_depth_res}` : ''}`]);
   if (ve.dlss) rows.push(['Bigger with DLSS', `${ve.dlss_mode}, preset ${ve.dlss_preset}`]);
+  if (skinOn()) rows.push(['Real skin', `${skinName(ve.skin_who)}, strength ${Math.round(ve.skin_strength * 100)}%${(ve.skin_pores ?? 1) !== 1 ? `, pore size ${Math.round(ve.skin_pores * 100)}%` : ''}${skinOwnHere().length ? `, ${skinOwnHere().length} face${skinOwnHere().length > 1 ? 's' : ''} with another skin` : ''}`]);
   if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
   if (fastHdrOn()) rows.push(['Fast HDR', `contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits, HDR10`]);
   const wholePicture = state.mode === 'objects' && (ve.neural || ve.dlss || fastHdrOn());
@@ -1140,7 +1265,7 @@ function renderRender() {
         : `It picks the model and all the settings, and keeps your video's sound. ${time}, plus about a minute per thing.${slowSquares} Pressing again only redoes what you changed.`)
     + (wholePicture ? ' The ticked finish steps change the whole picture, not only the things.' : '');
   let html = src ? `<ul class="summary">${rows.map(([k, v]) => `<li>${k}<b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="p">Put your video in step 1 first.</p>';
-  html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${down ? 'Download and start' : MODE_NAMES[state.mode]}</button>` +
+  html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${down ? 'Download and start' : skipping ? 'Run the ticked steps' : MODE_NAMES[state.mode]}</button>` +
     '</div>' + (down ? `<p class="hint-s" style="margin:14px 0 0">${esc(down.words)} It happens once, in WanGP, and then the render starts by itself.</p>` : '');
   if (job) {
     const pctDone = Math.round((job.progress || 0) * 100);
@@ -1154,7 +1279,7 @@ function renderRender() {
   }
   // (the progress and Stop sit right under the button, so they are in view on a short window; the explanations come after)
   html += `<p class="hint-s" style="margin:14px 0 0">${hint}</p>`;
-  if (state.preview) html += '<p class="hint-s" style="margin:10px 0 0">Preview: WanGP is not running this page, so the render is only walked through and the result is your own video.</p>';
+  if (state.preview) html += `<p class="hint-s" style="margin:10px 0 0">Preview: WanGP is not running this page, so ${skinOn() ? 'only Real skin is really done, and any other step is just walked through' : 'the render is only walked through and the result is your own video'}.</p>`;
   const kept = state.results.slice(0, 6);
   if (kept.length) {
     html += '<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Recent results</span></div><ul class="results">' +
@@ -1256,14 +1381,17 @@ function lastResultFor(path) {
 let compare = null;
 function setView(view) {
   state.view = view;
-  const cmp = view === 'compare';
-  $('viewPicture').setAttribute('aria-selected', String(!cmp));
+  const cmp = view === 'compare', skin = view === 'skin';
+  $('viewPicture').setAttribute('aria-selected', String(!cmp && !skin));
+  $('viewSkin').setAttribute('aria-selected', String(skin));
   $('viewCompare').setAttribute('aria-selected', String(cmp));
   $('cmp').hidden = !cmp;
-  $('pic').hidden = cmp || !state.clip;
+  $('skinView').hidden = !skin;
+  $('pic').hidden = cmp || skin || !state.clip;
   $('scrub').hidden = cmp || !state.clip;
-  $('pickSeg').hidden = cmp || taoOn();
-  $('stageHint').hidden = cmp;
+  $('pickSeg').hidden = cmp || skin || taoOn();
+  $('stageHint').hidden = cmp || skin;
+  if (skin) { stage.pause(); refreshSkin(); } else closeSkin();
   if (!state.clip) $('empty').hidden = cmp;
   if (!cmp && compare) { compare.destroy(); compare = null; }
   if (!cmp) stage.layout();
@@ -1277,6 +1405,7 @@ function showCompare() {
   compare = initCompare($('cmp'), { before: state.result.before, after: state.result.file, spots: state.result.spots || [], fps: state.clipInfo?.fps || state.source?.info?.fps || 24 });
 }
 $('viewPicture').addEventListener('click', () => setView('picture'));
+$('viewSkin').addEventListener('click', () => setView('skin'));
 $('viewCompare').addEventListener('click', () => showCompare());
 
 // ---------- projects (.morpho files in the Refine projects folder) ----------
@@ -1424,6 +1553,13 @@ document.addEventListener('keydown', (event) => {
     else if (event.key === 'Escape') setView('picture');
     return;
   }
+  if (state.view === 'skin' && skinView) {
+    if (event.key === '+' || event.key === '=') { skinView.zoom(1.5); return; }
+    if (event.key === '-') { skinView.zoom(1 / 1.5); return; }
+    if (event.key === '0') { skinView.fitWhole(); return; }
+    if (event.key.toLowerCase() === 'w') { skinView.flip(); return; }
+    if (event.key === 'Escape') { setView('picture'); return; }
+  }
   if (!state.clip) return;
   if (event.key === ' ' && !onButton) { event.preventDefault(); stage.toggle(); }
   else if (event.key === 'ArrowLeft' && event.target.type !== 'range') { event.preventDefault(); stage.pause(); stage.setFrame(state.frame - (event.shiftKey ? 10 : 1)); }
@@ -1484,6 +1620,7 @@ async function boot() {
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
   renderQuality();
+  if (hasSkin()) get('skin/people').then((d) => { skinPeople = d.people; renderQuality(); }).catch(() => {});
   get('known').then((d) => { state.known = d.things || []; }).catch(() => {});
   loadVideos();
   loadResults();
@@ -1511,6 +1648,7 @@ linkAgent({
   loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setSpeed, hasSpeed, speedCounts, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
   hasTao, taoOn, setEngine, setTao, addTaoPhotos, removeTaoPhoto, commitTao, loadTaoInfo, taoSaving: () => taoSaving,
+  hasSkin, skinOn, skinOwnHere, skinPeople: () => skinPeople, setSkin, setSkinFor, skinFace, refreshSkin, skinShown: () => skinShown, skinBusy: () => skinBusy || skinAgain, skinWhy: () => skinWhy,
   setView, showCompare, setProjectName, save, openProjectText,
   saving: () => saving, failures: () => failures, lastError: () => lastError,
 });

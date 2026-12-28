@@ -379,7 +379,7 @@
         },
         {
           "title": "Extra detail on faces",
-          "short": "With TaoMate: Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back.",
+          "short": "With TaoMate: Morpho finds each face and follows it, draws it again much bigger with more detail in the skin, and puts it back.",
           "text": "A face is often small in the picture, so there is little room for skin. With this ticked, Morpho cuts out each face as it moves, draws it again much bigger, and lays it softly back in the same place. A photo of the face makes the biggest difference. In our test a 3 second clip took about 2 minutes without it and about 4 with it, on an RTX 4080 Super.",
           "when": "You use TaoMate and you see a face from close by.",
           "steps": [
@@ -432,7 +432,7 @@
             "Render in step 05. The summary shows every value before you press anything."
           ],
           "text": "Neural DLSS is NVIDIA's neural rendering pass (the one Visual Enhancer calls NR), driven by Morpho's own worker through NVIDIA's public NGX route in the graphics driver, with Visual Enhancer's settings: Style 0-2, Intensity 0-2 (NVIDIA takes up to 1; above 1 Morpho pushes the same change further), Passes 1-4 (it runs again on its own result), Local tone, Local structure, Skin structure with Automatic mask, and a control mask picture (red sets the intensity, green the tone, blue the structure; a grey picture sets all three; it turns Automatic mask off). Optical flow quality sets how carefully Morpho works out the motion it hands to NVIDIA. The depth guide comes from WanGP's Depth Anything model, the one Iris uses (off by default). Morpho never ships, copies or unlocks NVIDIA's Neural DLSS file: the tick lights up on a PC whose NVIDIA driver offers Neural DLSS.",
-          "ifNot": "The tick is grey and says the driver does not offer it yet? NVIDIA's driver on this PC does not include Neural DLSS. It lights up by itself once NVIDIA's driver brings it; the other two finish steps work meanwhile."
+          "ifNot": "The tick is grey and says the driver does not offer it yet? NVIDIA's driver on this PC does not include Neural DLSS. It lights up by itself once NVIDIA's driver brings it; the other finish steps work meanwhile."
         },
         {
           "title": "Bigger with DLSS",
@@ -445,6 +445,22 @@
             "Render. Step 05 shows the final size before you press anything."
           ],
           "text": "DLSS upscale is Morpho's own NGX worker driving NVIDIA's official DLSS file (310.9.16, from NVIDIA's DLSS kit, checked by its hash) on any NVIDIA RTX card. Morpho works out the motion between frames itself and hands it to DLSS, so detail builds up over the frames instead of smearing. DLAA keeps the size and only cleans the picture. Default lets NVIDIA pick the preset. The Size picker in step 04 still works: Morpho renders at that size, then DLSS makes it bigger."
+        },
+        {
+          "title": "Real skin",
+          "label": "Real skin",
+          "short": "The pores of a real, scanned person on the faces in your video. You try it on one picture first. The face itself stays the same.",
+          "when": "The faces in your clip look too smooth or like plastic, and you want pores and fine lines without changing who the person is.",
+          "steps": [
+            "In **04 Quality**, under **Finish**, tick **Real skin**. The **Skin** view opens over the picture: left of the line is before, right of it is after.",
+            "Pick **Whose skin**: a woman of 41, a man of 50 or a woman of 60. Then set the **Strength**, and the **Pore size**: from very fine, young skin to big, open pores. The picture changes about a second after you let go.",
+            "Move the bar under the picture to try another moment. Use the wheel to zoom in.",
+            "**Seed and shine** opens the rest. Each seed puts the pores in other places. Shine above 100% makes the skin oily.",
+            "Two people in the picture, or several shots? Press the number of the face, then choose **Only this face** and give it its own skin.",
+            "Render in step 05. To put it on a clip that is already finished, also tick **Only these steps**."
+          ],
+          "text": "Real skin is the last step before Fast HDR, so it goes on the finished, bigger picture. Morpho follows each face through the shot, works out where the light comes from, and lays a flat map of scanned skin on it: small bumps, dark pores, colour and shine. No AI draws anything, so the person stays the same person, and outside the faces nothing changes. Eyes, lips, brows and hair are left alone, and so is a hand or a cup that passes in front of the face. It needs no download and works on any computer: on the graphics card when it has room, else on the processor (3 seconds of Full HD video took about half a minute there). It works on faces that are fairly close; a face lower than about 90 pixels is skipped. It cannot run with HDR by LTX, which draws the whole picture again, or on a video that is already HDR. Today the three scans are of light-skinned people between 41 and 60. It has not been tried yet on full beards, on glasses, or on something that stays in front of the face for the whole shot. The skin comes from HSRD-100, 100 High-Quality 3D Human Scans by the Digital Reality Lab, used under the CC BY 4.0 licence.",
+          "ifNot": "It says that no face is big enough? Move to a moment where a face is closer. The skin is in the wrong place, or on something in front of the face? Choose **Only this face**, then **No skin**."
         },
         {
           "title": "Fast HDR and HDR by",
@@ -464,13 +480,13 @@
           "title": "Only these steps",
           "label": "Only these steps",
           "short": "Skip the LTX refine. The ticked finish steps run on your video as it is, like Visual Enhancer.",
-          "when": "You have a finished clip and only want Neural DLSS, DLSS upscale or Fast HDR, without an LTX re-render first.",
+          "when": "You have a finished clip and only want Neural DLSS, DLSS upscale, Real skin or Fast HDR, without an LTX re-render first.",
           "steps": [
             "In **04 Quality**, tick the finish steps you want. **Only these steps** appears under them: tick it.",
             "The line at the top of **Finish** dims LTX refine, so you see what will run.",
             "Render in step 05."
           ],
-          "text": "With Only these steps, Morpho skips the LTX refine and runs the ticked finish steps on the source clip: Neural DLSS and DLSS upscale per ticked shot, then the shots joined, then Fast HDR once on the joined file (or per shot file in each-shot mode). Mode, Size and Describe do not apply then."
+          "text": "With Only these steps, Morpho skips the LTX refine and runs the ticked finish steps on the source clip: Neural DLSS, DLSS upscale and Real skin per ticked shot, then the shots joined, then Fast HDR once on the joined file (or per shot file in each-shot mode). Mode, Size and Describe do not apply then."
         },
         {
           "title": "Downloading the NVIDIA files",
@@ -712,7 +728,7 @@
           },
           {
             "cmd": "crisalida refine finish",
-            "text": "The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one."
+            "text": "The finish steps: Neural DLSS, Bigger with DLSS, Real skin and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one."
           },
           {
             "cmd": "crisalida refine neural [on|off]",
@@ -753,6 +769,22 @@
           {
             "cmd": "crisalida refine dlss-preset <Default|J|K|L|M>",
             "text": "DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require."
+          },
+          {
+            "cmd": "crisalida refine skin [on|off]",
+            "text": "Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back."
+          },
+          {
+            "cmd": "crisalida refine skin-who <woman-41|man-50|woman-60|none>",
+            "text": "Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it."
+          },
+          {
+            "cmd": "crisalida refine skin-value <strength|pores|seed|shine> <number>",
+            "text": "One Real skin setting: strength, pores (their size) and shine 0-2 (1 = as scanned; pores 0 = very fine skin, 2 = big open pores; shine above 1 = oily skin), seed 0-9999 (every seed puts the pores in other places). It changes the face with its own skin when the Skin view shows one, else every face."
+          },
+          {
+            "cmd": "crisalida refine skin-face [n] [own|every]",
+            "text": "Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face."
           },
           {
             "cmd": "crisalida refine fast-hdr [on|off]",
@@ -848,7 +880,7 @@
           },
           {
             "cmd": "crisalida refine faces <on|off>",
-            "text": "Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back. Takes longer."
+            "text": "Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with more detail in the skin, and puts it back. Takes longer."
           },
           {
             "cmd": "crisalida refine taomate [model|lora|lora-strength|repaint|sentence] [value]",
@@ -891,8 +923,8 @@
             "text": "The face reference for WanGP's Refine Details renders (a grey frame with face crops). Undo puts the earlier one back while this page stays open."
           },
           {
-            "cmd": "crisalida refine view <picture|compare> [n]",
-            "text": "Show the picture, or compare before and after: the last result of this video, or result n from results."
+            "cmd": "crisalida refine view <picture|skin|compare> [n]",
+            "text": "Show the picture, Real skin on that picture (before and after), or compare before and after: the last result of this video, or result n from results."
           },
           {
             "cmd": "crisalida refine save [name] [--force]",

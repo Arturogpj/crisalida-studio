@@ -1,5 +1,5 @@
   finish
-      The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.
+      The finish steps: Neural DLSS, Bigger with DLSS, Real skin and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.
   neural [on|off]
       Neural DLSS tick: on or off. It runs through NVIDIA's graphics driver, so it can be ticked only where the driver offers it. No value shows its settings. Undo puts the old settings back.
   neural-style <0|1|2>
@@ -20,6 +20,14 @@
       DLSS upscale mode: DLAA (x1), Quality (x1.5), Balanced (x1.724), Performance (x2) or Ultra Performance (x3).
   dlss-preset <Default|J|K|L|M>
       DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require.
+  skin [on|off]
+      Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back.
+  skin-who <woman-41|man-50|woman-60|none>
+      Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.
+  skin-value <strength|pores|seed|shine> <number>
+      One Real skin setting: strength, pores (their size) and shine 0-2 (1 = as scanned; pores 0 = very fine skin, 2 = big open pores; shine above 1 = oily skin), seed 0-9999 (every seed puts the pores in other places). It changes the face with its own skin when the Skin view shows one, else every face.
+  skin-face [n] [own|every]
+      Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face.
   fast-hdr [on|off]
       Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. A gentle lift: only the brightest lights rise a little; for lights that really shine, use Convert to HDR with hdr-engine ltx. No value shows it. In Convert to HDR, use hdr-engine instead.
   hdr-engine <ltx|fast>
@@ -77,7 +85,7 @@
   photo-remove <n>
       Take TaoMate's photo n away. The picture file itself stays where it is.
   faces <on|off>
-      Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back. Takes longer.
+      Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with more detail in the skin, and puts it back. Takes longer.
   taomate [model|lora|lora-strength|repaint|sentence] [value]
       TaoMate's "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>.
   size <fullhd|2k>
@@ -98,8 +106,8 @@
       LTX Tiled Refine settings shared with WanGP's form: tiles quality|balanced|fast, phase1 fast|tiled. Undo puts the old value back.
   reference --file <picture> | --off
       The face reference for WanGP's Refine Details renders (a grey frame with face crops). Undo puts the earlier one back while this page stays open.
-  view <picture|compare> [n]
-      Show the picture, or compare before and after: the last result of this video, or result n from results.
+  view <picture|skin|compare> [n]
+      Show the picture, Real skin on that picture (before and after), or compare before and after: the last result of this video, or result n from results.
   save [name] [--force]
       Save the project (.morpho) in the Refine projects folder, under its name or a new one. Writes a file: undo does not take it back. --force saves over another project of that name.
   open-project <name>

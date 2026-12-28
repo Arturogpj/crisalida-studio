@@ -132,11 +132,14 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None,
     if not source or not os.path.isfile(source):
         raise RefineError("Put your video in step 1 first.")
     fake = not paths.INSIDE_WANGP
-    from .ve import clean_ve, missing_sentence
+    from . import skin
+    from .ve import clean_ve, is_hdr, missing_sentence
     ve = clean_ve(ve)
     missing = missing_sentence(ve, mode)
     if missing and not fake:
         raise RefineError(missing)
+    if _finish_ticks(ve, mode)["skin"] and is_hdr(source):
+        raise RefineError(skin.HDR_WORDS)
     if not fake and paths.old_plugin_enabled("refine", store.server_config):
         raise RefineError("The old LTX Tiled Refine plugin is still switched on in WanGP. Switch it off in WanGP's plugins, restart WanGP, then render here.")
     tao = None
@@ -163,7 +166,7 @@ def _check_taomate(source, ve, change, agree):
     why = taomate.why_not()
     if why:
         raise RefineError(why)
-    skipped = bool(ve.get("fast_finish")) and (ve.get("neural") or ve.get("dlss") or fast_hdr_on(ve, "upscale"))
+    skipped = bool(ve.get("fast_finish")) and (ve.get("neural") or ve.get("dlss") or ve.get("skin") or fast_hdr_on(ve, "upscale"))
     settings = taomate.clean(change, base=taomate.saved())
     listed = taomate.models()
     settings = taomate.resolved(settings, listed)
@@ -187,6 +190,8 @@ def _run(record):
             record.update(state="stopped", stage="Stopped", message=record.get("message") or "Stopped.")
         else:
             final, spots, before = out[:3]
+            if _finish_ticks(_ve_of(record), record["mode"])["skin"] and not record.get("_faces"):
+                record["message"] = (record.get("message") or "Done.") + " Real skin found no face that is big enough, so it changed nothing."
             files = out[3] if len(out) > 3 else [final]
             record.update(state="done", stage="Done", progress=1.0, files=files,
                           result={"file": final, "before": before, "spots": json.loads(spots) if isinstance(spots, str) else spots})
@@ -450,8 +455,9 @@ def _ve_of(record):
 def _finish_ticks(ve, mode):
     from .ve import fast_hdr_on
     fast = fast_hdr_on(ve, mode)
-    return {"neural": bool(ve.get("neural")), "dlss": bool(ve.get("dlss")), "fast_hdr": fast,
-            "any": bool(ve.get("neural") or ve.get("dlss") or fast)}
+    skin = bool(ve.get("skin")) and (mode != "hdr" or fast)   # LTX's own HDR draws the whole picture again after this, so the skin would be lost
+    return {"neural": bool(ve.get("neural")), "dlss": bool(ve.get("dlss")), "skin": skin, "fast_hdr": fast,
+            "any": bool(ve.get("neural") or ve.get("dlss") or skin or fast)}
 
 
 def _plain_stem(clip):
@@ -697,8 +703,11 @@ def _fast_hdr(record, clip, ve, prefix=""):
     return target
 
 
-def _finish_shot(record, clip, ve, prefix=""):
-    """Neural DLSS, then DLSS upscale, on one shot file (steps 2-3). -> file or None when stopped."""
+NO_FACE = "Real skin found no face that is big enough in this video, so nothing changed."
+
+
+def _finish_shot(record, clip, ve, prefix="", start=0):
+    """Neural DLSS, then DLSS upscale, then Real skin, on one shot file (steps 2-4). start = where the shot begins in the whole video. -> file or None when stopped."""
     current = clip
     if ve.get("neural"):
         current = _ngx(record, current, "neural", ve, prefix)
@@ -708,13 +717,16 @@ def _finish_shot(record, clip, ve, prefix=""):
         current = _ngx(record, current, "dlss", ve, prefix)
         if current is None:
             return None
+    if _finish_ticks(ve, record.get("mode"))["skin"]:
+        from . import skin
+        current = skin.lay(record, current, ve, prefix, start, record.get("source"))
     return current
 
 
 def refine(record, source, mode, size_choice, how):
     """-> (result file, spots JSON, the "before" file[, all files]) or None when stopped.
 
-    Order (the plan, section 1): LTX refine (or TaoMate) -> Neural DLSS -> DLSS upscale -> join -> Fast HDR.
+    Order (the plan, section 1): LTX refine (or TaoMate) -> Neural DLSS -> DLSS upscale -> Real skin -> join -> Fast HDR.
     With the LTX HDR engine, Neural DLSS and DLSS upscale run first on the normal-colour clip and
     LTX HDR runs last on that result (the owner's decision: every combination is allowed).
     "Fast finish only" skips the LTX refine: the ticked steps run on the source clip directly."""
@@ -729,7 +741,7 @@ def refine(record, source, mode, size_choice, how):
     whole, store_name = mode != "objects", store_for(mode)
     ltx_hdr = mode == "hdr" and ve.get("hdr_engine") == "ltx"
     fast_hdr = ticks["fast_hdr"] and not ltx_hdr
-    skip_refine = bool(ve.get("fast_finish")) and not ltx_hdr and (ticks["neural"] or ticks["dlss"] or fast_hdr)
+    skip_refine = bool(ve.get("fast_finish")) and not ltx_hdr and (ticks["neural"] or ticks["dlss"] or ticks["skin"] or fast_hdr)
     with_taomate = record.get("engine") == "taomate"
     if not source:
         raise RefineError("Put your video in step 1 first.")
@@ -799,6 +811,8 @@ def refine(record, source, mode, size_choice, how):
             if finished is None:
                 return stopped()
             final = finished
+        if final == source and not fast_hdr:
+            raise RefineError(NO_FACE)
         if fast_hdr:
             made = _fast_hdr(record, final, ve)
             if made is None:
@@ -810,12 +824,13 @@ def refine(record, source, mode, size_choice, how):
     if not ticked:
         raise RefineError("No shot is ticked. Tick the shots to do, under the shot pictures.")
     files = cut_shots(source, shots)
+    nothing = NO_FACE if skip_refine else "Nothing to refine yet: click a face or an object in at least one ticked shot first."
 
     def one_shot(index, shot_file):
         """-> (finished file, info, things) or None when stopped. Refine (unless fast-finish), then the finish steps."""
         prefix = f"Shot {index + 1} of {len(shots)}: "
         if skip_refine:
-            finished = _finish_shot(record, shot_file, ve, prefix)
+            finished = _finish_shot(record, shot_file, ve, prefix, shots[index][0])
             if finished is None:
                 return None
             return finished, clip_info(shot_file), []
@@ -824,8 +839,8 @@ def refine(record, source, mode, size_choice, how):
         if out is None:
             return None
         final, info, things = out
-        if final != shot_file or ticks["neural"] or ticks["dlss"]:
-            finished = _finish_shot(record, final, ve, prefix)
+        if final != shot_file or ticks["neural"] or ticks["dlss"] or ticks["skin"]:
+            finished = _finish_shot(record, final, ve, prefix, shots[index][0])
             if finished is None:
                 return None
             final = finished
@@ -853,7 +868,7 @@ def refine(record, source, mode, size_choice, how):
             saved.append(join_shots(source, [(final, end - start)], target, sound_from=start))
             shown = shown or (saved[-1], spots_for_compare(dict(info, n=end - start), things), shot_file)
         if not saved:
-            raise RefineError("Nothing to refine yet: click a face or an object in at least one ticked shot first.")
+            raise RefineError(nothing)
         print(f"{LOG} saved {len(saved)} shots apart -> {', '.join(os.path.basename(path) for path in saved)}")
         record["message"] = f"Done. {len(saved)} shot file{'s' if len(saved) > 1 else ''} saved in WanGP's outputs folder. The first one is shown."
         return shown + (saved,)
@@ -875,7 +890,7 @@ def refine(record, source, mode, size_choice, how):
             points = [[round((start + share * (end - start - 1)) / max(total - 1, 1), 4), x, y] for share, x, y in spot["points"]]
             spots.append({"name": f"Shot {index + 1}: {spot['name']}", "width": spot["width"], "points": points})
     if not changed:
-        raise RefineError("Nothing to refine yet: click a face or an object in at least one ticked shot first.")
+        raise RefineError(nothing)
     record["shot"] = None
     final = join_shots(source, pieces, os.path.join(folder, f"{time.strftime('%Y-%m-%d-%Hh%Mm%Ss')}_{stem}_refined.mp4"), joining, size_of=biggest)
     print(f"{LOG} joined {len(pieces)} shots ({changed} refined, {len(shots) - len(ticked)} left as they are) -> {final}")
@@ -895,7 +910,8 @@ FAKE_STEP_SECONDS = 2.4
 
 
 def _fake_refine(record, source, mode, size_choice, how):
-    """PREVIEW ONLY. Walks the same stages as refine() on a timer; the "result" is the source itself."""
+    """PREVIEW ONLY. Walks the same stages as refine() on a timer; the "result" is the source itself.
+    Real skin needs no WanGP, so it is really put on, here too: the result is your own video with the skin."""
     from .area_refine import clip_info
     from .shots import shot_path
     from .tile_prompts_ui import APART, clip_stamp, load_notes, spots_for_compare
@@ -903,10 +919,28 @@ def _fake_refine(record, source, mode, size_choice, how):
 
     ve = _ve_of(record)
     ticks = _finish_ticks(ve, mode)
+    if ticks["skin"]:
+        rest = dict(record["ve"], skin=False)
+        alone = ve["fast_finish"] and not _finish_ticks(rest, mode)["any"]
+        if not alone:   # the other steps are only walked through
+            record["ve"] = rest
+            try:
+                if _fake_refine(record, source, mode, size_choice, how) is None:
+                    return None
+            finally:
+                record["ve"] = ve
+            record["ve"] = dict(ve, neural=False, dlss=False, fast_hdr=False, fast_finish=True)
+        try:
+            out = refine(record, source, "upscale", size_choice, how)
+        finally:
+            record["ve"] = ve
+        if out is not None:
+            record["message"] = "Done. The skin is on your video." if alone else "Preview finished: your own video with Real skin. The other steps need WanGP."
+        return out
     whole, store_name = mode != "objects", store_for(mode)
     ltx_hdr = mode == "hdr" and ve.get("hdr_engine") == "ltx"
     fast_hdr = ticks["fast_hdr"] and not ltx_hdr
-    skip_refine = bool(ve.get("fast_finish")) and not ltx_hdr and (ticks["neural"] or ticks["dlss"] or fast_hdr)
+    skip_refine = bool(ve.get("fast_finish")) and not ltx_hdr and (ticks["neural"] or ticks["dlss"] or ticks["skin"] or fast_hdr)
     shots, total, ticked = _shots_and_ticks(source)
     if fast_hdr and is_hdr(source):
         raise RefineError("This clip is already HDR, so Fast HDR cannot make it HDR again.")

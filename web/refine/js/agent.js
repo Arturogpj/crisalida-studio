@@ -162,6 +162,27 @@ export function linkAgent(app) {
   }
 
   /* ── the finish steps: helpers ── */
+  const skinWords = (s) => (s.who === 'none' ? 'no skin' : `${app.skinPeople().find((p) => p.id === s.who)?.name || s.who} (${s.who}), strength ${Math.round(s.strength * 100)}%, pore size ${Math.round((s.pores ?? 1) * 100)}%, seed ${s.seed}, shine ${Math.round(s.shine * 100)}%`);
+  function skinText() {
+    const ve = veNow(), own = app.skinOwnHere(), shown = app.skinShown();
+    return [`  Real skin        ${ve.skin ? 'on' : 'off'}  ${skinWords({ who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores, seed: ve.skin_seed, shine: ve.skin_shine })}`,
+      ...own.map((o) => `    its own skin   the face at ${Math.round(o.x * 100)}% across, frames ${o.first} to ${o.last}: ${skinWords(o)}`),
+      ...(shown && state.view === 'skin' ? [`    on show        face ${shown.face + 1} of ${shown.faces.length} in frame ${state.frame}${shown.own >= 0 ? ', with its own skin' : ''}`] : [])].join('\n');
+  }
+  function needSkin() {
+    if (!app.hasSkin()) throw new Error('Real skin needs the newest Helicon in WanGP: update it, then restart WanGP.');
+  }
+  // the Skin view with a fresh picture: the commands that work on one face need it
+  async function skinView() {
+    needSkin();
+    if (!state.clip) throw new Error('Open a video first (videos, then open <n>).');
+    if (!veNow().skin) throw new Error('Real skin is off. Turn it on with: skin on');
+    if (!app.skinOn()) throw new Error('Real skin cannot run with HDR by LTX, or on a video that is already HDR.');
+    app.setView('skin');
+    for (let i = 0; i < 400; i += 1) { if (!app.skinBusy()) break; await new Promise((r) => setTimeout(r, 100)); }
+    if (!app.skinShown()) throw new Error(app.skinWhy() || 'No face is big enough in this picture. Move to a moment where a face is closer: frame <n>');
+    return app.skinShown();
+  }
   const veNow = () => state.ve || {};
   function veText() {
     const ve = veNow(), st = state.veStatus;
@@ -169,6 +190,7 @@ export function linkAgent(app) {
     const lines = [
       `  Neural DLSS      ${on(ve.neural)}  style ${ve.nr_style}, intensity ${ve.nr_intensity}, passes ${ve.nr_passes}, tone ${ve.nr_tone}, structure ${ve.nr_structure}${ve.nr_automask ? `, skin ${ve.nr_skin} + automatic mask` : ''}${ve.nr_mask ? ', custom mask set' : ''}, optical flow ${ve.nr_flow || 'high'}, depth ${ve.nr_depth ? ve.nr_depth_res : 'off'}`,
       `  Bigger with DLSS ${on(ve.dlss)}  ${ve.dlss_mode}, preset ${ve.dlss_preset}`,
+      ...(app.hasSkin() ? [skinText()] : []),
       state.mode === 'hdr'
         ? `  HDR by           ${ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)'}`
         : `  Fast HDR         ${on(ve.fast_hdr)}`,
@@ -189,6 +211,13 @@ export function linkAgent(app) {
     app.openStep(4, { keep: true });
     remember(what, async () => { app.setVe(before); await act(() => app.saveVe()); return 'Finish steps back to how they were.'; });
   }
+  async function setSkinCmd(patch, what) {   // like setVeCmd, for the face that is shown or for every face
+    const before = clone(veNow());
+    app.setSkin(patch);
+    await act(() => app.saveVe());
+    app.openStep(4, { keep: true });
+    remember(what, async () => { app.setVe(before); await act(() => app.saveVe()); return 'Real skin back to how it was.'; });
+  }
   const onOff = (v, what) => {
     const s = String(v || '').toLowerCase();
     if (['on', 'yes', 'true', '1'].includes(s)) return true;
@@ -204,7 +233,7 @@ export function linkAgent(app) {
     return [
       {
         usage: 'finish',
-        text: 'The three finish steps: Neural DLSS, Bigger with DLSS and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.',
+        text: 'The finish steps: Neural DLSS, Bigger with DLSS, Real skin and Fast HDR (ticks, every value, the HDR engine, Fast finish only), and whether this PC can run each one.',
         run: async () => {
           const d = await get('ve/status').catch(() => null);
           if (d) state.veStatus = d;
@@ -328,6 +357,61 @@ export function linkAgent(app) {
         },
       },
       {
+        usage: 'skin [on|off]',
+        text: 'Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back.',
+        run: async ({ args }) => {
+          needSkin();
+          if (args[0] === undefined) return { data: { ve: veNow(), people: app.skinPeople(), shown: app.skinShown() }, text: `${skinText()}\n  Skins            ${app.skinPeople().map((p) => `${p.id} (${p.name})`).join(', ')}` };
+          await setVeCmd({ skin: onOff(args[0], 'Real skin') }, `skin ${args[0]}`);
+          return { data: veNow(), text: `Real skin ${veNow().skin ? 'on' : 'off'}.` };
+        },
+      },
+      {
+        usage: 'skin-who <woman-41|man-50|woman-60|none>',
+        text: 'Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.',
+        run: async ({ args, need }) => {
+          needSkin(); need(1);
+          const v = String(args[0]).toLowerCase(), own = app.skinShown()?.own >= 0;
+          if (!app.skinPeople().some((p) => p.id === v) && !(v === 'none' && own)) throw new Error(`Pick one of: ${app.skinPeople().map((p) => p.id).join(', ')}.`);
+          await setSkinCmd({ who: v }, `skin-who ${v}`);
+          return { data: veNow(), text: skinText() };
+        },
+      },
+      {
+        usage: 'skin-value <strength|pores|seed|shine> <number>',
+        text: 'One Real skin setting: strength, pores (their size) and shine 0-2 (1 = as scanned; pores 0 = very fine skin, 2 = big open pores; shine above 1 = oily skin), seed 0-9999 (every seed puts the pores in other places). It changes the face with its own skin when the Skin view shows one, else every face.',
+        run: async ({ args, need }) => {
+          needSkin(); need(2);
+          const key = { strength: 'strength', pores: 'pores', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];
+          if (!key) throw new Error('The skin setting must be strength, pores, seed or shine.');
+          const v = veNum(args[1], 0, key === 'seed' ? 9999 : 2, `Skin ${key}`);
+          await setSkinCmd({ [key]: key === 'seed' ? Math.round(v) : Math.round(v * 100) / 100 }, `skin-value ${key} ${v}`);
+          return { data: veNow(), text: skinText() };
+        },
+      },
+      {
+        usage: 'skin-face [n] [own|every]',
+        text: 'Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face.',
+        run: async ({ args }) => {
+          let shown = await skinView();
+          const n = args.find((a) => /^\d+$/.test(a)), what = args.find((a) => /^(own|every)$/i.test(a));
+          if (args.length && !n && !what) throw new Error('Say a face number, own or every. For example: skin-face 2 own');
+          if (n) {
+            if (!shown.faces[n - 1]) throw new Error(`There ${shown.faces.length === 1 ? 'is 1 face' : `are ${shown.faces.length} faces`} in this picture.`);
+            app.skinFace(n - 1);
+            shown = await skinView();
+          }
+          if (what) {
+            const before = clone(veNow());
+            if (app.setSkinFor(what.toLowerCase() === 'own' ? 'one' : 'all')) {
+              await act(() => app.saveVe());
+              remember(`skin-face ${args.join(' ')}`, async () => { app.setVe(before); await act(() => app.saveVe()); return 'Real skin back to how it was.'; });
+            }
+          }
+          return { data: { shown, ve: veNow() }, text: skinText() };
+        },
+      },
+      {
         usage: 'fast-hdr [on|off]',
         text: 'Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. A gentle lift: only the brightest lights rise a little; for lights that really shine, use Convert to HDR with hdr-engine ltx. No value shows it. In Convert to HDR, use hdr-engine instead.',
         run: async ({ args }) => {
@@ -410,7 +494,7 @@ export function linkAgent(app) {
           s ? `  Video    ${s.name}` : '  Video    none open (see: videos, open <n>, add --file <path>)',
           s ? `  On show  shot ${state.shot + 1} of ${s.shots.length}, frame ${state.frame} of ${state.frames - 1}` : '',
           `  Do       ${MODES[state.mode]}${app.taoOn() ? ` with TaoMate (${state.taoNotes.photos.length} photo${state.taoNotes.photos.length === 1 ? '' : 's'}${state.tao.faces ? ', extra detail on faces' : ''})` : ''}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${app.speedCounts() ? `, speed ${SPEEDS[state.speed]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
-          `  Finish   Neural ${veNow().neural ? 'on' : 'off'} · DLSS ${veNow().dlss ? 'on' : 'off'} · ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}`}${veNow().fast_finish ? ' · Fast finish only' : ''} (see: finish)`,
+          `  Finish   Neural ${veNow().neural ? 'on' : 'off'} · DLSS ${veNow().dlss ? 'on' : 'off'}${app.hasSkin() ? ` · Real skin ${app.skinOn() ? 'on' : 'off'}` : ''} · ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}`}${veNow().fast_finish ? ' · Fast finish only' : ''} (see: finish)`,
           `  Project  ${state.project.name || 'not saved yet'}${state.dirty ? ' (changed since saved)' : ''}`,
           `  Render   ${live(state.job) ? `${state.job.state} ${pct(state.job)}: ${state.job.stage || ''}` : state.job ? `last one ${state.job.state}` : 'nothing running'}`,
           `  Undo     ${undos.length ? `${undos.length} AI change${undos.length > 1 ? 's' : ''} can be taken back (last: ${undos[undos.length - 1].what})` : 'nothing to take back'}`,
@@ -767,7 +851,7 @@ export function linkAgent(app) {
     },
     {
       usage: 'faces <on|off>',
-      text: 'Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back. Takes longer.',
+      text: 'Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with more detail in the skin, and puts it back. Takes longer.',
       run: async ({ args, need }) => {
         need(1); needTaoOn();
         const v = String(args[0]).toLowerCase();
@@ -1067,13 +1151,14 @@ export function linkAgent(app) {
 
     /* looking */
     {
-      usage: 'view <picture|compare> [n]',
-      text: 'Show the picture, or compare before and after: the last result of this video, or result n from results.',
+      usage: 'view <picture|skin|compare> [n]',
+      text: 'Show the picture, Real skin on that picture (before and after), or compare before and after: the last result of this video, or result n from results.',
       run: async ({ args, need }) => {
         need(1);
         const v = String(args[0]).toLowerCase();
         if (v === 'picture') { app.setView('picture'); return { data: { view: 'picture' }, text: 'Showing the picture.' }; }
-        if (v !== 'compare') throw new Error('Use: view picture, or view compare [n]');
+        if (v === 'skin') { const shown = await skinView(); return { data: { view: 'skin', shown }, text: skinText() }; }
+        if (v !== 'compare') throw new Error('Use: view picture, view skin, or view compare [n]');
         if (args[1] !== undefined) {
           await app.loadResults();
           const r = state.results[intArg(args[1], 'The result') - 1];

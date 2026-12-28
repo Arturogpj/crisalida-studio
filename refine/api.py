@@ -701,6 +701,32 @@ def ve_download(body: dict = Body(default={})):
     return {"started": True, "download": dict(_ve_download_state)}
 
 
+# ---- Real skin: one still picture to choose on (the whole clip is put on by the render) ----
+
+@router.get("/skin/people")
+@plain
+def skin_people():
+    from . import skin
+    return {"people": skin.people(), "credit": skin.CREDIT, "url": skin.CREDIT_URL}
+
+
+@router.post("/skin/still")
+@plain
+def skin_still(body: dict = Body(...)):
+    """{"clip": the shot on screen, "n": its picture, "ve": {...}, "face": {"x", "y"} or left out for the biggest one, "width": how wide the finished video will be,
+    "source", "start" and "frames": the whole video, the picture this shot begins at and how many it has} -> the faces, and an id for the before and after pictures."""
+    from . import skin
+    source = body.get("source")
+    return skin.still(_file(body.get("clip")), int(body.get("n") or 0), body.get("ve") or {}, body.get("face"), body.get("width"), _file(source) if source else None, body.get("start") or 0, body.get("frames") or 0)
+
+
+@router.get("/skin/picture/{name}/{which}")
+@plain
+def skin_picture(name: str, which: str):
+    from . import skin
+    return Response(skin.picture(name, which), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
 # ---- render ----
 
 @router.post("/render")

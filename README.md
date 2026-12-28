@@ -96,6 +96,12 @@ more if you have no H3 Ref2VA model and text reader yet. With an older WanGP the
 as before. TaoMate and MiniMax H3 have their own licences: TaoMate is marked for research and demonstration, and the H3 licence
 is not for every country. Read them before you use the result in paid work.
 
+**Real skin**, also in step 04 Quality, puts the pores and fine lines of a real, scanned person on the faces in your video, as the
+last step after the upscale. You try it on one picture: whose skin, how strong, how big the pores are, and one click deeper the seed
+and the shine. No AI draws anything, so the face stays the same. It needs no download and no special card. For now there are three
+skins, all of light-skinned people between 41 and 60. The scans are from HSRD-100 by Digital Reality Lab (CC BY 4.0), and the face
+is followed with Google's MediaPipe models (Apache 2.0).
+
 Morpho's finish steps, in step 04 Quality, are NVIDIA's tools run by Morpho's own code: **Bigger with DLSS** (NVIDIA DLSS,
 any RTX card) and **Fast HDR** (NVIDIA TrueHDR, HDR10 out). They need NVIDIA's files once: press **Agree and download**
 there and Morpho fetches them straight from NVIDIA (the DLSS file, about 60 MB, checked by its hash, and TrueHDR, about

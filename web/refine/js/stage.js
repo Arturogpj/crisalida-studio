@@ -61,6 +61,7 @@ export function initStage(state, hooks) {
   // ---- play the clip itself (with its sound), boxes follow ----
   function play() {
     if (!state.clip || playing) return;
+    hooks.onPlay?.();
     const fps = state.clipInfo.fps || 24;
     const src = fileUrl(state.clip);
     if (vid.dataset.src !== src) { vid.src = src; vid.dataset.src = src; }
