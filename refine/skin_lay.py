@@ -203,6 +203,7 @@ def forget():
 # ---- laying it on ----
 
 POWERS = follow.POWERS
+LOUDEST = .18                                                                   # how far the skin may push the light up and down, on average
 _BLUE = {}
 
 
@@ -298,21 +299,29 @@ class Layer:
         su, sv = _seeded(u, v + pull[:, 0], mix["seed"], dev)
         bumps, rest = map_of(mix["skin"], dev).sized(su, sv, max(dot * ft, .3), mix.get("size", 1.), mix.get("folds", False))
         pit, brown, red, gloss, rough = rest.split(1, 1)
+        brown = brown.clamp_min(-.05)                                           # darker spots only: a light one is a hair or a scratch in the scan
         nn = big(sample(put(geo["normal"]).permute(2, 0, 1)[None].contiguous(), qu, qv))
         nn = nn / (length(nn) + 1e-6)
         nz = nn[:, 2:].clamp_min(.3)
         face = soft_step((nn[:, 2:] - .20) / .30)
         calm = big(sample(brow_areas(dev, mix["brow"]), qu, qv))
-        strength = mix["bumps"]
+        strength, size = mix["bumps"], mix.get("size", 1.)
+        deep, lines = mix.get("deep", 1.), mix.get("lines", 1.)
+        strength = strength * min(max(math.sqrt((1 + (mm / .30) ** 2) / 2), 1.), 2.5)   # a face further away: the video swallows more of the skin, so what is left has to be stronger
+        if abs(deep - 1) > .01 or abs(lines - 1) > .01:                          # what is as fine as a pore, and what is wider: the lines between them and the creases
+            wide_ones = blur(bumps, .45 * max(size, .6) / mm)
+            bumps = deep * (bumps - wide_ones) + (lines if lines <= 1 else 1 + 1.6 * (lines - 1)) * wide_ones
         H = strength * calm * bumps / nz
-        size = mix.get("size", 1.)
-        if size > 1.01:                                                         # big pores are open: the scan's own pores become real little holes, most of all on the nose and next to it
+        open_up = max(size - 1, 0) + .9 * max(deep - 1, 0)
+        if open_up > .01:                                                         # big pores are open: the scan's own pores become real little holes, most of all on the nose and next to it
             holes = soft_step((pit - blur(pit, .8 * size / mm)) / .11) * big(sample(_open(dev), qu, qv)) * calm.clamp_min(.75)
-            H = H - (size - 1) * .060 * strength * holes / nz
+            H = H - open_up * .060 * min(strength, 4.5) * holes / nz
         sx, sy = slope(H)
         sx, sy = sx / mm, sy / mm
         rr = torch.sqrt(sx * sx + sy * sy) + 1e-6
-        q = 1.15 * torch.tanh(rr / 1.15) / rr
+        some = rr[good]
+        most = min(1.15, max(3. * float(some[::max(some.numel() // 60000, 1)].median()), .12))    # a scar or an edge in the scan may not stick out of the skin around it
+        q = most * torch.tanh(rr / most) / rr
         sx, sy = sx * q, sy * q
 
         def tilt(a, b):
@@ -342,11 +351,19 @@ class Layer:
         ln = grey + .45 * (ln - grey)
         pit = pit * calm
         rgb = lambda *a: torch.tensor(a, device=dev).view(1, 3, 1, 1)
-        if size > 1.01:
-            ln = ln - (size - 1) * .22 * min(strength, 2.2) / 2 * holes * rgb(.62, .85, 1.)
+        if open_up > .01:
+            ln = ln - open_up * .22 * min(strength, 2.2) / 2 * holes * rgb(.62, .85, 1.)
         ln = ln - mix["pores"] * pit.clamp(-.1, .4) * rgb(.50, .75, .85)
         ln = ln - mix["colour"] * (brown * rgb(.30, .62, 1.) + red * rgb(.12, 1., .72))
         ln = ln - blur(ln, 5. / mm)                                             # the face keeps exactly its own brightness and shape
+        some = (ln * lum_w).sum(1, keepdim=True)[good]
+        loud = float(some[::max(some.numel() // 60000, 1)].std())               # all sliders at the top together: rough skin, but never a mask of leather
+        seen = max(loud, min(.050 * mix.get("seen", 1.), 5. * loud))            # Strength is how much you see: whatever the other sliders do, more of it always shows more skin
+        ln = ln * (LOUDEST * math.tanh(seen / LOUDEST) / max(loud, 1e-6))
+        if mix.get("freckles"):
+            spot = sample(_freckles(dev, mix["seed"], mix["freckles"]), u, v)
+            spot = spot * min(max(mm / .20, 1.), 1.8)                           # a face further away: small spots melt into the skin, so they have to be darker
+            ln = ln - spot * rgb(.26, .58, .80)
         # the shine: two layers, broken up by the bumps
         L = put(t.lamp[i]).view(1, 3, 1, 1)
         Hh = L + rgb(0., 0., 1.)
@@ -443,6 +460,35 @@ def _spots(name, device, spots, size=256):
         m = np.max([p * np.exp(-((x - follow.UV[i][0]) / a) ** 2 - ((y - follow.UV[i][1]) / b) ** 2) for i, a, b, p in spots], 0)
         _BLUE[key] = torch.from_numpy(m.astype(np.float32)).to(device)[None, None]
     return _BLUE[key]
+
+
+def _freckles(device, seed, much, size=2048):
+    """Freckles made from the seed: small soft spots, most on the nose and the cheeks. More of the slider = more of them, and darker."""
+    key = ("freckles", seed, str(device))
+    if key not in _BLUE:
+        for old in [k for k in _BLUE if isinstance(k, tuple) and k[0] == "freckles"]:
+            _BLUE.pop(old)
+        dice = np.random.default_rng(7000 + int(seed))
+        where = _spots("sun", torch.device("cpu"), [(4, .09, .08, 1.), (195, .10, .08, 1.), (50, .15, .10, 1.), (280, .15, .10, 1.), (151, .30, .13, .45), (9, .10, .08, .5), (152, .22, .14, .22)])[0, 0].numpy()
+        few, many, done = np.zeros((size, size), np.float32), np.zeros((size, size), np.float32), 0
+        while done < 1500:
+            x, y = dice.random(2)
+            if dice.random() > where[int(y * where.shape[0]), int(x * where.shape[1])]:
+                continue
+            a = size / 170 * (.60 + 1.1 * dice.random() ** 2.2)                  # dots of this map; the map is about 170 mm wide
+            b, turn, dark, r = a * dice.uniform(.65, 1.), dice.uniform(0, 3.14), dice.uniform(.35, 1.), int(a * 3) + 2
+            px, py = int(x * size), int(y * size)
+            if not (r < px < size - r - 1 and r < py < size - r - 1):
+                continue
+            yy, xx = np.mgrid[-r:r + 1, -r:r + 1].astype(np.float32)
+            p, q = (xx * math.cos(turn) + yy * math.sin(turn)) / a, (yy * math.cos(turn) - xx * math.sin(turn)) / b
+            spot = dark * np.exp(-(p * p + q * q) ** 1.5)
+            m = few if done % 3 == 0 else many
+            m[py - r:py + r + 1, px - r:px + r + 1] = np.maximum(m[py - r:py + r + 1, px - r:px + r + 1], spot)
+            done += 1
+        _BLUE[key] = torch.from_numpy(np.stack([few, many])).to(device)[None]
+    m = _BLUE[key]
+    return torch.maximum(m[:, :1] * min(much * .8, 1.) , m[:, 1:] * min(max(much - .4, 0) * .65, 1.)) * .85
 
 
 def _open(device):

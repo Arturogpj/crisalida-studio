@@ -7,7 +7,7 @@ and outside the face not one dot changes. Choosing happens on one still picture,
     still(path, frame, ve)         one picture, before and after
     lay(record, clip, ve, ...)     the whole clip -> a new file
 
-Settings live in Morpho's finish block (ve.py): skin, skin_who, skin_strength, skin_pores, skin_seed, skin_shine, and skin_own = faces that get something else.
+Settings live in Morpho's finish block (ve.py): skin, skin_who, skin_strength, skin_pores (their size), skin_deep, skin_lines, skin_freckles, skin_shine, skin_seed, and skin_own = faces that get something else.
 The scans are HSRD-100 (CC BY 4.0): the credit in face/skins/CREDITS.md and CREDIT below has to stay with them.
 Importing this file needs no torch, cv2 or numpy."""
 from __future__ import annotations
@@ -31,12 +31,13 @@ NONE = "none"
 # What looked right for each scan at 100 %. white = from how pale a face on there is no extra shine; brow = how much finer the forehead is;
 # folds = the scan has the big lines of its own face in it, so they stay in place when the pores change size.
 PEOPLE = OrderedDict([
-    ("woman-41", {"name": "Woman, 41", "bumps": 1.42, "colour": .80, "pores": .17, "shine": .26, "white": .38, "brow": .18}),
+    ("woman-41", {"name": "Woman, 41", "bumps": 1.80, "colour": .80, "pores": .17, "shine": .26, "white": .38, "brow": .18}),
     ("man-50", {"name": "Man, 50", "bumps": 2.00, "colour": .90, "pores": .45, "shine": .36, "white": .52, "brow": .40}),
-    ("woman-60", {"name": "Woman, 60", "bumps": 1.30, "colour": .80, "pores": .30, "shine": .34, "white": .45, "brow": .20, "folds": True}),
+    ("woman-60", {"name": "Woman, 60", "bumps": 1.60, "colour": .80, "pores": .30, "shine": .34, "white": .45, "brow": .50, "folds": True}),
 ])
-DEFAULTS = {"skin": False, "skin_who": "woman-41", "skin_strength": 1.0, "skin_pores": 1.0, "skin_seed": 0, "skin_shine": 1.0, "skin_own": {}}
-OWN = ("who", "strength", "pores", "seed", "shine")
+DEFAULTS = {"skin": False, "skin_who": "woman-41", "skin_strength": 1.0, "skin_pores": 1.0, "skin_deep": 1.0, "skin_lines": 1.0, "skin_freckles": 0.0, "skin_seed": 0, "skin_shine": 1.0, "skin_own": {}}
+OWN = ("who", "strength", "pores", "deep", "lines", "freckles", "seed", "shine")
+SEEN = 1.6                          # Strength 100 % has to be seen in the whole picture, at normal size, while the film plays (owner, 28 Dec 2026)
 SMALLEST = 90                       # a face lower than this many dots shows no pores anyway
 HDR_WORDS = "Real skin works on normal videos, and this one is HDR. Put the skin on first, then make it HDR."
 CARD_GB = 2.2                       # free memory the graphics card needs for this, and more for a face of more than a million dots
@@ -60,11 +61,12 @@ def _number(value, low, high, what):
 
 
 def _choice(raw, whole=True):
-    """who, strength, pores (their size), seed, shine with every value in range"""
+    """who, strength, pores (their size), deep, lines, freckles, seed, shine with every value in range"""
     who = str(raw.get("who") or "woman-41")
     if who not in PEOPLE and not (who == NONE and not whole):
         raise ValueError("Pick a skin: " + ", ".join(v["name"] for v in PEOPLE.values()) + ".")
-    return {"who": who, "strength": round(_number(raw.get("strength", 1), 0, 2, "Skin strength"), 3), "pores": round(_number(raw.get("pores", 1), 0, 2, "Pore size"), 3), "seed": int(_number(raw.get("seed", 0), 0, 9999, "Skin seed")),
+    return {"who": who, "strength": round(_number(raw.get("strength", 1), 0, 2, "Skin strength"), 3), "pores": round(_number(raw.get("pores", 1), 0, 2, "Pore size"), 3), "deep": round(_number(raw.get("deep", 1), 0, 2, "Pore depth"), 3),
+            "lines": round(_number(raw.get("lines", 1), 0, 2, "Fine lines"), 3), "freckles": round(_number(raw.get("freckles", 0), 0, 2, "Freckles"), 3), "seed": int(_number(raw.get("seed", 0), 0, 9999, "Skin seed")),
             "shine": round(_number(raw.get("shine", 1), 0, 2, "Skin shine"), 3)}
 
 
@@ -92,9 +94,9 @@ def mix_of(choice):
     """The person's own numbers, turned up or down by the sliders."""
     if choice["who"] == NONE or choice["strength"] <= 0:
         return None
-    p, s = PEOPLE[choice["who"]], choice["strength"]
-    return {"skin": choice["who"], "seed": choice["seed"], "bumps": p["bumps"] * s, "pores": p["pores"] * s, "colour": p["colour"] * s,
-            "shine": p["shine"] * s * choice["shine"], "white": p["white"], "brow": p["brow"], "folds": p.get("folds", False), "size": _pore_size(choice["pores"]), "oil": max(choice["shine"] - 1, 0) * min(s, 1.5)}                        # oil: above 100 % shine also means oily skin
+    p, s = PEOPLE[choice["who"]], SEEN * (choice["strength"] if choice["strength"] < 1 else 1 + 1.1 * (choice["strength"] - 1))      # the top is much stronger, and still skin and not leather
+    return {"skin": choice["who"], "seed": choice["seed"], "bumps": p["bumps"] * s, "pores": p["pores"] * s * choice["deep"], "colour": p["colour"] * min(s, 1.2),
+            "deep": choice["deep"], "lines": choice["lines"], "freckles": choice["freckles"], "seen": s, "shine": p["shine"] * min(s, 1.8) * min(choice["shine"], 1.2), "white": p["white"], "brow": p["brow"], "folds": p.get("folds", False), "size": _pore_size(choice["pores"]), "oil": max(choice["shine"] - 1, 0) * min(s, 1.5)}                        # oil: above 100 % shine also means oily skin
 
 
 def _spot(track, i):

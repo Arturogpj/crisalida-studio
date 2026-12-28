@@ -19,7 +19,7 @@ const VE_DEFAULT = {
   nr_automask: false, nr_mask: '', nr_flow: 'high', nr_depth: false, nr_depth_res: 'full',
   dlss_mode: 'Quality', dlss_preset: 'Default',
   hdr_contrast: 100, hdr_saturation: 100, hdr_middle_gray: 50, hdr_peak: 1000,
-  skin: false, skin_who: 'woman-41', skin_strength: 1, skin_pores: 1, skin_seed: 0, skin_shine: 1, skin_own: {},
+  skin: false, skin_who: 'woman-41', skin_strength: 1, skin_pores: 1, skin_deep: 1, skin_lines: 1, skin_freckles: 0, skin_seed: 0, skin_shine: 1, skin_own: {},
 };
 const DLSS_MODES = ['DLAA', 'Quality', 'Balanced', 'Performance', 'Ultra Performance'];
 const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, 'Ultra Performance': 3 };
@@ -931,8 +931,12 @@ function veGroupHtml() {
 }
 // ---- Real skin: the settings, and one still picture to choose on ----
 let skinPeople = [{ id: 'woman-41', name: 'Woman, 41' }, { id: 'man-50', name: 'Man, 50' }, { id: 'woman-60', name: 'Woman, 60' }];
-let skinView = null, skinShown = null, skinFaceAt = null, skinBusy = false, skinAgain = false, skinMore = false, skinWhy = '';
+let skinView = null, skinShown = null, skinFaceAt = null, skinBusy = false, skinAgain = false, skinWhy = '';
 const pctOf = (v) => `${Math.round(Number(v) * 100)}%`;
+// id, setting, name on the page, name in a sentence, where it starts
+const SKIN_SLIDERS = [['veSkinStrength', 'strength', 'Strength', 'strength', 1], ['veSkinPores', 'pores', 'Pore size', 'pore size', 1], ['veSkinDeep', 'deep', 'Pore depth', 'pore depth', 1],
+  ['veSkinLines', 'lines', 'Fine lines', 'fine lines', 1], ['veSkinFreckles', 'freckles', 'Freckles', 'freckles', 0], ['veSkinShine', 'shine', 'Shine', 'shine', 1]];
+const skinSliders = () => SKIN_SLIDERS.filter(([, key]) => !state.settings?.ve || 'skin_' + key in state.settings.ve);   // an older Helicon in WanGP knows fewer of them
 const skinName = (id) => (id === 'none' ? 'No skin' : skinPeople.find((p) => p.id === id)?.name || id);
 const skinOwnHere = () => {   // the faces of THIS video that have their own skin (they are kept with the video's name and size)
   const own = veOf().skin_own, name = (state.source?.source || '').split(/[\\/]/).pop();
@@ -941,22 +945,19 @@ const skinOwnHere = () => {   // the faces of THIS video that have their own ski
 // the skin on the face that is shown: its own, or the one for every face
 function skinNow() {
   const ve = veOf(), item = skinShown && skinShown.own >= 0 ? ve.skin_own?.list?.[skinShown.own] : null;
-  return item || { who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, seed: ve.skin_seed, shine: ve.skin_shine };
+  return item || { who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, deep: ve.skin_deep ?? 1, lines: ve.skin_lines ?? 1, freckles: ve.skin_freckles ?? 0, seed: ve.skin_seed, shine: ve.skin_shine };
 }
 function skinHtml() {
   const now = skinNow(), own = !!skinShown && skinShown.own >= 0, several = skinShown && (skinShown.faces.length > 1 || multiShot() || own);
   const who = [...skinPeople.map((p) => [p.id, p.name]), ...(own ? [['none', 'No skin']] : [])];
   return veSeg('veSkinWho', 'Whose skin', who, now.who) +
-    (now.who === 'none' ? '' : veRange('veSkinStrength', 'Strength', 0, 2, 0.05, now.strength, pctOf) + veRange('veSkinPores', 'Pore size', 0, 2, 0.05, now.pores ?? 1, pctOf)) +
     (several ? veSeg('veSkinFor', 'This is for', [['all', 'Every face'], ['one', multiShot() ? 'Only this face, in this shot' : 'Only this face']], own ? 'one' : 'all') : '') +
-    (now.who === 'none' ? '' : `<details class="fin-more" id="veSkinMore" ${skinMore ? 'open' : ''}><summary class="tb">Seed and shine</summary>` +
+    (now.who === 'none' ? '' : '<div class="fin-more">' + skinSliders().map(([id, key, label, , plain]) => veRange(id, label, 0, 2, 0.05, now[key] ?? plain, pctOf)).join('') +
       `<div class="field"><span class="cr-cap">Seed</span><div class="seed"><input type="number" id="veSkinSeed" min="0" max="9999" step="1" value="${now.seed}" aria-label="Seed"><button class="tb" type="button" id="veSkinDice">Another one</button></div></div>` +
-      '<p class="hint-s">Every seed puts the pores in other places.</p>' +
-      `<div class="fin-grid">${veRange('veSkinShine', 'Shine', 0, 2, 0.05, now.shine, pctOf)}</div>` +
-      '<p class="hint-s">Above 100% the skin gets oily.</p>' +
-      `<p class="hint-s">Skin scans: <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100" target="_blank" rel="noopener">HSRD-100, Digital Reality Lab</a>, CC BY 4.0.</p></details>`);
+      '<p class="hint-s">Every seed puts the pores and freckles in other places.</p>' +
+      `<p class="hint-s">Skin scans: <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100" target="_blank" rel="noopener">HSRD-100, Digital Reality Lab</a>, CC BY 4.0.</p></div>`);
 }
-function setSkin(patch) {   // who, strength, pores, seed, shine: for every face, or for the one that has its own
+function setSkin(patch) {   // who, strength, pores, deep, lines, freckles, seed, shine: for every face, or for the one that has its own
   const ve = veOf(), own = skinShown && skinShown.own >= 0 ? skinShown.own : -1;
   if (own >= 0 && ve.skin_own?.list?.[own]) setVe({ skin_own: { ...ve.skin_own, list: ve.skin_own.list.map((item, i) => (i === own ? { ...item, ...patch } : item)) } });
   else setVe(Object.fromEntries(Object.entries(patch).map(([k, v]) => ['skin_' + k, v])));
@@ -982,10 +983,9 @@ function bindSkin() {
   $('veSkin')?.addEventListener('change', (e) => { const on = e.target.checked; setVe({ skin: on }); if (on && state.clip) setView('skin'); });
   $('veSkinWho')?.addEventListener('click', (event) => { const b = event.target.closest('[data-v]'); if (b && b.getAttribute('aria-checked') !== 'true') setSkin({ who: b.dataset.v }); });
   $('veSkinFor')?.addEventListener('click', (event) => { const b = event.target.closest('[data-v]'); if (b) setSkinFor(b.dataset.v); });
-  $('veSkinMore')?.addEventListener('toggle', (e) => { skinMore = e.target.open; });
   $('veSkinSeed')?.addEventListener('change', (e) => setSkin({ seed: Math.min(Math.max(Math.round(Number(e.target.value) || 0), 0), 9999) }));
   $('veSkinDice')?.addEventListener('click', () => setSkin({ seed: 1 + Math.floor(Math.random() * 9999) }));
-  for (const [id, key] of [['veSkinStrength', 'strength'], ['veSkinPores', 'pores'], ['veSkinShine', 'shine']]) {
+  for (const [id, key] of SKIN_SLIDERS) {
     $(id)?.addEventListener('input', (e) => { $(id + 'Out').textContent = pctOf(e.target.value); });
     $(id)?.addEventListener('change', (e) => setSkin({ [key]: Number(e.target.value) }));
   }
@@ -1245,7 +1245,7 @@ function renderRender() {
   if (state.mode !== 'objects' && !skipping && !tao) rows.push(['Squares with words', String(squares)]);
   if (ve.neural) rows.push(['Neural DLSS', `style ${ve.nr_style}, intensity ${Number(ve.nr_intensity).toFixed(2)}, ${ve.nr_passes} pass${ve.nr_passes > 1 ? 'es' : ''}, tone ${Number(ve.nr_tone).toFixed(2)}, structure ${Number(ve.nr_structure).toFixed(2)}${ve.nr_automask && !ve.nr_mask ? `, skin ${Number(ve.nr_skin).toFixed(2)} + automatic mask` : ''}${ve.nr_mask ? ', your mask' : ''}, flow ${ve.nr_flow || 'high'}${ve.nr_depth ? `, depth ${ve.nr_depth_res}` : ''}`]);
   if (ve.dlss) rows.push(['Bigger with DLSS', `${ve.dlss_mode}, preset ${ve.dlss_preset}`]);
-  if (skinOn()) rows.push(['Real skin', `${skinName(ve.skin_who)}, strength ${Math.round(ve.skin_strength * 100)}%${(ve.skin_pores ?? 1) !== 1 ? `, pore size ${Math.round(ve.skin_pores * 100)}%` : ''}${skinOwnHere().length ? `, ${skinOwnHere().length} face${skinOwnHere().length > 1 ? 's' : ''} with another skin` : ''}`]);
+  if (skinOn()) rows.push(['Real skin', `${skinName(ve.skin_who)}, strength ${Math.round(ve.skin_strength * 100)}%${skinSliders().slice(1).filter(([, k, , , plain]) => (ve['skin_' + k] ?? plain) !== plain).map(([, k, , words]) => `, ${words} ${Math.round(ve['skin_' + k] * 100)}%`).join('')}${skinOwnHere().length ? `, ${skinOwnHere().length} face${skinOwnHere().length > 1 ? 's' : ''} with another skin` : ''}`]);
   if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
   if (fastHdrOn()) rows.push(['Fast HDR', `contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits, HDR10`]);
   const wholePicture = state.mode === 'objects' && (ve.neural || ve.dlss || fastHdrOn());

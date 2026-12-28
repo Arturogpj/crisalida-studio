@@ -162,10 +162,10 @@ export function linkAgent(app) {
   }
 
   /* ── the finish steps: helpers ── */
-  const skinWords = (s) => (s.who === 'none' ? 'no skin' : `${app.skinPeople().find((p) => p.id === s.who)?.name || s.who} (${s.who}), strength ${Math.round(s.strength * 100)}%, pore size ${Math.round((s.pores ?? 1) * 100)}%, seed ${s.seed}, shine ${Math.round(s.shine * 100)}%`);
+  const skinWords = (s) => (s.who === 'none' ? 'no skin' : `${app.skinPeople().find((p) => p.id === s.who)?.name || s.who} (${s.who}), strength ${Math.round(s.strength * 100)}%, pore size ${Math.round((s.pores ?? 1) * 100)}%, pore depth ${Math.round((s.deep ?? 1) * 100)}%, fine lines ${Math.round((s.lines ?? 1) * 100)}%, freckles ${Math.round((s.freckles ?? 0) * 100)}%, seed ${s.seed}, shine ${Math.round(s.shine * 100)}%`);
   function skinText() {
     const ve = veNow(), own = app.skinOwnHere(), shown = app.skinShown();
-    return [`  Real skin        ${ve.skin ? 'on' : 'off'}  ${skinWords({ who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores, seed: ve.skin_seed, shine: ve.skin_shine })}`,
+    return [`  Real skin        ${ve.skin ? 'on' : 'off'}  ${skinWords({ who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores, deep: ve.skin_deep, lines: ve.skin_lines, freckles: ve.skin_freckles, seed: ve.skin_seed, shine: ve.skin_shine })}`,
       ...own.map((o) => `    its own skin   the face at ${Math.round(o.x * 100)}% across, frames ${o.first} to ${o.last}: ${skinWords(o)}`),
       ...(shown && state.view === 'skin' ? [`    on show        face ${shown.face + 1} of ${shown.faces.length} in frame ${state.frame}${shown.own >= 0 ? ', with its own skin' : ''}`] : [])].join('\n');
   }
@@ -378,12 +378,13 @@ export function linkAgent(app) {
         },
       },
       {
-        usage: 'skin-value <strength|pores|seed|shine> <number>',
-        text: 'One Real skin setting: strength, pores (their size) and shine 0-2 (1 = as scanned; pores 0 = very fine skin, 2 = big open pores; shine above 1 = oily skin), seed 0-9999 (every seed puts the pores in other places). It changes the face with its own skin when the Skin view shows one, else every face.',
+        usage: 'skin-value <strength|pores|depth|lines|freckles|shine|seed> <number>',
+        text: 'One Real skin setting: strength, pores (their size), depth (how deep the pores are), lines (the fine lines between them), freckles and shine 0-2, seed 0-9999. 1 is the normal skin, 2 the top; freckles start at 0, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.',
         run: async ({ args, need }) => {
           needSkin(); need(2);
-          const key = { strength: 'strength', pores: 'pores', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];
-          if (!key) throw new Error('The skin setting must be strength, pores, seed or shine.');
+          const key = { strength: 'strength', pores: 'pores', size: 'pores', depth: 'deep', deep: 'deep', lines: 'lines', freckles: 'freckles', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];
+          if (!key) throw new Error('The skin setting must be strength, pores, depth, lines, freckles, shine or seed.');
+          if (!('skin_' + key in veNow())) throw new Error('This setting needs a newer Helicon plugin in WanGP.');
           const v = veNum(args[1], 0, key === 'seed' ? 9999 : 2, `Skin ${key}`);
           await setSkinCmd({ [key]: key === 'seed' ? Math.round(v) : Math.round(v * 100) / 100 }, `skin-value ${key} ${v}`);
           return { data: veNow(), text: skinText() };

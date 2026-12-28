@@ -24,8 +24,8 @@
       Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back.
   skin-who <woman-41|man-50|woman-60|none>
       Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.
-  skin-value <strength|pores|seed|shine> <number>
-      One Real skin setting: strength, pores (their size) and shine 0-2 (1 = as scanned; pores 0 = very fine skin, 2 = big open pores; shine above 1 = oily skin), seed 0-9999 (every seed puts the pores in other places). It changes the face with its own skin when the Skin view shows one, else every face.
+  skin-value <strength|pores|depth|lines|freckles|shine|seed> <number>
+      One Real skin setting: strength, pores (their size), depth (how deep the pores are), lines (the fine lines between them), freckles and shine 0-2, seed 0-9999. 1 is the normal skin, 2 the top; freckles start at 0, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.
   skin-face [n] [own|every]
       Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face.
   fast-hdr [on|off]
