@@ -123,6 +123,40 @@ def shot_path(path, start, end):
     return os.path.join(folder, f"shot_{start:06d}_{end:06d}.mp4").replace("\\", "/")
 
 
+# ffmpeg's quick colour conversion loses a little light every time (about 1 step in 255 on reading and 2 on writing), and a video with
+# several shots is read and saved three times: it came out visibly darker and yellower. These settings lose nothing (28 Dec 2026).
+_EXACT = "flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp"
+_TO_YUV = f"scale=out_color_matrix=bt601:out_range=tv:{_EXACT}"
+
+
+def _frames(path, info):
+    """Every frame of a video as OpenCV gives it (bgr24, h x w x 3), with exact colours. OpenCV reads it when ffmpeg cannot."""
+    size, seen = info["w"] * info["h"] * 3, 0
+    reader = subprocess.Popen([_ffmpeg(), "-loglevel", "error", "-i", path, "-map", "0:v:0", "-fps_mode", "passthrough",
+                               "-vf", f"scale={info['w']}:{info['h']}:in_color_matrix=bt601:out_range=pc:{_EXACT},format=bgr24", "-f", "rawvideo", "-"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size)
+    try:
+        while True:
+            data = reader.stdout.read(size)
+            if len(data) < size:
+                break
+            seen += 1
+            yield np.frombuffer(data, np.uint8).reshape(info["h"], info["w"], 3)
+    finally:
+        reader.stdout.close()
+        reader.kill()
+        reader.wait()
+    if not seen:
+        cap = cv2.VideoCapture(path)
+        try:
+            ok, frame = cap.read()
+            while ok:
+                yield frame
+                ok, frame = cap.read()
+        finally:
+            cap.release()
+
+
 def cut_shots(path, shots):
     """Write the file of every shot that has none yet, in one read of the video. Returns the files, in order."""
     files = [shot_path(path, start, end) for start, end in shots]
@@ -135,7 +169,7 @@ def cut_shots(path, shots):
     def open_writer(target):
         return subprocess.Popen([_ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{info['w']}x{info['h']}",
                                  "-r", f"{info['fps']:.6f}", "-i", "-", "-c:v", "libx264", "-crf", "4", "-pix_fmt", "yuv420p",
-                                 "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", target], stdin=subprocess.PIPE)
+                                 "-vf", f"pad=ceil(iw/2)*2:ceil(ih/2)*2,{_TO_YUV}", target], stdin=subprocess.PIPE)
 
     def close_writer(job, last, written):
         if job is None:
@@ -154,13 +188,13 @@ def cut_shots(path, shots):
         else:
             os.replace(silent, target)
 
-    cap = cv2.VideoCapture(path)
+    source = _frames(path, info)
     waiting = sorted(todo)
     job, last, written, index = None, None, 0, 0
     try:
         while waiting or job is not None:
-            ok, frame = cap.read()
-            if not ok:
+            frame = next(source, None)
+            if frame is None:
                 break
             if job is not None and index >= job[1]:
                 close_writer(job, last, written)
@@ -174,7 +208,7 @@ def cut_shots(path, shots):
                 written += 1
             index += 1
     finally:
-        cap.release()
+        source.close()
         close_writer(job, last, written)
     missing = [target for target in files if not os.path.isfile(target)]
     if missing:
@@ -192,17 +226,17 @@ def join_shots(path, pieces, target, on_frame=None, size_of=None, sound_from=Non
     total = sum(frames for _, frames in pieces)
     silent = os.path.splitext(target)[0] + "_video_only.mp4"
     writer = subprocess.Popen([_ffmpeg(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
-                               "-r", f"{info['fps']:.6f}", "-i", "-", "-c:v", "libx264", "-crf", "10", "-preset", "medium",
+                               "-r", f"{info['fps']:.6f}", "-i", "-", "-vf", _TO_YUV, "-c:v", "libx264", "-crf", "10", "-preset", "medium",
                                "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     done = 0
     try:
         for piece, frames in pieces:
-            cap = cv2.VideoCapture(piece)
+            read = _frames(piece, clip_info(piece))
             last = None
             try:
                 for _ in range(frames):
-                    ok, frame = cap.read()
-                    if ok:
+                    frame = next(read, None)
+                    if frame is not None:
                         if frame.shape[1] != width or frame.shape[0] != height:
                             grow = width > frame.shape[1]
                             frame = cv2.resize(frame, (width, height), interpolation=cv2.INTER_LANCZOS4 if grow else cv2.INTER_AREA)
@@ -214,7 +248,7 @@ def join_shots(path, pieces, target, on_frame=None, size_of=None, sound_from=Non
                     if on_frame is not None:
                         on_frame(done, total)
             finally:
-                cap.release()
+                read.close()
     finally:
         writer.stdin.close()
         writer.wait()

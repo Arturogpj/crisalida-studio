@@ -8,11 +8,12 @@
    Each tool call runs ONE `crisalida` command (crisalida.mjs, next to this file) and answers with what it printed. Nothing here
    knows the commands themselves: `help` in each tool lists them live, so a new command needs no change here.
    Anything that uses the graphics card is refused until the call carries gpu_ok: true, which the AI may only send after the
-   person said yes to that job. No packages: Node 18 or newer and nothing else. */
+   person said yes to that job. A computer's owner can turn that question off with a file in their home folder named
+   .crisalida-gpu-no-ask: then a job runs when the card is free. No packages: Node 18 or newer and nothing else. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,35 @@ const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const brand = [path.join(HERE, 'brand.json'), path.join(HERE, '..', 'shared', 'brand.json'), path.join(HERE, '..', 'web', 'shared', 'brand.json')]
   .map(readJson).find(Boolean) || { suite: { name: 'Helicon' }, tools: {} };
 const nameOf = (tool) => brand.tools?.[tool]?.name || tool;
+
+/* ── graphics card jobs: ask the person, unless this computer's owner turned the question off ─────────────────────────────── */
+const NO_ASK = fs.existsSync(path.join(os.homedir(), '.crisalida-gpu-no-ask'));
+const ACTIVITY = `http://127.0.0.1:${Number(process.env.CRISALIDA_PORT) || 7868}/api/hub/activity`;
+
+/** What the graphics card is doing: '' when it is free, plain words when it is busy, null when that cannot be told. */
+async function cardBusy() {
+  try {
+    const r = await fetch(ACTIVITY, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    const { busy, items } = await r.json();
+    if (typeof busy !== 'boolean') return null;
+    if (busy) return (items || []).map((i) => `${i.what}: ${i.text}`).join('; ') || 'WanGP is working';
+  } catch {
+    return null;
+  }
+  // WanGP is idle; another program may still be using the card. A short spike (a window opening) is not a job, so the card
+  // counts as busy only when it stays busy for three looks in a row (no nvidia-smi: nothing more to look at)
+  const look = () => new Promise((resolve) => {
+    execFile('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits'], { timeout: 4000, windowsHide: true },
+      (error, out) => resolve(error ? 0 : Math.max(0, ...String(out).trim().split(/\r?\n/).map(Number))));
+  });
+  let load = 100;
+  for (let i = 0; i < 3 && load >= 60; i += 1) {
+    if (i) await new Promise((resolve) => setTimeout(resolve, 1000));
+    load = Math.min(load, await look());
+  }
+  return load >= 60 ? `another program is using it, ${load} % busy` : '';
+}
 
 /* ── the tools: one per studio tool, each taking one command line ─────────────────────────────────────────────────────────── */
 const has = (argv, flag) => argv.some((a) => a === `--${flag}` || a.startsWith(`--${flag}=`));
@@ -61,7 +91,9 @@ const commandInput = (tool) => ({
   properties: {
     command: { type: 'string', description: `One command: the words that would follow \`crisalida ${tool}\` on the command line, e.g. "status" or "help". Put quotes around text that has spaces.` },
     text: { type: 'string', description: 'Long text for a command that takes --text (it is sent as --text). Leave it out otherwise.' },
-    gpu_ok: { type: 'boolean', description: 'Only for a job on the graphics card (a render, a recording, an AI picture job). Send true only after the person said yes to this exact job in this conversation.' },
+    gpu_ok: { type: 'boolean', description: `Only for a job on the graphics card (a render, a recording, an AI picture job). ${NO_ASK
+      ? 'Not needed on this computer: its owner lets these jobs run without asking. Only when the connector says it cannot check the card, ask, then send true.'
+      : 'Send true only after the person said yes to this exact job in this conversation.'}` },
   },
   required: ['command'],
   additionalProperties: false,
@@ -180,10 +212,12 @@ Add --json to a read command when you need exact values.
 4. Tell the person what you changed, one line each, and that Undo (or the tool's \`undo\`) takes it back.
 
 Rules:
-- Jobs on the graphics card need the person's yes, every time: renders (${nameOf('script')} \`generate --yes\`, ${nameOf('refine')} \`render\`), \
+- ${NO_ASK ? 'Jobs on the graphics card need no yes on this computer (its owner chose that)' : "Jobs on the graphics card need the person's yes, every time"}: renders (${nameOf('script')} \`generate --yes\`, ${nameOf('refine')} \`render\`), \
 recordings and other WanGP jobs in ${nameOf('score')} (\`make\`, \`record\`, \`moment-redo\`, \`foley\`, \`split\`), and AI picture jobs in ${nameOf('grade')} \
-(\`ai-repaint\`, \`ai-redo\`, \`ai-depth\`). Show the plan first (\`--dry\` where it exists; ${nameOf('script')}'s \`generate\` without --yes only shows it). \
-After their yes, call again with gpu_ok: true. They cannot be undone; \`stop\` ends them.
+(\`ai-repaint\`, \`ai-redo\`, \`ai-depth\`). ${NO_ASK
+  ? 'Just run them: the connector first checks that the card is free. When it is busy, wait or tell the person.'
+  : `Show the plan first (\`--dry\` where it exists; ${nameOf('script')}'s \`generate\` without --yes only shows it). After their yes, call again with gpu_ok: true.`} \
+They cannot be undone; \`stop\` ends them.
 - The first use of some functions downloads an AI model of 1 to several GB (${nameOf('score')} \`split\`, ${nameOf('grade')}'s distances, a WanGP model \
 that is not on the computer yet). Say so before.
 - The open project is the person's real work. Never save over a file, open another project or start a new one unless they asked. \
@@ -315,9 +349,13 @@ async function callTool(name, args, id, progress) {
     input = args.text;
   }
   const gpu = tool.gpu?.(argv) || '';
-  if (gpu && args?.gpu_ok !== true) {
-    return reply(`Not run: this starts ${gpu}, which uses the person's graphics card and cannot be undone. Tell them what it will do `
-      + `(use --dry first where it exists) and ask. When they say yes to this exact job, call again with gpu_ok: true.`, true);
+  if (gpu) {
+    const busy = NO_ASK ? await cardBusy() : null;
+    if (busy) return reply(`Not run: the graphics card is busy (${busy}). Wait and try again, or tell the person.`, true);
+    if (busy === null && args?.gpu_ok !== true) {
+      return reply(`Not run: this starts ${gpu}, which uses the person's graphics card and cannot be undone. Tell them what it will do `
+        + `(use --dry first where it exists) and ask. When they say yes to this exact job, call again with gpu_ok: true.`, true);
+    }
   }
   const r = await run([name, ...argv], { input, id, onProgress: progress });
   if (r.still) {

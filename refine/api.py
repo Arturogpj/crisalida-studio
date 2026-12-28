@@ -419,7 +419,7 @@ def project(source: str, mode: str = "upscale"):
         if os.path.isfile(clip):
             entry.update(stamp=clip_stamp(clip), notes=_notes_out(_clip_notes(clip, mode)[2]))
         shots.append(entry)
-    return {"source": payload["source"], "total": payload["total"], "mode": _mode(mode), "shots": shots}
+    return {"source": payload["source"], "total": payload["total"], "mode": _mode(mode), "shots": shots, "taomate": _taomate_notes(payload["source"])}
 
 
 @router.post("/project/restore")
@@ -436,6 +436,10 @@ def restore(body: dict = Body(...)):
         off = [int(shot["start"]) for shot in saved if not shot.get("ticked", True)]
         save_cuts(payload["source"], starts, payload["total"], off=off)
         payload = _source_payload(payload["source"])
+    if isinstance(body.get("taomate"), dict):   # a project from before TaoMate leaves the photos that are there
+        from . import taomate
+        kept = [item for item in body["taomate"].get("photos") or [] if item.get("photo") and os.path.isfile(item["photo"])]
+        taomate.save_notes(clip_stamp(payload["source"]), [dict(item, photo=_photo_ok(item["photo"])) for item in kept], body["taomate"].get("text"))
     clips = _shot_clips(payload)
     if len(clips) > 1:
         cut_shots(payload["source"], [(shot["start"], shot["end"]) for shot in payload["shots"]])
@@ -480,7 +484,7 @@ def known():
 
 @router.get("/layout")
 @plain
-def layout(clip: str, mode: str = "upscale", frame: int = 0, size: str = "fullhd"):
+def layout(clip: str, mode: str = "upscale", frame: int = 0, size: str = "fullhd", engine: str = "ltx"):
     """The squares (the render's windows) and every thing's box on one frame, as shares of the picture (0..1)."""
     from .area_refine import area_box, clip_info
     from .tile_cells import frame_layout
@@ -489,6 +493,9 @@ def layout(clip: str, mode: str = "upscale", frame: int = 0, size: str = "fullhd
     info = clip_info(clip)
     width, height = made_size(info["w"], info["h"], _size(size))
     windows = frame_layout(width, height, TILES_MODE)
+    if engine == "taomate" and mode == "upscale":   # the size only: TaoMate has no squares and no boxes
+        from .taomate import sizes
+        width, height = sizes(info["w"], info["h"], _size(size))["size"]
     same = windows["cols"] == notes["cols"] and windows["rows"] == notes["rows"]
     even = lambda count: [(index / count, (index + 1) / count) for index in range(count)]
     boxes = []
@@ -526,8 +533,9 @@ def _settings_out():
     ve = clean_ve(config.get("ve") if isinstance(config.get("ve"), dict) else None)
     if ve["nr_mask"] and not os.path.isfile(ve["nr_mask"]):
         ve["nr_mask"] = ""
-    from .runner import saved_speed
-    return {"speed": saved_speed(), "tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
+    from . import taomate
+    from .runner import saved_engine, saved_speed
+    return {"speed": saved_speed(), "engine": saved_engine(), "taomate": taomate.saved(), "tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
             "reference": reference if reference and os.path.isfile(reference) else None, "ve": ve}
 
 
@@ -540,10 +548,18 @@ def get_settings():
 @router.put("/settings")
 @plain
 def put_settings(body: dict = Body(...)):
-    """{"speed": fast|full} is for Morpho's own renders. {"tiles": quality|balanced|fast, "phase1": fast|tiled} are read by
+    """{"speed": fast|full}, {"engine": ltx|taomate} and {"taomate": {...}} are for Morpho's own renders. {"tiles": quality|balanced|fast, "phase1": fast|tiled} are read by
     every LTX Refine Details render that starts after (phase1 by Morpho's fast renders too)."""
-    from .runner import SPEEDS
-    tiles, phase1, speed = body.get("tiles"), body.get("phase1"), body.get("speed")
+    from . import taomate
+    from .runner import ENGINES, SPEEDS
+    tiles, phase1, speed, engine = body.get("tiles"), body.get("phase1"), body.get("speed"), body.get("engine")
+    if engine is not None and engine not in ENGINES:
+        raise ValueError("The engine must be ltx or taomate.")
+    tao = body.get("taomate")
+    if tao is not None:
+        if not isinstance(tao, dict):
+            raise ValueError("The TaoMate settings were not understood.")
+        tao = taomate.clean(tao, base=taomate.saved())
     if speed is not None and speed not in SPEEDS:
         raise ValueError("Speed must be fast or full.")
     if tiles is not None and tiles not in ("quality", "balanced", "fast"):
@@ -564,6 +580,10 @@ def put_settings(body: dict = Body(...)):
     def change(config):
         if speed is not None:
             config["speed"] = speed
+        if engine is not None:
+            config["engine"] = engine
+        if tao is not None:
+            config["taomate"] = tao
         if tiles is not None:
             config["tiles"] = tiles
         if phase1 is not None:
@@ -592,6 +612,53 @@ async def put_reference(request: Request, name: str = "reference.png"):
 def remove_reference():
     _write_config(lambda config: config.pop("reference_image", None))
     return _settings_out()
+
+
+# ---- TaoMate: what this PC has for it, and the photos of one video ----
+
+def _taomate_notes(source):
+    from . import taomate
+    from .tile_prompts_ui import clip_stamp
+    return taomate.load_notes(clip_stamp(source))
+
+
+@router.get("/taomate")
+@plain
+def get_taomate():
+    """Can it run here, which H3 models and LoRAs there are, what it would use now, and what it would download first."""
+    from . import taomate
+    why = taomate.why_not()
+    settings = taomate.saved()
+    if why:
+        return {"ok": False, "why": why, "models": [], "loras": [], "settings": settings, "use": settings, "download": None, "max_photos": taomate.MAX_PHOTOS}
+    listed, files = taomate.models(), taomate.loras()
+    use = taomate.resolved(settings, listed, files)
+    need = taomate.to_download(use, listed)
+    return {"ok": True, "why": "", "models": listed, "loras": files, "settings": settings, "use": use, "max_photos": taomate.MAX_PHOTOS,
+            "download": {"gb": round(sum(item["gb"] for item in need), 2), "words": taomate.download_words(need)} if need else None}
+
+
+@router.get("/taomate/photos")
+@plain
+def get_taomate_photos(source: str):
+    from . import taomate
+    notes = _taomate_notes(_file(source))
+    return dict(notes, sentence=taomate.sentence([item["text"] for item in notes["photos"]], notes["text"]))
+
+
+@router.put("/taomate/photos")
+@plain
+def put_taomate_photos(body: dict = Body(...)):
+    """{"source", "photos": [{"photo", "text", "only"}], "text"}: the photos TaoMate copies detail from, in order, for the whole video."""
+    from . import taomate
+    from .tile_prompts_ui import clip_stamp
+    source, photos = _file(body.get("source")), []
+    for item in body.get("photos") or []:
+        photo = _photo_ok(item.get("photo"))
+        if photo:
+            photos.append({"id": item.get("id"), "photo": photo, "text": item.get("text"), "only": item.get("only")})
+    notes = taomate.save_notes(clip_stamp(source), photos, body.get("text"))
+    return dict(notes, sentence=taomate.sentence([item["text"] for item in notes["photos"]], notes["text"]))
 
 
 # ---- the three finish steps: what is downloaded, and downloading it (only on the person's press) ----
@@ -639,10 +706,12 @@ def ve_download(body: dict = Body(default={})):
 @router.post("/render")
 @plain
 def render(body: dict = Body(...)):
-    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "speed": fast|full (left out: the saved one), "ve": {...}} -> the job."""
+    """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "speed": fast|full (left out: the saved one), "ve": {...},
+    "engine": ltx|taomate and "taomate": {...} (left out: the saved ones), "agree": true = the first-time download is fine} -> the job."""
     from .runner import start
     return start(_file(body.get("source")), body.get("mode") or "upscale", body.get("size") or "fullhd",
-                 body.get("how") or "one", ve=body.get("ve"), speed=body.get("speed"))
+                 body.get("how") or "one", ve=body.get("ve"), speed=body.get("speed"), engine=body.get("engine"),
+                 taomate=body.get("taomate"), agree=bool(body.get("agree")))
 
 
 @router.get("/job")

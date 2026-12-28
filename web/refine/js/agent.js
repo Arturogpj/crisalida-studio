@@ -8,6 +8,7 @@ import { thingCentre } from './geometry.js';
 const MODES = { upscale: 'Upscale and enhance', objects: 'Refine objects', hdr: 'Convert to HDR' };
 const SIZES = { fullhd: 'Full HD', '2k': '2K' };
 const SPEEDS = { fast: 'Fast', full: 'Full (slower)' };
+const ENGINES = { ltx: 'LTX', taomate: 'TaoMate' };
 const HOWS = { one: 'One whole video', apart: 'Each shot its own file' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -42,6 +43,39 @@ export function linkAgent(app) {
   function needIdle() {
     if (live(state.job)) throw new Error('A render is running. Wait for it, or stop it with: stop');
   }
+  /* TaoMate: its photos and settings */
+  function needTao() {
+    if (!app.hasTao()) throw new Error('The Helicon running in WanGP is older and has no TaoMate. Update the plugin and restart WanGP.');
+    if (state.taoInfo && !state.taoInfo.ok) throw new Error(state.taoInfo.why);
+  }
+  function needTaoOn() { needTao(); if (!app.taoOn()) throw new Error('This belongs to TaoMate. Switch with: mode upscale, then engine taomate'); }
+  async function settleTao() {
+    const before = app.failures();
+    await sleep(420);
+    await app.taoSaving();
+    if (app.failures() > before) throw new Error(`Not saved: ${app.lastError()}`);
+  }
+  const photoRow = (p, i) => {
+    const shot = p.only === null || p.only === undefined ? 0 : state.source.shots.findIndex((s) => s.start === p.only) + 1;
+    return { n: i + 1, text: p.text, photo: p.photo, shot: shot || null };
+  };
+  const photoLine = (r) => `  photo ${r.n}  ${r.text || '(no words)'}${r.shot ? `  (only shot ${r.shot})` : ''}`;
+  function photoAt(v) {
+    const n = intArg(v, 'The photo number'), photo = state.taoNotes.photos[n - 1];
+    if (!photo) throw new Error(`There is no photo ${n}. See: photos`);
+    return { photo, n };
+  }
+  function rememberPhotos(what) {
+    const kept = clone({ photos: state.taoNotes.photos, text: state.taoNotes.text }), source = state.source.source, name = state.source.name;
+    remember(what, async () => {
+      if (state.source?.source !== source) throw new Error(`Those photos belong to ${name}. Open it first, then undo.`);
+      Object.assign(state.taoNotes, clone(kept));
+      app.commitTao(); app.renderDescribe(); app.renderQuality();
+      await settleTao();
+      return `Put TaoMate's photos back as they were (${kept.photos.length}).`;
+    });
+  }
+  async function photosChanged() { app.commitTao(); app.renderDescribe(); app.openStep(3, { keep: true }); await settleTao(); }
   const intArg = (v, what) => {
     const n = Number(v);
     if (!Number.isInteger(n)) throw new Error(`${what} must be a whole number.`);
@@ -362,19 +396,20 @@ export function linkAgent(app) {
     /* reading */
     {
       usage: 'status',
-      text: 'What is open: the video, the shot and frame on screen, what to do, size, speed, and whether a render is running.',
+      text: 'What is open: the video, the shot and frame on screen, what to do (and with LTX or TaoMate), size, speed, and whether a render is running.',
       run: async () => {
         const s = state.source;
         const data = {
           preview: state.preview, video: s ? { name: s.name, path: s.source } : null, shot: s ? state.shot + 1 : null, shots: s ? s.shots.length : 0,
-          frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, size: state.size, speed: speedNow(), how: state.how,
+          frame: state.clip ? state.frame : null, frames: state.clip ? state.frames : null, mode: state.mode, engine: app.taoOn() ? 'taomate' : 'ltx', photos: app.taoOn() ? state.taoNotes.photos.length : undefined, faces: app.taoOn() ? state.tao.faces : undefined,
+          size: state.size, speed: speedNow(), how: state.how,
           project: state.project.name || null, unsaved: state.dirty, view: state.view, job: state.job, undo: undos.length, ve: veNow(),
         };
         const lines = [
           `Morpho${state.preview ? ' (preview: renders are simulated)' : ''}`,
           s ? `  Video    ${s.name}` : '  Video    none open (see: videos, open <n>, add --file <path>)',
           s ? `  On show  shot ${state.shot + 1} of ${s.shots.length}, frame ${state.frame} of ${state.frames - 1}` : '',
-          `  Do       ${MODES[state.mode]}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${app.speedCounts() ? `, speed ${SPEEDS[state.speed]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
+          `  Do       ${MODES[state.mode]}${app.taoOn() ? ` with TaoMate (${state.taoNotes.photos.length} photo${state.taoNotes.photos.length === 1 ? '' : 's'}${state.tao.faces ? ', extra detail on faces' : ''})` : ''}${state.mode !== 'objects' ? ` at ${SIZES[state.size]}` : ''}${app.speedCounts() ? `, speed ${SPEEDS[state.speed]}` : ''}${s && s.shots.length > 1 && !(state.mode === 'hdr' && veNow().hdr_engine !== 'fast') ? ` · ${HOWS[state.how]}` : ''}`,
           `  Finish   Neural ${veNow().neural ? 'on' : 'off'} · DLSS ${veNow().dlss ? 'on' : 'off'} · ${state.mode === 'hdr' ? `HDR by ${veNow().hdr_engine}` : `Fast HDR ${veNow().fast_hdr ? 'on' : 'off'}`}${veNow().fast_finish ? ' · Fast finish only' : ''} (see: finish)`,
           `  Project  ${state.project.name || 'not saved yet'}${state.dirty ? ' (changed since saved)' : ''}`,
           `  Render   ${live(state.job) ? `${state.job.state} ${pct(state.job)}: ${state.job.stage || ''}` : state.job ? `last one ${state.job.state}` : 'nothing running'}`,
@@ -651,6 +686,146 @@ export function linkAgent(app) {
       },
     },
     {
+      usage: 'engine <ltx|taomate>',
+      text: 'How Upscale and enhance makes the picture bigger (step 2): ltx = for calm shots, with squares and things (the default); taomate = TaoMate-RefVSR, for shots that move: it copies real detail from your photos onto the whole video, with no boxes. TaoMate needs WanGP 24.10 or newer.',
+      run: async ({ args, need }) => {
+        need(1);
+        const e = String(args[0]).toLowerCase();
+        if (!['ltx', 'taomate'].includes(e)) throw new Error('The engine must be ltx or taomate.');
+        needTao();
+        if (state.mode !== 'upscale') throw new Error('LTX or TaoMate is a choice of Upscale and enhance. Switch with: mode upscale');
+        const before = state.engine;
+        if (e === before) return { data: { engine: e }, text: `Already ${ENGINES[e]}.` };
+        await act(() => app.setEngine(e));
+        app.openStep(2, { keep: true });
+        remember(`engine ${e}`, async () => { await act(() => app.setEngine(before)); return `Back to ${ENGINES[before]}.`; });
+        return { data: { engine: e }, text: e === 'taomate' ? 'TaoMate. Add photos with: photo-add --file <picture> --text "her face"' : 'LTX.' };
+      },
+    },
+    {
+      usage: 'photos',
+      text: 'The photos TaoMate copies detail from, for the open video: number, words, and the shot each one is for. Also the sentence Morpho writes for TaoMate from them.',
+      run: async () => {
+        needVideo(); needTao();
+        const rows = state.taoNotes.photos.map(photoRow);
+        return { data: { photos: rows, sentence: state.taoNotes.sentence, own: state.taoNotes.text || null }, text: (rows.map(photoLine).join('\n') || '  No photos yet. Add one with: photo-add --file <picture> --text "her face"') + `\n  sentence  ${oneLine(state.taoNotes.text || state.taoNotes.sentence)}${state.taoNotes.text ? '  (your own)' : ''}` };
+      },
+    },
+    {
+      usage: 'photo-add --file <picture> [--text "her face"]',
+      text: 'Add a photo for TaoMate to copy detail from, with one or two words that say what it shows. Up to 6. A clear, close photo works best.',
+      run: async ({ args, flags, files, fetchFile }) => {
+        needVideo(); needTaoOn();
+        const file = await pickFile(files, fetchFile, 'photo');
+        const words = textOf(flags, args), count = state.taoNotes.photos.length;
+        rememberPhotos('photo-add');
+        await act(() => app.addTaoPhotos([file], words));
+        if (state.taoNotes.photos.length === count) { undos.pop(); throw new Error(app.lastError() || 'The photo could not be added.'); }
+        app.openStep(3, { keep: true });
+        await settleTao();
+        const row = photoRow(state.taoNotes.photos[count], count);
+        return { data: row, text: `Added photo ${row.n}${row.text ? `: ${row.text}` : ' (no words yet: photo-words ' + row.n + ' her face)'}.` };
+      },
+    },
+    {
+      usage: 'photo-words <n> [words…]',
+      text: 'Say what TaoMate\'s photo n shows, in one or two words ("her face", "the shawl"). Words or --text; no words empties it.',
+      run: async ({ args, flags, need }) => {
+        need(1); needVideo(); needTaoOn();
+        const { photo, n } = photoAt(args[0]), words = textOf(flags, args.slice(1));
+        rememberPhotos(`photo-words ${n}`);
+        photo.text = words;
+        await photosChanged();
+        return { data: photoRow(photo, n - 1), text: `Photo ${n}: ${words || '(no words)'}` };
+      },
+    },
+    {
+      usage: 'photo-shot <n> <every|this>',
+      text: 'Use TaoMate\'s photo n in every shot, or only in the shot on screen.',
+      run: async ({ args, need }) => {
+        need(2); needVideo(); needTaoOn();
+        const { photo, n } = photoAt(args[0]), w = String(args[1]).toLowerCase();
+        if (!['every', 'this'].includes(w)) throw new Error('It must be every (every shot) or this (only the shot on screen).');
+        rememberPhotos(`photo-shot ${n}`);
+        photo.only = w === 'this' ? state.source.shots[state.shot].start : null;
+        await photosChanged();
+        return { data: photoRow(photo, n - 1), text: `Photo ${n} is used ${w === 'this' ? `only in ${shotLabel()}` : 'in every shot'}.` };
+      },
+    },
+    {
+      usage: 'photo-remove <n>',
+      text: 'Take TaoMate\'s photo n away. The picture file itself stays where it is.',
+      run: async ({ args, need }) => {
+        need(1); needVideo(); needTaoOn();
+        const { photo, n } = photoAt(args[0]);
+        rememberPhotos(`photo-remove ${n}`);
+        app.removeTaoPhoto(photo.id);
+        app.openStep(3, { keep: true });
+        await settleTao();
+        return { data: { removed: n, left: state.taoNotes.photos.length }, text: `Photo ${n} is gone. ${state.taoNotes.photos.length} left.` };
+      },
+    },
+    {
+      usage: 'faces <on|off>',
+      text: 'Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back. Takes longer.',
+      run: async ({ args, need }) => {
+        need(1); needTaoOn();
+        const v = String(args[0]).toLowerCase();
+        if (!['on', 'off'].includes(v)) throw new Error('It must be on or off.');
+        const before = state.tao.faces;
+        await act(() => app.setTao({ faces: v === 'on' }));
+        app.openStep(4, { keep: true });
+        remember(`faces ${v}`, async () => { await act(() => app.setTao({ faces: before })); return `Extra detail on faces is ${before ? 'on' : 'off'} again.`; });
+        return { data: { faces: state.tao.faces }, text: `Extra detail on faces: ${v}.${v === 'on' && state.taoInfo?.download ? ` ${state.taoInfo.download.words}` : ''}` };
+      },
+    },
+    {
+      usage: 'taomate [model|lora|lora-strength|repaint|sentence] [value]',
+      text: 'TaoMate\'s "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho\'s>.',
+      run: async ({ args, flags }) => {
+        needTao();
+        await app.loadTaoInfo();
+        const info = state.taoInfo || { models: [], loras: [], use: {} };
+        const field = args[0] === undefined ? '' : String(args[0]).toLowerCase(), value = textOf(flags, args.slice(1));
+        if (!field) {
+          const u = info.use || {};
+          return {
+            data: { ...info, sentence: state.taoNotes.text || state.taoNotes.sentence },
+            text: info.ok ? [`  Model          ${u.model}`, `  LoRA           ${u.lora ? `${u.lora} at ${u.lora_strength}` : 'none'}`, `  Repaints       ${Math.round(u.repaint * 100)}%`, `  Faces          ${u.faces ? 'extra detail on' : 'off'}`,
+              `  Models here    ${info.models.map((m) => m.id + (m.here ? '' : ' (not on this computer)')).join(', ')}`, `  LoRAs here     ${info.loras.join(', ') || 'none'}`, info.download ? `  First time     ${info.download.words}` : ''].filter(Boolean).join('\n') : `  ${info.why}`,
+          };
+        }
+        needTaoOn();
+        if (field === 'sentence') {
+          needVideo();
+          rememberPhotos('taomate sentence');
+          state.taoNotes.text = value;
+          app.commitTao(); app.renderQuality();
+          await settleTao();
+          return { data: { sentence: value || state.taoNotes.sentence }, text: value ? 'TaoMate gets your own sentence now.' : 'Morpho writes the sentence again.' };
+        }
+        const change = {};
+        if (field === 'model') {
+          const m = info.models.find((x) => x.id === value || x.name.toLowerCase() === value.toLowerCase());
+          if (!m) throw new Error(`TaoMate can use: ${info.models.map((x) => x.id).join(', ')}`);
+          change.model = m.id;
+        } else if (field === 'lora') {
+          const low = value.toLowerCase(), found = info.loras.find((x) => x.toLowerCase() === low || x.toLowerCase() === `${low}.safetensors`);
+          if (!found && !['none', 'auto'].includes(low)) throw new Error('That LoRA is not here. See: taomate');
+          change.lora = found || (low === 'none' ? '' : null);
+        } else if (field === 'lora-strength' || field === 'repaint') {
+          const n = Number(value.replace('%', '')), [low, high] = field === 'repaint' ? [20, 90] : [0, 4];
+          if (value === '' || !Number.isFinite(n) || n < low || n > high) throw new Error(`${field} goes from ${low} to ${high}.`);
+          change[field === 'repaint' ? 'repaint' : 'lora_strength'] = field === 'repaint' ? n / 100 : n;
+        } else throw new Error('What to change: model, lora, lora-strength, repaint or sentence.');
+        const before = clone(state.tao);
+        await act(() => app.setTao(change));
+        app.openStep(4, { keep: true });
+        remember(`taomate ${field}`, async () => { await act(() => app.setTao(before)); return `TaoMate's ${field} is back as it was.`; });
+        return { data: state.tao, text: `TaoMate: ${field} is ${value}.${state.taoInfo?.download ? ` ${state.taoInfo.download.words}` : ''}` };
+      },
+    },
+    {
       usage: 'size <fullhd|2k>',
       text: 'Render size (step 4): Full HD or 2K. Refine objects keeps the video\'s own size.',
       run: async ({ args, need }) => {
@@ -666,7 +841,7 @@ export function linkAgent(app) {
     },
     {
       usage: 'speed <fast|full>',
-      text: 'Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by Refine objects, HDR by LTX or finish steps only.',
+      text: 'Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by TaoMate, Refine objects, HDR by LTX or finish steps only.',
       run: async ({ args, need }) => {
         need(1);
         const s = String(args[0]).toLowerCase();
@@ -953,16 +1128,17 @@ export function linkAgent(app) {
 
     /* running */
     {
-      usage: 'render [--wait] [--mode M] [--size S] [--each|--whole]',
-      text: 'Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. Cannot be undone: stop it with stop.',
+      usage: 'render [--wait] [--mode M] [--size S] [--each|--whole] [--agree]',
+      text: 'Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. When TaoMate has to download its files first, it says how big they are and stops: --agree says yes to that. Cannot be undone: stop it with stop.',
       run: async ({ flags, progress }) => {
         needVideo(); needIdle();
         if (flags.mode !== undefined) await commands.find((c) => c.usage.startsWith('mode ')).run({ args: [String(flags.mode)], need: () => {} });
         if (flags.size !== undefined) await commands.find((c) => c.usage.startsWith('size ')).run({ args: [String(flags.size)], need: () => {} });
         if (flags.each || flags.whole) await commands.find((c) => c.usage.startsWith('how ')).run({ args: [flags.each ? 'apart' : 'one'], need: () => {} });
+        if (app.taoOn() && state.taoInfo?.download && !flags.agree) throw new Error(`${state.taoInfo.download.words} Ask the person first, then: render --agree`);
         let job = await act(() => app.startRender());
         if (!job) throw new Error(app.lastError() || 'The render did not start.');
-        if (!flags.wait) return { data: job, text: `Started ${job.id}: ${MODES[job.mode] || state.mode}. Follow it with: job   Stop it with: stop` };
+        if (!flags.wait) return { data: job, text: `Started ${job.id}: ${MODES[job.mode] || state.mode}${job.engine === 'taomate' ? ' with TaoMate' : ''}. Follow it with: job   Stop it with: stop` };
         let last = '';
         while (live(state.job)) {
           const j = state.job;

@@ -1,7 +1,7 @@
 {
   "tool": "refine",
-  "updated": "2026-12-22",
-  "intro": "Morpho adds real detail to a finished video. It renders the picture again square by square with the LTX Refine Details LoRA, and gives faces and objects you mark their own words, photo and box.",
+  "updated": "2026-12-28",
+  "intro": "Morpho adds real detail to a finished video. For calm shots it uses LTX, and gives faces and objects you mark their own words, photo and box. For shots that move it uses TaoMate, which copies real detail from your photos onto the whole video.",
   "start": [
     {
       "title": "Choose a video",
@@ -42,6 +42,21 @@
           ],
           "text": "Nothing you do here can hurt your original clip: Morpho renders a new file. Every edit you make is in **History** (top bar) — click any step to go back to it, and Ctrl+Z works too.",
           "ifNot": "The status pill says the studio is not answering? Start WanGP with the Crisálida Studio plugin on, then reload. The render percentage sits still? Look below the button: the words say which shot is rendering; if the studio stopped answering, the page says so after a while instead of spinning forever."
+        },
+        {
+          "title": "Sharpen a shot that moves",
+          "label": "A moving shot",
+          "short": "Choose TaoMate in step 2, add a photo of each thing that should look real, write one or two words under it, render.",
+          "when": "People or the camera move a lot, and you have clear photos of what is in the shot: a face, a dress, a sign.",
+          "steps": [
+            "Open your clip in **01 Source**.",
+            "In **02 What to do**, choose **Upscale and enhance**, then **TaoMate**.",
+            "In **03 Describe**, press **Add a photo**. Under each photo write one or two words, like “her face” or “the shawl”.",
+            "Is there a face you see up close? Tick **Extra detail on faces** in **04 Quality**.",
+            "Render in **05 Render**, then **Compare**."
+          ],
+          "text": "You draw no boxes and point at nothing. Morpho tells TaoMate which photo is which, and TaoMate finds those things in the video by itself. The sound, the colours and the timing of your video stay the same.",
+          "ifNot": "No TaoMate to choose, or its text says WanGP is too old? TaoMate needs WanGP 24.10 or newer. Update WanGP, restart it, and reload this page."
         },
         {
           "title": "Improve only one thing in the shot",
@@ -217,13 +232,25 @@
       "items": [
         {
           "title": "Upscale and enhance",
-          "text": "Makes the whole video bigger and sharper, then lays the refined things over it.",
+          "text": "Makes the whole video bigger and sharper. Pick how under it: **LTX** for calm shots, **TaoMate** for shots that move.",
           "when": "The whole shot needs to be bigger and sharper, things included.",
           "steps": [
-            "In **02 What to do**, choose **Upscale and enhance**: the whole video is made bigger and sharper, then the refined things are laid over it.",
-            "Describe squares/things as usual in step 3, then render in step 5.",
-            "Download the finished film from the render step when it lands."
+            "In **02 What to do**, choose **Upscale and enhance**, then **LTX** or **TaoMate**.",
+            "With LTX, describe squares and things in step 3. With TaoMate, add photos there.",
+            "Render in step 5. Download the finished film from the render step when it lands."
           ]
+        },
+        {
+          "title": "LTX or TaoMate",
+          "short": "LTX is for calm shots and lets you mark things. TaoMate is for shots that move and copies detail from your photos.",
+          "text": "**LTX** draws the picture again square by square. It works best when little moves, and each thing you mark gets its own words and photo. **TaoMate** (its full name is TaoMate-RefVSR) looks at the whole moving picture at once, together with up to 6 of your photos, and paints their real detail onto the video. It has no squares and no boxes. It makes each shot in one piece, so nothing changes in the middle of a shot; a longer shot takes longer. It draws with a MiniMax H3 model, so your own H3 fine-tunes and LoRAs can be used too. TaoMate and MiniMax H3 have their own licences, written by their makers: TaoMate is marked for research and demonstration, and the H3 licence is not for every country. Read them before you use the result in paid work.",
+          "when": "You chose Upscale and enhance and want the way that fits your shot.",
+          "steps": [
+            "Little moves: pick **LTX**. This is how Morpho always worked.",
+            "People or the camera move: pick **TaoMate**, then add photos in step 3.",
+            "Not sure? Try both. Each finished picture is kept, so going back costs nothing."
+          ],
+          "ifNot": "TaoMate is grey? WanGP has to be 24.10 or newer. The choice is not there at all? WanGP is still running an older Helicon: update the plugin and restart WanGP. The first time, the button says **Download and start** and tells you how many GB: the two TaoMate files are about 2 GB, and an H3 model with its text reader is about 39 GB if you have none yet."
         },
         {
           "title": "Refine objects",
@@ -308,6 +335,19 @@
             "In step 3, pick the thing from your earlier descriptions.",
             "Its name, words and photo fill in — adjust the words for this shot if needed."
           ]
+        },
+        {
+          "title": "Photos for TaoMate",
+          "short": "Add a photo of each thing that should look real and write one or two words under it. No boxes.",
+          "text": "With **TaoMate** picked in step 2, step 3 shows photos instead of squares and things. TaoMate copies the real detail from them: the pattern of a shawl, the skin of a face, the letters of a sign. Up to 6 photos for one video.",
+          "when": "You use TaoMate and have a clear photo of what is in the shot.",
+          "steps": [
+            "Press **Add a photo**, or drop pictures on the page while step 3 is open.",
+            "Under each one write what it is, in one or two words: “her face”, “the shawl”.",
+            "With several shots, press **Used in every shot** to use a photo only in the shot on screen.",
+            "**Remove** takes a photo away. Your picture file stays where it is."
+          ],
+          "ifNot": "The detail does not look like your photo? Use a closer, sharper photo with nothing else in it, and say plainly what it is. Without photos TaoMate still works, but then the detail is a guess."
         }
       ]
     },
@@ -333,9 +373,33 @@
             "In **04 Quality**, under Size, pick **Fast** or **Full (slower)**. Morpho remembers it, and it is saved with your project.",
             "The finished picture of each speed is kept: going back to the other one does not render it again.",
             "**Undo** and **History** take the choice back, like Size.",
-            "It is for the whole-picture refine. It is hidden where it changes nothing: Refine objects, HDR by LTX, and Only these steps."
+            "It is for the whole-picture refine with LTX. It is hidden where it changes nothing: TaoMate, Refine objects, HDR by LTX, and Only these steps."
           ],
           "ifNot": "The words of your squares don't show enough? Pick **Full**: in Fast they only guide the last steps, at full size. No Speed in step 04? WanGP is still running an older Helicon: update the plugin and restart WanGP."
+        },
+        {
+          "title": "Extra detail on faces",
+          "short": "With TaoMate: Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back.",
+          "text": "A face is often small in the picture, so there is little room for skin. With this ticked, Morpho cuts out each face as it moves, draws it again much bigger, and lays it softly back in the same place. A photo of the face makes the biggest difference. In our test a 3 second clip took about 2 minutes without it and about 4 with it, on an RTX 4080 Super.",
+          "when": "You use TaoMate and you see a face from close by.",
+          "steps": [
+            "Pick **TaoMate** in step 2 and add a clear, close photo of the face in step 3.",
+            "In **04 Quality**, tick **Extra detail on faces**.",
+            "Rendered it already without the tick? Morpho keeps that picture and only makes the faces."
+          ],
+          "ifNot": "Nothing changed on the face? When Morpho finds no face it says so after the render. Very small faces and backs of heads are left alone. It does up to 3 faces in one shot."
+        },
+        {
+          "title": "More settings for TaoMate",
+          "short": "The H3 model, a LoRA, how much it repaints, and your own sentence. You can leave all of it alone.",
+          "text": "Open **More settings** at the bottom of step 4. **H3 model**: the MiniMax H3 model TaoMate draws with. Your own fine-tunes are in the list when TaoMate fits them. **LoRA**: one extra LoRA and its strength. If the MMH3 Realism Slider is on your PC, Morpho uses it at 2, because that gave the best skin in our test. **How much it repaints**: 65% was best in our test. Higher draws more new detail, and can change small things like jewellery. **Your own sentence**: Morpho writes one from your photos, and you see it in grey.",
+          "when": "You know what you want to change, or the result changes too much or too little.",
+          "steps": [
+            "It changes small things you wanted to keep? Lower **How much it repaints**.",
+            "Too little new detail? Raise it a little, or add a better photo.",
+            "In your own sentence, call the photos <Picture 1>, <Picture 2> and so on, in the order of step 3."
+          ],
+          "ifNot": "Your fine-tune is not in the list? TaoMate only fits models made from MiniMax H3 Ref2VA. Your LoRA is not there? Put it in WanGP's folder for H3 LoRAs."
         },
         {
           "title": "WanGP's own form",
@@ -628,7 +692,7 @@
         "items": [
           {
             "cmd": "crisalida refine status",
-            "text": "What is open: the video, the shot and frame on screen, what to do, size, speed, and whether a render is running."
+            "text": "What is open: the video, the shot and frame on screen, what to do (and with LTX or TaoMate), size, speed, and whether a render is running."
           },
           {
             "cmd": "crisalida refine videos [--last N]",
@@ -759,12 +823,44 @@
             "text": "What to do (step 2): upscale = Upscale and enhance, objects = Refine objects, hdr = Convert to HDR (experimental). Each keeps its own notes."
           },
           {
+            "cmd": "crisalida refine engine <ltx|taomate>",
+            "text": "How Upscale and enhance makes the picture bigger (step 2): ltx = for calm shots, with squares and things (the default); taomate = TaoMate-RefVSR, for shots that move: it copies real detail from your photos onto the whole video, with no boxes. TaoMate needs WanGP 24.10 or newer."
+          },
+          {
+            "cmd": "crisalida refine photos",
+            "text": "The photos TaoMate copies detail from, for the open video: number, words, and the shot each one is for. Also the sentence Morpho writes for TaoMate from them."
+          },
+          {
+            "cmd": "crisalida refine photo-add --file <picture> [--text \"her face\"]",
+            "text": "Add a photo for TaoMate to copy detail from, with one or two words that say what it shows. Up to 6. A clear, close photo works best."
+          },
+          {
+            "cmd": "crisalida refine photo-words <n> [words…]",
+            "text": "Say what TaoMate's photo n shows, in one or two words (\"her face\", \"the shawl\"). Words or --text; no words empties it."
+          },
+          {
+            "cmd": "crisalida refine photo-shot <n> <every|this>",
+            "text": "Use TaoMate's photo n in every shot, or only in the shot on screen."
+          },
+          {
+            "cmd": "crisalida refine photo-remove <n>",
+            "text": "Take TaoMate's photo n away. The picture file itself stays where it is."
+          },
+          {
+            "cmd": "crisalida refine faces <on|off>",
+            "text": "Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with real skin, and puts it back. Takes longer."
+          },
+          {
+            "cmd": "crisalida refine taomate [model|lora|lora-strength|repaint|sentence] [value]",
+            "text": "TaoMate's \"More settings\" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>."
+          },
+          {
             "cmd": "crisalida refine size <fullhd|2k>",
             "text": "Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size."
           },
           {
             "cmd": "crisalida refine speed <fast|full>",
-            "text": "Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by Refine objects, HDR by LTX or finish steps only."
+            "text": "Speed of the whole-picture refine (step 4): fast = a half-size draft, then the finish at full size (the default); full = every step at full size, about three times as long in our test. Not used by TaoMate, Refine objects, HDR by LTX or finish steps only."
           },
           {
             "cmd": "crisalida refine how <one|apart>",
@@ -807,8 +903,8 @@
             "text": "Open a saved project (see projects). It sets the cuts, ticks and notes of its video back to what was saved: undo does not take that back."
           },
           {
-            "cmd": "crisalida refine render [--wait] [--mode M] [--size S] [--each|--whole]",
-            "text": "Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. Cannot be undone: stop it with stop."
+            "cmd": "crisalida refine render [--wait] [--mode M] [--size S] [--each|--whole] [--agree]",
+            "text": "Press the render button (it uses the GPU on WanGP). --mode, --size, --each or --whole change those choices first, as if clicked. --wait follows it to the end. When TaoMate has to download its files first, it says how big they are and stops: --agree says yes to that. Cannot be undone: stop it with stop."
           },
           {
             "cmd": "crisalida refine stop",

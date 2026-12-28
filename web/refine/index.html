@@ -119,8 +119,18 @@
         <div class="choices" role="radiogroup" aria-label="What to do" id="modeChoices">
           <button type="button" role="radio" class="choice" data-mode="upscale" aria-checked="true">
             <span class="c-name">Upscale and enhance</span>
-            <span class="c-text">Makes the whole video bigger and sharper. Things you mark get extra care, each with its own words and photo.</span>
+            <span class="c-text" id="upscaleText">Makes the whole video bigger and sharper. Things you mark get extra care, each with its own words and photo.</span>
           </button>
+          <div class="engines" role="radiogroup" aria-label="How it is made bigger" id="engineChoices" hidden>
+            <button type="button" role="radio" class="choice" data-pick="ltx" aria-checked="true">
+              <span class="c-name">LTX</span>
+              <span class="c-text">For calm shots, where little moves. You can mark things and give each one its own words and photo.</span>
+            </button>
+            <button type="button" role="radio" class="choice" data-pick="taomate" aria-checked="false">
+              <span class="c-name">TaoMate</span>
+              <span class="c-text" id="taomateText">For shots that move. It copies real detail from your photos onto the whole video. No boxes to draw.</span>
+            </button>
+          </div>
           <button type="button" role="radio" class="choice" data-mode="objects" aria-checked="false">
             <span class="c-name">Refine objects</span>
             <span class="c-text">Leaves your video as it is and only improves the things you mark, each with its own words and photo.</span>

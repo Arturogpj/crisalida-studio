@@ -113,8 +113,8 @@
         },
         {
           "title": "Morpho · Refine",
-          "text": "Add real detail to a finished shot, tile by tile, with words for each square and for the things in it. Files end in `.morpho`.",
-          "when": "Adding real detail to a finished shot, tile by tile, with words for each square and thing.",
+          "text": "Add real detail to a finished shot. For calm shots: tile by tile, with words for each square and for the things in it. For shots that move: TaoMate, with your photos and no boxes. Files end in `.morpho`.",
+          "when": "Adding real detail to a finished shot, calm or moving.",
           "steps": [
             "Open the **Morpho** door (or morpho.crisalida.pictures).",
             "Drop a finished clip, describe squares/things in five steps, render in WanGP, then download the finished film.",

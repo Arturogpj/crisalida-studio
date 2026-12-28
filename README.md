@@ -12,7 +12,7 @@ They run on the WanGP you already have.
 |---|---|---|
 | **Calliope** | Write the film, then turn its lines into shots. | [Film, 1:59](https://crisalida.pictures/tools/calliope/) |
 | **Euterpe** | Write the music to the picture, then record it. | [Film, 2:16](https://crisalida.pictures/tools/euterpe/) |
-| **Morpho** | Add real detail to a finished shot, tile by tile. | [Film, 1:50](https://crisalida.pictures/tools/morpho/) |
+| **Morpho** | Add real detail to a finished shot, calm or moving. | [Film, 1:50](https://crisalida.pictures/tools/morpho/) |
 | **Iris** | Give a shot the look of a film, then change it. | [Film, 1:33](https://crisalida.pictures/tools/iris/) |
 
 Each film is the real app on a real scene, with the waiting cut out.
@@ -32,7 +32,7 @@ Crisálida Pictures and is not affiliated with, or endorsed by, WanGP.
 
 ## Install
 
-Needs WanGP 20.40 or newer (21.20 or newer for ACE Music in Euterpe).
+Needs WanGP 20.40 or newer (21.20 or newer for ACE Music in Euterpe, 24.10 or newer for TaoMate in Morpho).
 
 1. In WanGP, open **Apps & PlugIn Manager**.
 2. Under **Install from URL**, paste this into **GitHub URL**:
@@ -85,6 +85,16 @@ model already on this PC, download it and render, or cancel.
 Morpho's **Speed**, in step 04 Quality: **Fast** (the default) makes a half-size draft first and finishes it at full size;
 **Full** does every step at full size, the way Morpho worked before. On an RTX 4080 Super, 128 frames of a wide shot took 4 and a half to 5 and a half minutes
 the fast way (2176 x 896) and 13 min 4 s the full way (2240 x 960).
+
+Morpho makes a clip bigger in two ways, and you choose in step 02 What to do. **LTX** is for shots where little moves: it works
+square by square, and each thing you mark gets its own words and photo. **TaoMate** (TaoMate-RefVSR, new in WanGP 24.10) is for
+shots that move a lot: add up to 6 photos of what is in the shot, write one or two words under each, and it copies their detail
+onto the whole video, with no squares and no boxes. **Extra detail on faces**, in step 04, finds each face, follows it, draws it
+again much bigger and puts it back. Under More settings you can choose your own MiniMax H3 fine-tune (made from H3 Ref2VA) and a
+LoRA. The first time, Morpho says how much it has to download and waits for your press: about 2 GB for TaoMate, and about 39 GB
+more if you have no H3 Ref2VA model and text reader yet. With an older WanGP the TaoMate choice is grey and everything else works
+as before. TaoMate and MiniMax H3 have their own licences: TaoMate is marked for research and demonstration, and the H3 licence
+is not for every country. Read them before you use the result in paid work.
 
 Morpho's finish steps, in step 04 Quality, are NVIDIA's tools run by Morpho's own code: **Bigger with DLSS** (NVIDIA DLSS,
 any RTX card) and **Fast HDR** (NVIDIA TrueHDR, HDR10 out). They need NVIDIA's files once: press **Agree and download**

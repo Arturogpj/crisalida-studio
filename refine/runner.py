@@ -26,6 +26,7 @@ from . import store
 SIZE_CHOICES = {"fullhd": "Full HD (1920 x 1088)", "2k": "2K (2048 x 1152)"}
 MODES = ("upscale", "objects", "hdr")
 SPEEDS = ("fast", "full")   # fast: 2 Phases and fewer windows; full: 1 Phase and every window (what Morpho always did before 1.10)
+ENGINES = ("ltx", "taomate")   # what makes the whole picture bigger: LTX for calm shots, TaoMate for shots that move (WanGP 24.10 or newer)
 HOW = {"one": "One whole video", "apart": "Only the ticked shots, each as its own file"}
 RESULTS = store.DATA / "results.json"
 
@@ -42,6 +43,12 @@ def saved_speed():
     from .ltx_tiled import _load_config
     speed = _load_config().get("speed")
     return speed if speed in SPEEDS else "fast"
+
+
+def saved_engine():
+    from .ltx_tiled import _load_config
+    engine = _load_config().get("engine")
+    return engine if engine in ENGINES else "ltx"
 
 
 def store_for(mode):
@@ -106,7 +113,7 @@ def stop(job_id=None):
     return True
 
 
-def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None):
+def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None, engine=None, taomate=None, agree=False):
     """Check the request, then render in a thread. -> the job record (public part)."""
     if mode not in MODES:
         raise RefineError("Pick what to do first: Upscale and enhance, Refine objects or Convert to HDR.")
@@ -115,6 +122,11 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None)
     speed = speed or saved_speed()
     if speed not in SPEEDS:
         raise RefineError("Pick a speed: Fast or Full.")
+    engine = engine or saved_engine()
+    if engine not in ENGINES:
+        raise RefineError("Pick LTX or TaoMate.")
+    if mode != "upscale":   # boxes and HDR are LTX's
+        engine = "ltx"
     if how not in HOW:
         raise RefineError("Pick what you get: one whole video, or each shot as its own file.")
     if not source or not os.path.isfile(source):
@@ -127,10 +139,13 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None)
         raise RefineError(missing)
     if not fake and paths.old_plugin_enabled("refine", store.server_config):
         raise RefineError("The old LTX Tiled Refine plugin is still switched on in WanGP. Switch it off in WanGP's plugins, restart WanGP, then render here.")
+    tao = None
+    if engine == "taomate":
+        tao = _check_taomate(source, ve, taomate, agree)
     with _lock:
         if current() is not None:
             raise RefineError("Morpho is already rendering. Wait for it to finish, or press Stop.")
-        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "speed": speed, "source": source, "ve": ve,
+        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "speed": speed, "engine": engine, "taomate": tao, "source": source, "ve": ve,
                   "stage": "Starting", "progress": 0.0, "shot": None, "files": [], "result": None, "error": None, "message": None,
                   "started": time.time(), "finished": None, "fake": fake, "_stop": False, "_job": None, "_worker": None}
         _jobs[record["id"]] = record
@@ -138,6 +153,30 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None)
             _jobs.pop(next(iter(_jobs)))
     threading.Thread(target=_run, args=(record,), name=f"morpho-{record['id']}", daemon=True).start()
     return _public(record)
+
+
+def _check_taomate(source, ve, change, agree):
+    """The settings this render uses, or a plain sentence why it cannot start. Nothing is downloaded without the person's yes."""
+    from . import taomate
+    from .tile_prompts_ui import clip_stamp
+    from .ve import fast_hdr_on, is_hdr
+    why = taomate.why_not()
+    if why:
+        raise RefineError(why)
+    skipped = bool(ve.get("fast_finish")) and (ve.get("neural") or ve.get("dlss") or fast_hdr_on(ve, "upscale"))
+    settings = taomate.clean(change, base=taomate.saved())
+    listed = taomate.models()
+    settings = taomate.resolved(settings, listed)
+    if skipped:
+        return settings
+    if is_hdr(source):
+        raise RefineError("TaoMate works on normal videos, and this one is HDR. Use LTX for it.")
+    need = taomate.to_download(settings, listed)
+    if need and not agree:
+        raise RefineError(taomate.download_words(need) + " Press Download and start to say yes.")
+    if not taomate.load_notes(clip_stamp(source))["photos"] and settings["faces"]:
+        print("[Morpho] TaoMate runs without photos: the faces are only sharpened a little, with nothing to copy from")
+    return settings
 
 
 def _run(record):
@@ -151,7 +190,7 @@ def _run(record):
             files = out[3] if len(out) > 3 else [final]
             record.update(state="done", stage="Done", progress=1.0, files=files,
                           result={"file": final, "before": before, "spots": json.loads(spots) if isinstance(spots, str) else spots})
-            _remember_result({"id": record["id"], "mode": record["mode"], "size": record["size"], "speed": record["speed"], "file": final, "files": files, "before": before,
+            _remember_result({"id": record["id"], "mode": record["mode"], "size": record["size"], "speed": record["speed"], "engine": record["engine"], "file": final, "files": files, "before": before,
                               "spots": record["result"]["spots"], "source": record["source"], "fake": record["fake"], "ve": record.get("ve"),
                               "created": time.time(), "message": record.get("message")})
     except RefineError as error:
@@ -196,6 +235,18 @@ def _session():
     return session
 
 
+def _wait_for_calliope(record, say):
+    """Calliope's renders do not stand in WanGP's own queue (they use WanGP's API line), so WanGP would start ours in the middle of one
+    and both would fail. -> False when Stop was pressed while waiting."""
+    from shared.api import _GENERATION_LOCK
+    while not _GENERATION_LOCK.acquire(timeout=0.5):
+        if record["_stop"]:
+            return False
+        say("waiting for the render that is running now")
+    _GENERATION_LOCK.release()
+    return not record["_stop"]
+
+
 def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=True, hdr=False, shot=None):
     """One shot, start to finish. -> (finished file, its info, its things), or None when stopped.
     must=False: a shot with nothing to do comes back as it is instead of being an error."""
@@ -233,6 +284,8 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
                 progress(self.ratio, f"{prefix}{label} ({step} of {steps}): {getattr(update, 'status', '') or 'Refining'}")
 
         progress(0, f"{prefix}{label} ({step} of {steps}): starting")
+        if not _wait_for_calliope(record, lambda text: progress(0, f"{prefix}{label} ({step} of {steps}): {text}")):
+            return None
         own_renders["count"] += 1
         try:
             job = _session().submit_task(settings, callbacks=Callbacks())
@@ -304,6 +357,85 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
                    on_frame=lambda index, total: progress(min(index / max(total, 1), 1.0), f"{prefix}Putting everything together") if index % 8 == 0 else None)
     print(f"{LOG} {prefix}refined {'the whole picture and ' if whole else ''}{len(refined)} thing(s) -> {final}")
     return final, info, things
+
+
+def taomate_clip(record, clip, size_choice, start=0, prefix="", shot=None, last=True, tiling=""):
+    """One shot made bigger by TaoMate, with the person's photos. -> (finished file, its info, no things), or None when stopped."""
+    from . import taomate
+    from .area_refine import _load_done, _remember_done, clip_info
+    from .ltx_tiled import LOG, own_job, own_renders
+    from .shots import load_cuts
+    from .tile_prompts_ui import clip_stamp
+    progress = lambda ratio, desc: _progress(record, ratio, desc, shot)
+    info = clip_info(clip)
+    notes = taomate.load_notes(clip_stamp(record["source"]))
+    photos = taomate.photos_for(notes, start, {0, *(load_cuts(record["source"]) or ([], 0))[0]})
+    settings = record["taomate"]
+    job = taomate.prepare(clip, info, size_choice, photos, notes["text"], settings)
+    plain = taomate.key_of(clip, job["size"], photos, job["words"], settings)
+    key = plain + ("_faces" if settings["faces"] else "")
+    done = _load_done()
+    if os.path.isfile(done.get(key, "")):
+        if last:
+            taomate.let_go()
+        return done[key], info, []
+    tiling = tiling or taomate.tiling_for_card()
+    job.update(base=done.get(plain) if settings["faces"] else None, tiling=tiling, part=taomate.part_for(info["n"]), last=last, label="The whole picture")
+    taomate.patch()
+
+    class Callbacks:
+        ratio = 0.0
+
+        def say(self, text):
+            progress(self.ratio, f"{prefix}{own_job.get('label') or 'TaoMate'}: {text}")
+
+        def on_status(self, text):
+            text = str(text or "").strip()
+            if text:
+                self.say(text)
+
+        def on_progress(self, update):
+            self.ratio = max(0.0, min(1.0, float(getattr(update, "progress", 0)) / 100.0))
+            self.say(getattr(update, "status", "") or "Working")
+
+    progress(0, f"{prefix}TaoMate: starting")
+    if not _wait_for_calliope(record, lambda text: progress(0, f"{prefix}TaoMate: {text}")):
+        return None
+    own_job.clear()
+    own_job.update(job)
+    own_renders["count"] += 1
+    file = None
+    try:
+        running = _session().submit_task(taomate.job_settings(job), callbacks=Callbacks())
+        record["_job"] = running
+        result = running.result()
+        if record["_stop"] or result.cancelled:
+            return None
+        if not (result.success and result.generated_files):
+            errors = list(result.errors or [])
+            said = str(getattr(errors[0], "message", errors[0]) if errors else "WanGP returned no video from TaoMate.")
+            full = own_job.get("full") or "out of memory" in said.lower()
+            if full and tiling != "Off":
+                raise RefineError("This shot is too long for your graphics card at this size. Choose a smaller size in step 04, or cut the shot in two with Cut here.")
+            if not full:
+                raise RefineError(said)
+        else:
+            file = result.generated_files[0]
+            looked = own_job.get("look") or {}
+    finally:
+        record["_job"] = None
+        own_renders["count"] -= 1
+        own_job.clear()
+        if file is None or last:
+            taomate.let_go()   # only when something is still loaded: a finished run has freed it already
+    if file is None:   # the shot did not fit on the card: once more, drawn in four overlapping parts of the picture, still never cut in time
+        print(f"{LOG} {prefix}TaoMate: not enough graphics memory, trying again in four parts of the picture")
+        return taomate_clip(record, clip, size_choice, start, prefix, shot, last, tiling="2x2")
+    _remember_done(key, file)
+    if settings["faces"] and not looked.get("faces"):
+        record["_note"] = " No face was found in it, so only the whole picture was done."
+    print(f"{LOG} {prefix}TaoMate made {job['size'][0]}x{job['size'][1]}, {len(photos)} photo(s), {len(looked.get('faces') or [])} face(s) -> {file}")
+    return file, info, []
 
 
 # ---- the finish steps (Neural DLSS, then DLSS upscale, then Fast HDR) ----
@@ -582,7 +714,7 @@ def _finish_shot(record, clip, ve, prefix=""):
 def refine(record, source, mode, size_choice, how):
     """-> (result file, spots JSON, the "before" file[, all files]) or None when stopped.
 
-    Order (the plan, section 1): LTX refine -> Neural DLSS -> DLSS upscale -> join -> Fast HDR.
+    Order (the plan, section 1): LTX refine (or TaoMate) -> Neural DLSS -> DLSS upscale -> join -> Fast HDR.
     With the LTX HDR engine, Neural DLSS and DLSS upscale run first on the normal-colour clip and
     LTX HDR runs last on that result (the owner's decision: every combination is allowed).
     "Fast finish only" skips the LTX refine: the ticked steps run on the source clip directly."""
@@ -598,6 +730,7 @@ def refine(record, source, mode, size_choice, how):
     ltx_hdr = mode == "hdr" and ve.get("hdr_engine") == "ltx"
     fast_hdr = ticks["fast_hdr"] and not ltx_hdr
     skip_refine = bool(ve.get("fast_finish")) and not ltx_hdr and (ticks["neural"] or ticks["dlss"] or fast_hdr)
+    with_taomate = record.get("engine") == "taomate"
     if not source:
         raise RefineError("Put your video in step 1 first.")
     if fast_hdr and is_hdr(source):
@@ -657,7 +790,7 @@ def refine(record, source, mode, size_choice, how):
             if final is None:
                 return stopped()
         else:
-            out = refine_clip(record, source, size_choice, whole, store_name, hdr=False)
+            out = taomate_clip(record, source, size_choice) if with_taomate else refine_clip(record, source, size_choice, whole, store_name, hdr=False)
             if out is None:
                 record["message"] = "Stopped."
                 return None
@@ -671,7 +804,7 @@ def refine(record, source, mode, size_choice, how):
             if made is None:
                 return stopped()
             final = made
-        record["message"] = "Done. Your refined video is saved in WanGP's outputs folder."
+        record["message"] = "Done. Your refined video is saved in WanGP's outputs folder." + record.get("_note", "")
         return final, spots_for_compare(info, things), source
 
     if not ticked:
@@ -686,7 +819,8 @@ def refine(record, source, mode, size_choice, how):
             if finished is None:
                 return None
             return finished, clip_info(shot_file), []
-        out = refine_clip(record, shot_file, size_choice, whole, store_name, prefix, must=False, shot=[index + 1, len(shots)])
+        out = (taomate_clip(record, shot_file, size_choice, shots[index][0], prefix, [index + 1, len(shots)], last=index == max(ticked)) if with_taomate
+               else refine_clip(record, shot_file, size_choice, whole, store_name, prefix, must=False, shot=[index + 1, len(shots)]))
         if out is None:
             return None
         final, info, things = out
@@ -813,6 +947,11 @@ def _fake_refine(record, source, mode, size_choice, how):
         if ltx_hdr and not finish(prefix, shot):   # LTX engine: finish steps first, LTX HDR last (as in refine())
             return None
         steps = (1 if whole else 0) + len(things)
+        if record.get("engine") == "taomate":
+            faces = bool((record.get("taomate") or {}).get("faces"))
+            if not walk(prefix, "TaoMate, the whole picture", 1, 1 + faces, shot) or (faces and not walk(prefix, "TaoMate, extra detail on the faces", 2, 2, shot)):
+                return None
+            return (True, info, []) if finish(prefix, shot) else None
         if whole and not walk(prefix, "The whole picture in HDR" if ltx_hdr else "The whole picture", 1, steps, shot):
             return None
         for number, thing in enumerate(things, 2 if whole else 1):

@@ -102,6 +102,7 @@ export function initStage(state, hooks) {
   function drawOverlay() {
     const info = state.clipInfo, notes = state.notes, lay = state.layout;
     if (!info || !notes) { overlay.innerHTML = ''; return; }
+    if (state.noBoxes) { overlay.className = 'overlay no-boxes'; overlay.innerHTML = ''; keyTicks.innerHTML = ''; return; }   // TaoMate: nothing is marked in the picture
     const squaresOn = state.mode !== 'objects';
     overlay.className = 'overlay ' + (!squaresOn || !state.showSquares ? 'no-squares ' : '') +
       (state.pick === 'squares' && squaresOn ? 'pick-squares' : 'pick-things dim-squares');
@@ -153,7 +154,7 @@ export function initStage(state, hooks) {
   }
 
   overlay.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !state.clipInfo) return;
+    if (event.button !== 0 || !state.clipInfo || state.noBoxes) return;
     pause();
     const boxEl = event.target.closest('.box');
     const at = toSource(event);

@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const MODE_NAMES = { upscale: 'Upscale and enhance', objects: 'Refine objects', hdr: 'Convert to HDR' };
 const SIZE_NAMES = { fullhd: 'Full HD (1920 x 1088)', '2k': '2K (2048 x 1152)' };
 const SPEED_NAMES = { fast: 'Fast', full: 'Full (slower)' };
+const ENGINE_NAMES = { ltx: 'LTX', taomate: 'TaoMate' };
 const HOW_NAMES = { one: 'One whole video', apart: 'Each shot its own file' };
 
 const VE_DEFAULT = {
@@ -26,6 +27,7 @@ const state = {
   brand: null, status: null, settings: null, preview: false, ve: { ...VE_DEFAULT }, veStatus: null,
   source: null, shot: 0, clip: null, frames: 1, clipInfo: null, frame: 0,
   mode: 'upscale', size: 'fullhd', speed: 'fast', how: 'one',
+  engine: 'ltx', tao: { model: '', lora: null, lora_strength: 2, repaint: 0.65, faces: false }, taoInfo: null, taoNotes: { photos: [], text: '', sentence: '' }, noBoxes: false,
   notes: null, layout: null, sel: null, pick: 'things', showSquares: true,
   step: 1, job: null, result: null, results: [], videos: [], known: [],
   project: { name: '', modified: null }, dirty: false, view: 'picture',
@@ -51,6 +53,7 @@ async function attempt(job, quietOk = true) {
   }
 }
 const debounce = (fn, ms) => { let t = 0; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const sleepFor = (ms) => new Promise((r) => setTimeout(r, ms));
 const selectedThing = () => (state.sel?.kind === 'thing' ? state.notes?.things.find((t) => t.id === state.sel.id) : null);
 const multiShot = () => (state.source?.shots.length || 0) > 1;
 
@@ -62,8 +65,73 @@ const dlssFinal = (w, h) => { const f = DLSS_FACTORS[veOf().dlss_mode] || 1; ret
 const skippingRefine = () => { const ve = veOf(); return !!ve.fast_finish && (ve.neural || ve.dlss || fastHdrOn()) && !ltxHdr(); };
 // Speed is for the whole-picture refine. An older Helicon still running in WanGP has no `speed` and always renders the full way.
 const hasSpeed = () => !!state.settings?.speed;
-const speedCounts = () => hasSpeed() && state.mode !== 'objects' && !ltxHdr() && !skippingRefine();
+const speedCounts = () => hasSpeed() && state.mode !== 'objects' && !ltxHdr() && !skippingRefine() && !taoOn();
 const speedOut = () => (hasSpeed() ? { speed: state.speed } : {});
+// TaoMate is the other way to make the whole picture bigger. An older Helicon in WanGP has no `engine`: then the page is LTX only, as before.
+const hasTao = () => !!state.settings?.engine;
+const taoOn = () => hasTao() && state.engine === 'taomate' && state.mode === 'upscale';
+const engineOut = () => (hasTao() ? { engine: state.engine, taomate: state.tao } : {});
+const syncEngine = () => { state.noBoxes = taoOn(); };
+async function loadTaoInfo() {
+  if (!hasTao()) return;
+  const info = await get('taomate').catch(() => null);
+  if (!info) return;
+  state.taoInfo = info;
+  if (!info.ok && state.engine === 'taomate') state.engine = 'ltx';
+  syncEngine(); renderEngine(); renderDescribe(); renderQuality(); renderRender(); renderSums();
+}
+async function saveEngine() {
+  if (!hasTao()) return null;
+  const s = await attempt(() => put('settings', { engine: state.engine, taomate: state.tao }));
+  if (s) { state.settings = s; state.tao = s.taomate; await loadTaoInfo(); }
+  return s;
+}
+async function loadTaoNotes() {
+  if (!hasTao() || !state.source) return;
+  const n = await get('taomate/photos', { source: state.source.source }).catch(() => null);
+  if (n) state.taoNotes = n;
+}
+let taoSaving = Promise.resolve();
+const pushTao = debounce(() => {
+  if (!hasTao() || !state.source) return;
+  const source = state.source.source, body = { source, photos: state.taoNotes.photos, text: state.taoNotes.text };
+  taoSaving = taoSaving.then(() => put('taomate/photos', body)).then((n) => {
+    if (n && state.source?.source === source) { state.taoNotes.sentence = n.sentence; const el = $('taoText'); if (el) el.placeholder = n.sentence; }
+  }).catch((error) => { failures += 1; lastError = error.message || String(error); toast(lastError, true); });
+}, 350);
+function commitTao() { pushTao(); markDirty(); renderSums(); renderRender(); }
+async function setEngine(engine) {
+  if (!hasTao() || !(engine in ENGINE_NAMES) || engine === state.engine) return;
+  if (engine === 'taomate' && state.taoInfo && !state.taoInfo.ok) { toast(state.taoInfo.why, true); return; }
+  state.engine = engine;
+  syncEngine();
+  state.sel = null;
+  if (state.clip) await loadLayout();
+  setPick(state.pick);
+  renderEngine(); renderDescribe(); renderQuality(); renderRender(); renderSums(); markDirty();
+  await saveEngine();
+}
+async function setTao(patch) {
+  state.tao = { ...state.tao, ...patch };
+  renderQuality(); renderRender(); renderSums(); markDirty();
+  return saveEngine();
+}
+async function addTaoPhotos(files, words = '') {
+  const max = state.taoInfo?.max_photos || 6;
+  for (const file of files) {
+    if (state.taoNotes.photos.length >= max) { toast(`TaoMate takes ${max} photos at most. Remove one first.`, true); break; }
+    const kept = await attempt(() => post('photo', file, { name: file.name }));
+    if (!kept) continue;
+    const used = state.taoNotes.photos.map((p) => Number(p.id) || 0);
+    state.taoNotes.photos.push({ id: String((used.length ? Math.max(...used) : 0) + 1), photo: kept.photo, text: words, only: null });
+  }
+  commitTao(); renderDescribe();
+  if (!words) document.querySelector('.tao-photos li:last-child input')?.focus();
+}
+function removeTaoPhoto(id) {
+  state.taoNotes.photos = state.taoNotes.photos.filter((p) => p.id !== id);
+  commitTao(); renderDescribe();
+}
 async function saveSpeed() {
   if (!hasSpeed()) return null;
   const s = await attempt(() => put('settings', { speed: state.speed }));
@@ -102,12 +170,16 @@ let historyStack = [], lastHistoryClip = null;       // [{label, snap}] oldest f
 let historyIndex = -1, historyTimer = 0, restoringHistory = false;
 const snapNow = () => JSON.stringify({
   clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, ...speedOut(), how: state.how, ve: veOf(),
+  ...(hasTao() ? { ...engineOut(), taoNotes: { photos: state.taoNotes.photos, text: state.taoNotes.text } } : {}),
   ticked: state.source?.shots?.map((s) => !!s.ticked) || null,
 });
 function inferLabel(prev, cur) {
   const a = JSON.parse(prev), b = JSON.parse(cur);
   if (JSON.stringify(a.ve) !== JSON.stringify(b.ve)) return 'Changed the finish steps';
   if (a.mode !== b.mode) return `Changed to ${MODE_NAMES[b.mode] || b.mode}`;
+  if (a.engine && a.engine !== b.engine) return `Changed to ${ENGINE_NAMES[b.engine] || b.engine}`;
+  if (JSON.stringify(a.taomate) !== JSON.stringify(b.taomate)) return 'Changed a TaoMate setting';
+  if (JSON.stringify(a.taoNotes) !== JSON.stringify(b.taoNotes)) return 'Changed the photos';
   if (a.size !== b.size) return `Changed size to ${SIZE_NAMES[b.size] || b.size}`;
   if (a.speed && a.speed !== b.speed) return `Changed speed to ${SPEED_NAMES[b.speed] || b.speed}`;
   if (a.how !== b.how) return `Changed to ${HOW_NAMES[b.how] || b.how}`;
@@ -132,7 +204,7 @@ function scheduleHistory() {
     const label = cur ? inferLabel(cur.snap, snap) : 'Opened the clip';
     const now = Date.now();
     if (historyStack.length && now - (historyStack[historyStack.length - 1].at || 0) < 1500
-        && ['Edited notes', 'Wrote square words', 'Moved a thing', 'Edited a thing'].includes(label)) {
+        && ['Edited notes', 'Wrote square words', 'Changed the photos', 'Moved a thing', 'Edited a thing'].includes(label)) {
       historyStack[historyStack.length - 1] = { label, snap, at: now };   // typing/dragging = one step
     } else {
       historyStack.push({ label, snap, at: now });
@@ -153,6 +225,13 @@ function applySnap(snap) {
   try {
     state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how; state.ve = { ...VE_DEFAULT, ...(s.ve || {}) };
     if (s.speed in SPEED_NAMES && s.speed !== state.speed) { state.speed = s.speed; saveSpeed(); }
+    if (s.engine in ENGINE_NAMES && hasTao()) {
+      const changed = s.engine !== state.engine;
+      state.engine = s.engine; state.tao = { ...state.tao, ...(s.taomate || {}) };
+      if (s.taoNotes) { state.taoNotes = { ...state.taoNotes, ...s.taoNotes }; pushTao(); }
+      syncEngine(); renderEngine(); setPick(state.pick); saveEngine();
+      if (changed) loadLayout().then(() => { stage.drawOverlay(); renderQuality(); renderRender(); });
+    }
     saveVe();
     if (Array.isArray(s.ticked) && state.source) s.ticked.forEach((t, i) => { if (state.source.shots[i]) state.source.shots[i].ticked = t; });
     if (!selectedThing() && state.sel?.kind === 'thing') state.sel = null;
@@ -219,6 +298,7 @@ function newId() {
 
 function placeThing(spot) {
   if (!state.notes) return;
+  if (taoOn()) { toast('TaoMate needs no boxes. Add your photos in step 3.'); return; }
   if (ltxHdr()) { toast('Convert to HDR by LTX uses the squares only. Switch to Squares to describe a part of the picture.'); return; }
   let thing = selectedThing();
   if (!thing) {
@@ -235,6 +315,7 @@ function placeThing(spot) {
 
 function addThing() {
   if (!state.clipInfo) { toast('Put your video in step 1 first.'); return; }
+  if (taoOn()) { toast('TaoMate needs no boxes. Add your photos in step 3.'); return; }
   if (ltxHdr()) { toast('Convert to HDR by LTX uses the squares only.'); return; }
   const thing = { id: newId(), name: `Thing ${state.notes.things.length + 1}`, text: '', photo: '', size: 0.2, moves: false,
     keys: { [String(state.frame)]: [state.clipInfo.w / 2, state.clipInfo.h / 2] }, trust: 1.0 };
@@ -287,16 +368,17 @@ document.querySelectorAll('.step-head').forEach((head) => head.addEventListener(
 
 function renderSums() {
   $('sum1').textContent = state.source ? state.source.name : '';
-  $('sum2').textContent = MODE_NAMES[state.mode];
+  $('sum2').textContent = taoOn() ? 'Upscale · TaoMate' : MODE_NAMES[state.mode];
   const things = ltxHdr() ? 0 : (state.notes?.things.length || 0);
   const squares = state.mode === 'objects' ? 0 : Object.values(state.notes?.squares || {}).filter((t) => t.trim()).length;
   $('sum3').textContent = state.notes ? [things && `${things} thing${things > 1 ? 's' : ''}`, squares && `${squares} square${squares > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || 'nothing yet' : '';
+  if (taoOn()) { const n = state.taoNotes.photos.length; $('sum3').textContent = n ? `${n} photo${n > 1 ? 's' : ''}` : 'no photos yet'; }
   const ve = veOf();
-  $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')), speedCounts() && SPEED_NAMES[state.speed],
+  $('sum4').textContent = [(state.mode === 'objects' ? 'own size' : (state.size === '2k' ? '2K' : 'Full HD')), speedCounts() && SPEED_NAMES[state.speed], taoOn() && state.tao.faces && 'extra faces',
     ve.neural && 'Neural DLSS', ve.dlss && 'DLSS bigger', fastHdrOn() && 'Fast HDR', ve.fast_finish && 'only these'].filter(Boolean).join(' · ');
   const job = state.job;
   $('sum5').textContent = job && ['queued', 'running'].includes(job.state) ? `${Math.round((job.progress || 0) * 100)}%` : job?.state === 'done' ? 'done' : '';
-  document.querySelectorAll('#modeChoices .choice').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
+  document.querySelectorAll('#modeChoices [data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === state.mode)));
 }
 
 // ---------- step 1: source ----------
@@ -347,6 +429,7 @@ async function chooseSource(path, { shot = 0, frame = null } = {}) {
   setView('picture');
   $('viewCompare').disabled = true;
   lastResultFor(data.source);
+  await loadTaoNotes();
   await openShot(Math.min(shot, data.shots.length - 1), { frame });
   showLoading(false);
   renderVideos();
@@ -388,7 +471,7 @@ async function openShot(index, { frame = null } = {}) {
 
 async function loadLayout() {
   if (!state.clip) return;
-  const lay = await attempt(() => get('layout', { clip: state.clip, mode: state.mode, frame: state.frame, size: state.size }));
+  const lay = await attempt(() => get('layout', { clip: state.clip, mode: state.mode, frame: state.frame, size: state.size, engine: taoOn() ? 'taomate' : undefined }));
   if (lay) state.layout = lay;
 }
 
@@ -464,6 +547,28 @@ $('modeChoices').addEventListener('click', (event) => {
   const b = event.target.closest('[data-mode]');
   if (b) setMode(b.dataset.mode);
 });
+$('engineChoices').addEventListener('click', (event) => {
+  const b = event.target.closest('[data-pick]');
+  if (b) setEngine(b.dataset.pick);
+});
+$('engineChoices').addEventListener('keydown', (event) => {
+  if (!/^Arrow/.test(event.key)) return;
+  event.preventDefault(); event.stopPropagation();
+  const next = state.engine === 'ltx' ? 'taomate' : 'ltx';
+  setEngine(next);
+  document.querySelector(`[data-pick="${next}"]`).focus();
+});
+// LTX or TaoMate: shown under Upscale and enhance, only when the Helicon in WanGP knows both.
+function renderEngine() {
+  const on = hasTao() && state.mode === 'upscale';
+  $('engineChoices').hidden = !on;
+  $('upscaleText').textContent = on ? 'Makes the whole video bigger and sharper. Pick how:' : 'Makes the whole video bigger and sharper. Things you mark get extra care, each with its own words and photo.';
+  const cannot = !!state.taoInfo && !state.taoInfo.ok;
+  document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pick === state.engine)));
+  document.querySelector('[data-pick="taomate"]').setAttribute('aria-disabled', String(cannot));
+  $('taomateText').textContent = cannot ? state.taoInfo.why : 'For shots that move. It copies real detail from your photos onto the whole video. No boxes to draw.';
+  $('pickSeg').hidden = state.view === 'compare' || taoOn();
+}
 $('modeChoices').addEventListener('keydown', (event) => {
   const order = ['upscale', 'objects', 'hdr'];
   const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
@@ -479,6 +584,7 @@ async function setMode(mode) {
   if (mode === 'objects' && state.pick === 'squares') state.pick = 'things';
   if (mode === 'hdr' && veOf().hdr_engine !== 'fast') state.pick = 'squares';
   state.sel = null;
+  syncEngine(); renderEngine();
   renderSums();
   setPick(state.pick);
   if (state.source) await openShot(state.shot, { frame: state.frame });
@@ -505,6 +611,7 @@ function renderThingHint() {
   const thing = selectedThing();
   let text = '';
   if (!state.clip) text = '';
+  else if (taoOn()) text = 'TaoMate works on the whole picture: add your photos in step 3.';
   else if (state.pick === 'squares') text = 'Click a square, then write what is in that part of the picture.';
   else if (!thing) text = 'Click a face or an object in the picture to give it its own box.';
   else if (thing.moves) text = `${thing.name} follows its places (${Object.keys(thing.keys).length} so far). Move along the frames: wherever the box is off, drag it onto the thing again.`;
@@ -517,6 +624,7 @@ function renderDescribe() {
   const body = $('describe');
   renderThingHint();
   if (!state.notes) { body.innerHTML = '<p class="p">Put your video in step 1 first.</p>'; return; }
+  if (taoOn()) { renderTaoDescribe(body); return; }
   const squaresOn = state.mode !== 'objects', thingsOn = !ltxHdr();
   let html = '';
   if (squaresOn) {
@@ -570,6 +678,30 @@ function renderDescribe() {
   }
   body.innerHTML = html;
   bindDescribe();
+}
+
+// Step 3 with TaoMate: photos, and a word or two under each. Nothing is placed in the picture.
+function renderTaoDescribe(body) {
+  const photos = state.taoNotes.photos, max = state.taoInfo?.max_photos || 6;
+  body.innerHTML = '<div class="group"><div class="sub-head"><span class="cr-cap">Photos to copy from</span></div>' +
+    '<p class="p small">Add a clear, close photo of anything that should look real: a face, a dress, a sign. Then write one or two words under it, like “her face”.</p>' +
+    (photos.length ? '<ul class="tao-photos">' + photos.map((p, i) => `<li data-photo="${esc(p.id)}"><div class="ph" style="background-image:url('${fileUrl(p.photo)}')"><b>${i + 1}</b></div><div>` +
+      `<label class="field"><span class="cr-cap">What is it?</span><input id="taoWords-${esc(p.id)}" maxlength="300" spellcheck="false" placeholder="${i ? 'the shawl' : 'her face'}" value="${esc(p.text)}"></label>` +
+      '<div class="acts">' + (multiShot() ? `<button class="link" type="button" data-only>${p.only === null || p.only === undefined ? 'Used in every shot' : `Only in shot ${(state.source.shots.findIndex((s) => s.start === p.only) + 1) || '?'}`}</button>` : '') +
+      '<button class="link" type="button" data-off>Remove</button></div></div></li>').join('') + '</ul>' : '') +
+    (photos.length < max ? `<label class="tao-add" tabindex="0" id="taoAdd">${photos.length ? 'Add another photo' : 'Add a photo'}<input type="file" id="taoFile" accept="image/*" multiple hidden></label>` : '') +
+    `<p class="hint-s" style="margin-top:14px">${photos.length ? 'Morpho tells TaoMate which photo is which. You never show it where things are.' : 'It also works without photos, but then it has nothing to copy, so the detail is a guess.'}</p></div>`;
+  $('taoAdd')?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('taoFile').click(); } });
+  $('taoFile')?.addEventListener('change', (event) => addTaoPhotos([...event.target.files]));
+  body.querySelectorAll('[data-photo]').forEach((li) => {
+    const photo = photos.find((p) => p.id === li.dataset.photo);
+    li.querySelector('input').addEventListener('input', (event) => { photo.text = event.target.value; commitTao(); });
+    li.querySelector('[data-off]').addEventListener('click', () => removeTaoPhoto(photo.id));
+    li.querySelector('[data-only]')?.addEventListener('click', () => {
+      photo.only = photo.only === null || photo.only === undefined ? state.source.shots[state.shot].start : null;
+      commitTao(); renderDescribe();
+    });
+  });
 }
 
 function bindDescribe() {
@@ -696,7 +828,7 @@ function veFlowHtml() {
   const factor = DLSS_FACTORS[ve.dlss_mode] || 1;
   const steps = ltx
     ? [['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['LTX HDR', true]]
-    : [[state.mode === 'objects' ? 'Refine things' : 'LTX refine', !skip], ['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['Fast HDR', hdr]];
+    : [[state.mode === 'objects' ? 'Refine things' : taoOn() ? 'TaoMate' : 'LTX refine', !skip], ['Neural DLSS', neural], [`DLSS ×${+factor.toFixed(2)}`, dlss], ['Fast HDR', hdr]];
   return `<ol class="fin-flow" aria-label="What runs, in this order">${steps.map(([n, on]) => `<li class="${on ? 'on' : ''}"><span>${esc(n)}</span></li>`).join('')}</ol>`;
 }
 function veGroupHtml() {
@@ -766,7 +898,7 @@ function veGroupHtml() {
   html += '</div>';
   if (any && !ltx) {
     html += `<label class="check fin-skip"><input class="tick" type="checkbox" id="veFastFinish" ${ve.fast_finish ? 'checked' : ''}>` +
-      `<span><b>Only these steps.</b> Skip the ${state.mode === 'objects' ? 'refine of the things' : 'LTX refine'} and run only the ticked steps on your video as it is, like Visual Enhancer did.</span></label>`;
+      `<span><b>Only these steps.</b> Skip ${state.mode === 'objects' ? 'the refine of the things' : taoOn() ? 'TaoMate' : 'the LTX refine'} and run only the ticked steps on your video as it is, like Visual Enhancer did.</span></label>`;
   }
 
   const down = st?.download;
@@ -862,6 +994,12 @@ function renderQuality() {
     `<div class="seg" role="radiogroup" aria-label="Speed" id="speedSeg">${Object.entries(SPEED_NAMES).map(([key, name]) =>
       `<button type="button" role="radio" id="speed-${key}" data-speed="${key}" aria-checked="${state.speed === key}">${name}</button>`).join('')}</div>` +
     '<p class="p small" style="margin-top:14px">Fast makes a half-size draft first and finishes it at full size; Full does every step at full size and took about three times as long in our test.</p></div>';
+  if (taoOn()) {
+    $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + taoFacesHtml() + veGroupHtml() + taoMoreHtml();
+    bindSize(); bindTao(); bindVeGroup();
+    if (focused && $(focused)) $(focused).focus({ preventScroll: true });
+    return;
+  }
   const ownWay = hasSpeed() ? 'Morpho\'s own renders follow Speed above and never use the face reference.' : 'Morpho\'s own renders always use quality tiles, one phase and no face reference.';
   $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + speedPart + veGroupHtml() +
     `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">WanGP's own form</span></div>` +
@@ -879,10 +1017,7 @@ function renderQuality() {
     '<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Refine a still</span></div>' +
     '<p class="p small">To refine a picture instead of a video, drop it in step 1 or choose it here. It becomes a short still clip; the refined picture is also saved as a PNG in WanGP\'s outputs folder.</p>' +
     '<label class="tb" tabindex="0" id="qStillPick">Choose a picture<input type="file" id="qStill" accept="image/*" hidden></label></div>';
-  $('sizeSeg')?.addEventListener('click', (event) => {
-    const b = event.target.closest('[data-size]');
-    if (b) setSize(b.dataset.size);
-  });
+  bindSize();
   $('speedSeg')?.addEventListener('click', (event) => {
     const b = event.target.closest('[data-speed]');
     if (b && b.dataset.speed !== state.speed) setSpeed(b.dataset.speed);
@@ -900,6 +1035,45 @@ function renderQuality() {
   $('qStill').addEventListener('change', (event) => { const f = event.target.files[0]; if (f) uploadSource(f); });
   bindVeGroup();
   if (focused && $(focused)) $(focused).focus({ preventScroll: true });
+}
+function bindSize() {
+  $('sizeSeg')?.addEventListener('click', (event) => {
+    const b = event.target.closest('[data-size]');
+    if (b) setSize(b.dataset.size);
+  });
+}
+// Step 4 with TaoMate: one tick, and the rest one click away.
+function taoFacesHtml() {
+  return '<div class="group"><label class="tao-tick"><input class="tick" type="checkbox" id="taoFaces" ' + (state.tao.faces ? 'checked' : '') + '>' +
+    '<span class="fin-name">Extra detail on faces</span><span class="fin-text">Morpho finds each face and follows it. It draws the face again, much bigger, with real skin, and puts it back. This takes longer.</span></label></div>';
+}
+let taoMoreOpen = false;
+function taoMoreHtml() {
+  const info = state.taoInfo || { models: [], loras: [], use: {} }, t = state.tao, use = info.use || {};
+  const model = info.models.some((m) => m.id === t.model) ? t.model : use.model, lora = t.lora === null ? (use.lora || '') : t.lora;
+  return `<details class="more" id="taoMore" ${taoMoreOpen ? 'open' : ''}><summary>More settings</summary>` +
+    `<label class="field"><span class="cr-cap">H3 model</span><select id="taoModel">${info.models.map((m) => `<option value="${esc(m.id)}" ${m.id === model ? 'selected' : ''}>${esc(m.name)}${m.here ? '' : ' (not on this PC yet)'}</option>`).join('')}</select></label>` +
+    '<p class="hint-s">TaoMate draws with a MiniMax H3 model. Your own fine-tunes are in this list when TaoMate fits them.</p>' +
+    `<label class="field"><span class="cr-cap">LoRA</span><select id="taoLora"><option value="">None</option>${info.loras.map((name) => `<option value="${esc(name)}" ${name === lora ? 'selected' : ''}>${esc(name.replace(/\.safetensors$/i, ''))}</option>`).join('')}</select></label>` +
+    (lora ? veRange('taoLoraStrength', 'LoRA strength', 0, 4, 0.1, t.lora_strength, veFix) : '') +
+    '<p class="hint-s">A LoRA changes the look a little. The realism slider at 2 gave the best skin in our test.</p>' +
+    veRange('taoRepaint', 'How much it repaints', 0.2, 0.9, 0.05, t.repaint, (v) => `${Math.round(v * 100)}%`) +
+    '<p class="hint-s">Higher draws more new detail, and can change small things like jewellery. 65% was the best in our test.</p>' +
+    `<label class="field"><span class="cr-cap">Your own sentence for TaoMate</span><textarea class="words" id="taoText" spellcheck="false" placeholder="${esc(state.taoNotes.sentence || '')}">${esc(state.taoNotes.text)}</textarea></label>` +
+    '<p class="hint-s">Leave it empty and Morpho writes the sentence you see in grey. In your own, call the photos &lt;Picture 1&gt;, &lt;Picture 2&gt; and so on.</p></details>';
+}
+function bindTao() {
+  $('taoFaces').addEventListener('change', (e) => setTao({ faces: e.target.checked }));
+  $('taoMore').addEventListener('toggle', (e) => { taoMoreOpen = e.target.open; });
+  $('taoModel').addEventListener('change', (e) => setTao({ model: e.target.value }));
+  $('taoLora').addEventListener('change', (e) => setTao({ lora: e.target.value }));
+  const range = (id, key, fmt) => {
+    $(id)?.addEventListener('input', (e) => { $(id + 'Out').textContent = fmt(e.target.value); });
+    $(id)?.addEventListener('change', (e) => setTao({ [key]: Number(e.target.value) }));
+  };
+  range('taoLoraStrength', 'lora_strength', veFix);
+  range('taoRepaint', 'repaint', (v) => `${Math.round(v * 100)}%`);
+  $('taoText').addEventListener('input', (e) => { state.taoNotes.text = e.target.value; commitTao(); });
 }
 async function setSize(size) {
   state.size = size;
@@ -935,14 +1109,16 @@ function renderRender() {
   const things = state.notes ? state.notes.things.length : 0;
   const squares = state.notes ? Object.values(state.notes.squares).filter((t) => t.trim()).length : 0;
   const ve = veOf(), ltx = ltxHdr(), skipping = skippingRefine();
-  const what = skipping ? 'Fast finish only (no LTX refine)' : MODE_NAMES[state.mode] + (state.mode === 'hdr' && ltx ? ' by LTX (experimental)' : state.mode === 'hdr' ? ' by Fast (NVIDIA)' : '');
+  const tao = taoOn(), down = tao && !skipping ? state.taoInfo?.download : null;
+  const what = skipping ? `Fast finish only (no ${tao ? 'TaoMate' : 'LTX refine'})` : MODE_NAMES[state.mode] + (tao ? ' with TaoMate' : '') + (state.mode === 'hdr' && ltx ? ' by LTX (experimental)' : state.mode === 'hdr' ? ' by Fast (NVIDIA)' : '');
   const rows = [['What', what]];
   if (state.mode !== 'objects' && !skipping) rows.push(['Size', state.layout?.render ? `${state.layout.render.w} x ${state.layout.render.h}` : SIZE_NAMES[state.size]]);
   if (speedCounts()) rows.push(['Speed', SPEED_NAMES[state.speed]]);
   if (ve.dlss && state.layout?.render) { const fin = dlssFinal(state.layout.render.w, state.layout.render.h); rows.push(['Final size', `${fin[0]} x ${fin[1]}`]); }
   if (src && src.shots.length > 1 && !ltx) rows.push(['Shots', `${ticked} of ${src.shots.length} ticked`], ['You get', HOW_NAMES[state.how]]);
-  if (!ltx && !skipping) rows.push(['Things in this shot', String(things)]);
-  if (state.mode !== 'objects' && !skipping) rows.push(['Squares with words', String(squares)]);
+  if (tao && !skipping) rows.push(['Photos', String(state.taoNotes.photos.length)], ['Extra detail on faces', state.tao.faces ? 'yes' : 'no']);
+  if (!ltx && !skipping && !tao) rows.push(['Things in this shot', String(things)]);
+  if (state.mode !== 'objects' && !skipping && !tao) rows.push(['Squares with words', String(squares)]);
   if (ve.neural) rows.push(['Neural DLSS', `style ${ve.nr_style}, intensity ${Number(ve.nr_intensity).toFixed(2)}, ${ve.nr_passes} pass${ve.nr_passes > 1 ? 'es' : ''}, tone ${Number(ve.nr_tone).toFixed(2)}, structure ${Number(ve.nr_structure).toFixed(2)}${ve.nr_automask && !ve.nr_mask ? `, skin ${Number(ve.nr_skin).toFixed(2)} + automatic mask` : ''}${ve.nr_mask ? ', your mask' : ''}, flow ${ve.nr_flow || 'high'}${ve.nr_depth ? `, depth ${ve.nr_depth_res}` : ''}`]);
   if (ve.dlss) rows.push(['Bigger with DLSS', `${ve.dlss_mode}, preset ${ve.dlss_preset}`]);
   if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
@@ -959,12 +1135,13 @@ function renderRender() {
     : ltx
       ? 'Experimental: the whole video is refined and converted to HDR10 in 2 Phases. It has not been tested from this page yet and needs much more time and memory than a normal render.' + ((ve.neural || ve.dlss) ? ' Neural DLSS and Bigger with DLSS run first on the normal-colour clip; LTX HDR runs last on that result.' : '')
       : skipping
-        ? 'Fast finish only: the LTX refine is skipped, and the ticked steps run on your clip as it is (ticked shots only, in the way you chose above).'
+        ? `Fast finish only: ${tao ? 'TaoMate' : 'the LTX refine'} is skipped, and the ticked steps run on your clip as it is (ticked shots only, in the way you chose above).`
+        : tao ? taoTime()
         : `It picks the model and all the settings, and keeps your video's sound. ${time}, plus about a minute per thing.${slowSquares} Pressing again only redoes what you changed.`)
     + (wholePicture ? ' The ticked finish steps change the whole picture, not only the things.' : '');
   let html = src ? `<ul class="summary">${rows.map(([k, v]) => `<li>${k}<b>${esc(v)}</b></li>`).join('')}</ul>` : '<p class="p">Put your video in step 1 first.</p>';
-  html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${MODE_NAMES[state.mode]}</button>` +
-    '</div>';
+  html += `<div class="go-row"><button class="cr-btn go" type="button" id="goBtn" ${!src || running ? 'disabled' : ''} title="Ctrl+Enter">${down ? 'Download and start' : MODE_NAMES[state.mode]}</button>` +
+    '</div>' + (down ? `<p class="hint-s" style="margin:14px 0 0">${esc(down.words)} It happens once, in WanGP, and then the render starts by itself.</p>` : '');
   if (job) {
     const pctDone = Math.round((job.progress || 0) * 100);
     html += `<div class="prog"><div class="line${running ? ' busy' : ''}"><i style="width:${job.state === 'done' ? 100 : pctDone}%"></i></div>` +
@@ -995,6 +1172,16 @@ function renderRender() {
   }));
 }
 
+// Measured on 28 Dec 2026 (RTX 4080 Super).
+function taoTime() {
+  const r = state.layout?.render, words = (s) => (s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
+  const ticked = state.source ? state.source.shots.filter((s) => s.ticked).map((s) => s.frames) : [], shots = ticked.length ? ticked : [state.frames || 0];
+  // each shot is drawn in one piece, so twice as long takes almost four times the drawing (measured with 71, 107 and 213 frames)
+  const seconds = r ? shots.reduce((sum, frames) => { const share = (frames / 71) * ((r.w * r.h) / (1088 * 1920)); return sum + 20 * share + 50 * share ** 1.9 + (state.tao.faces ? 100 * (frames / 71) : 0); }, 40) : 0;
+  return (seconds > 41 ? `This takes ${words(seconds)} on an RTX 4080 Super${state.tao.faces ? ', and more with several faces' : ''}. ` : '') +
+    'It keeps your video’s sound and colours. Pressing again only redoes what you changed.';
+}
+
 let polling = 0;
 async function startRender() {
   if (!state.source) { toast('Put your video in step 1 first.'); return; }
@@ -1003,8 +1190,9 @@ async function startRender() {
     save(true);
     return;
   }
-  await saving;
-  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf() }));
+  await saving; await sleepFor(taoOn() ? 380 : 0); await taoSaving;
+  const agree = taoOn() && !!state.taoInfo?.download;   // the button said Download and start
+  const data = await attempt(() => post('render', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ...engineOut(), ...(agree ? { agree } : {}), ve: veOf() }));
   if (!data) return null;
   state.job = data;
   openStep(5);
@@ -1037,6 +1225,7 @@ function poll() {
         if (was !== data.job.state) {
           if (data.job.state === 'done') {
             toast(data.job.message || 'Done.');
+            if (state.taoInfo?.download) loadTaoInfo();
             state.result = data.job.result;
             await loadResults();
             showCompare();
@@ -1073,7 +1262,7 @@ function setView(view) {
   $('cmp').hidden = !cmp;
   $('pic').hidden = cmp || !state.clip;
   $('scrub').hidden = cmp || !state.clip;
-  $('pickSeg').hidden = cmp;
+  $('pickSeg').hidden = cmp || taoOn();
   $('stageHint').hidden = cmp;
   if (!state.clip) $('empty').hidden = cmp;
   if (!cmp && compare) { compare.destroy(); compare = null; }
@@ -1133,9 +1322,14 @@ async function openProjectText(text, fileName, fromFolder) {
   state.how = project.how in HOW_NAMES ? project.how : 'one';
   if (project.speed in SPEED_NAMES && hasSpeed()) { state.speed = project.speed; saveSpeed(); }   // a project from before Speed keeps the one set now
   state.ve = { ...VE_DEFAULT, ...(project.ve || {}) };
+  if (hasTao()) {   // a project from before TaoMate was made with LTX
+    state.engine = project.engine === 'taomate' && state.taoInfo?.ok !== false ? 'taomate' : 'ltx';
+    if (project.taomate) state.tao = { ...state.tao, ...project.taomate };
+    syncEngine(); renderEngine(); saveEngine();
+  }
   saveVe();
   setPick(state.mode === 'hdr' && state.ve.hdr_engine !== 'fast' ? 'squares' : 'things');
-  const restored = await attempt(() => post('project/restore', { source: project.source, mode: state.mode, shots: project.project?.shots || [] }));
+  const restored = await attempt(() => post('project/restore', { source: project.source, mode: state.mode, shots: project.project?.shots || [], ...(project.project?.taomate ? { taomate: project.project.taomate } : {}) }));
   if (!restored) return;
   setProjectName(fileName.replace(/\.(morpho|json)$/i, ''));
   state.project.modified = fromFolder ? Date.now() : null;
@@ -1154,11 +1348,11 @@ async function save(askName = false) {
     $('saveName').select();
     return;
   }
-  await saving;
+  await saving; await taoSaving;
   const data = await attempt(() => get('project', { source: state.source.source, mode: state.mode }));
   if (!data) return;
   const body = JSON.stringify({ morpho: 1, app: state.brand?.tools?.refine?.name || 'Morpho', saved: new Date().toISOString(), source: state.source.source,
-    mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf(), shot: state.shot, frame: state.frame, project: data }, null, 1);
+    mode: state.mode, size: state.size, how: state.how, ...speedOut(), ...engineOut(), ve: veOf(), shot: state.shot, frame: state.frame, project: data }, null, 1);
   const headers = state.project.modified ? { 'If-Unmodified-Since-Ms': String(state.project.modified) } : {};
   const name = state.project.name + ext();
   let done = await attempt(() => hubJSON('PUT', 'files/refine/' + encodeURIComponent(name), body, headers));
@@ -1188,7 +1382,7 @@ $('saveBtn').addEventListener('click', (event) => save(event.shiftKey));
 // ---------- remembered across restarts and new ports (the hub's kv, on disk) ----------
 const rememberLast = debounce(() => {
   if (!state.source) return;
-  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ve: veOf(), shot: state.shot,
+  hubJSON('PUT', 'kv/refine/last', { source: state.source.source, mode: state.mode, size: state.size, how: state.how, ...speedOut(), ...engineOut(), ve: veOf(), shot: state.shot,
     frame: state.frame, project: state.project.name, pick: state.pick }).catch(() => {});
   try { localStorage.setItem('morpho-last', JSON.stringify({ source: state.source.source })); } catch (_) { /* cache only */ }
 }, 800);
@@ -1202,8 +1396,9 @@ window.addEventListener('drop', (event) => {
   event.preventDefault();
   dragDepth = 0;
   document.body.classList.remove('dragging');
-  const file = event.dataTransfer?.files?.[0];
-  if (file) uploadSource(file);
+  const files = [...(event.dataTransfer?.files || [])];
+  if (files.length && taoOn() && state.step === 3 && files.every((f) => /^image\//.test(f.type))) { addTaoPhotos(files); return; }   // photos for TaoMate, dropped while adding photos
+  if (files[0]) uploadSource(files[0]);
 });
 
 // ---------- keyboard ----------
@@ -1283,6 +1478,8 @@ async function boot() {
   }
   state.settings = settings;
   if (settings?.speed in SPEED_NAMES) state.speed = settings.speed;
+  if (settings?.engine in ENGINE_NAMES) { state.engine = settings.engine; state.tao = { ...state.tao, ...settings.taomate }; }
+  syncEngine(); renderEngine(); loadTaoInfo();
   if (settings?.ve) state.ve = { ...VE_DEFAULT, ...settings.ve };
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
@@ -1298,6 +1495,8 @@ async function boot() {
     state.size = last.size in SIZE_NAMES ? last.size : 'fullhd';
     state.how = last.how in HOW_NAMES ? last.how : 'one';
     if (last.ve) state.ve = { ...VE_DEFAULT, ...last.ve };
+    if (last.engine in ENGINE_NAMES && hasTao() && state.taoInfo?.ok !== false) state.engine = last.engine;
+    syncEngine(); renderEngine();
     setPick(last.pick || (state.mode === 'hdr' && veOf().hdr_engine !== 'fast' ? 'squares' : 'things'));
     if (last.project) setProjectName(last.project);
     await chooseSource(last.source, { shot: last.shot || 0, frame: last.frame ?? null }).catch(() => {});
@@ -1311,6 +1510,7 @@ linkAgent({
   state, stage, toast, openStep, renderDescribe, renderSums, renderStrip, renderRender, renderQuality, commitNotes, markDirty,
   loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setSpeed, hasSpeed, speedCounts, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
+  hasTao, taoOn, setEngine, setTao, addTaoPhotos, removeTaoPhoto, commitTao, loadTaoInfo, taoSaving: () => taoSaving,
   setView, showCompare, setProjectName, save, openProjectText,
   saving: () => saving, failures: () => failures, lastError: () => lastError,
 });

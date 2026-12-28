@@ -24,7 +24,7 @@ It comes with the Crisálida Studio plugin for WanGP. WanGP must be running with
 - Connected through the studio's connector instead (an MCP server; `crisalida connect` sets it up for Claude Code, OpenCode
   or the Claude app)? Then the same commands are your tools `status`, `open`, `script`, `score`, `refine` and `grade`: put
   the words that follow `crisalida <tool>` in `command`. A job on the graphics card also needs `gpu_ok: true`, sent only
-  after the user's yes.
+  after the user's yes (not when the connector says this computer needs no yes).
 
 ## The loop
 
@@ -41,9 +41,10 @@ It comes with the Crisálida Studio plugin for WanGP. WanGP must be running with
 
 ## Rules
 
-- **GPU jobs: ask first, every time.** Renders, recordings and AI image jobs (Calliope takes, Euterpe `make` / `record`
+- **GPU jobs: ask first, every time** (unless the connector or the user's own instructions say GPU jobs need no yes:
+  then check that the card is free and go). Renders, recordings and AI image jobs (Calliope takes, Euterpe `make` / `record`
   / `foley` / `moment-redo`, Morpho `render`, Iris `ai-repaint` / `ai-redo` / `ai-depth`) use the user's GPU and cannot
-  be undone. Get a clear yes for each one. Where a `--dry` exists, use it first to show what would be sent.
+  be undone. When asking is needed, get a clear yes for each one. Where a `--dry` exists, use it first to show what would be sent.
 - **The first use of a function can download its AI model** (Euterpe `split` about 2 GB; Iris distances 1.3 GB, clicking and
   following a person 1.4 GB, Ripple 0.7 GB; WanGP's own models too). Tell the user before, and let it finish: the job's status
   says how far it is, and after Stop the next try continues it.
