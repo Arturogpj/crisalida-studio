@@ -70,6 +70,7 @@ def clean_ve(raw, base=None):
     out = dict(DEFAULT_VE)
     for source in (base or {}, raw or {}):
         if isinstance(source, dict):
+            source = skin.older(source)
             out.update({key: source[key] for key in DEFAULT_VE if key in source})
     for key in ("neural", "dlss", "fast_hdr", "fast_finish", "nr_automask", "nr_depth"):
         out[key] = bool(out[key])

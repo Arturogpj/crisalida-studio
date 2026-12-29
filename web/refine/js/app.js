@@ -20,7 +20,7 @@ const VE_DEFAULT = {
   nr_automask: false, nr_mask: '', nr_flow: 'high', nr_depth: false, nr_depth_res: 'full',
   dlss_mode: 'Quality', dlss_preset: 'Default',
   hdr_contrast: 100, hdr_saturation: 100, hdr_middle_gray: 50, hdr_peak: 1000,
-  skin: false, skin_who: 'woman-41', skin_sharp: 0, skin_strength: 1, skin_pores: 1, skin_lines: 0, skin_freckles: 0, skin_seed: 0, skin_shine: 1, skin_own: {},
+  skin: false, skin_who: 'woman-41', skin_sharp: 0.3, skin_strength: 0.3, skin_pores: 1, skin_lines: 0, skin_freckles: 0, skin_seed: 0, skin_shine: 1, skin_own: {},
 };
 const DLSS_MODES = ['DLAA', 'Quality', 'Balanced', 'Performance', 'Ultra Performance'];
 const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, 'Ultra Performance': 3 };
@@ -60,6 +60,14 @@ const selectedThing = () => (state.sel?.kind === 'thing' ? state.notes?.things.f
 const multiShot = () => (state.source?.shots.length || 0) > 1;
 
 // ---------- the finish steps (Neural DLSS, Bigger with DLSS, Real skin, Fast HDR) ----------
+// Settings kept by a Morpho before 1.16.0, when Pores started at 100 % (older() in refine/skin.py does the same): never used = start soft, used = keep that look.
+const SKIN_BEFORE = { skin_who: 'woman-41', skin_sharp: 0, skin_strength: 1, skin_pores: 1, skin_lines: 0, skin_freckles: 0, skin_seed: 0, skin_shine: 1 };
+function withVe(ve) {
+  const v = ve || {}, keys = Object.keys(SKIN_BEFORE);
+  if (v.skin_strength === undefined) return { ...VE_DEFAULT, ...v };
+  if (!v.skin && keys.every((k) => (v[k] ?? SKIN_BEFORE[k]) === SKIN_BEFORE[k])) return { ...VE_DEFAULT, ...v, ...Object.fromEntries(keys.map((k) => [k, VE_DEFAULT[k]])) };
+  return { ...VE_DEFAULT, ...SKIN_BEFORE, ...v };
+}
 const veOf = () => (state.ve = { ...VE_DEFAULT, ...(state.ve || {}) });
 const ltxHdr = () => state.mode === 'hdr' && veOf().hdr_engine !== 'fast';
 const fastHdrOn = () => (state.mode === 'hdr' ? veOf().hdr_engine === 'fast' : !!veOf().fast_hdr);
@@ -229,7 +237,7 @@ function applySnap(snap) {
   const s = JSON.parse(snap);
   restoringHistory = true;
   try {
-    state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how; state.ve = { ...VE_DEFAULT, ...(s.ve || {}) };
+    state.notes = s.notes; state.mode = s.mode; state.size = s.size; state.how = s.how; state.ve = withVe(s.ve);
     if (s.speed in SPEED_NAMES && s.speed !== state.speed) { state.speed = s.speed; saveSpeed(); }
     if (s.engine in ENGINE_NAMES && hasTao()) {
       const changed = s.engine !== state.engine;
@@ -950,7 +958,11 @@ const skinOwnHere = () => {   // the faces of THIS video that have their own ski
 // the skin on the face that is shown: its own, or the one for every face
 function skinNow() {
   const ve = veOf(), item = skinShown && skinShown.own >= 0 ? ve.skin_own?.list?.[skinShown.own] : null;
-  return item || { who: ve.skin_who, sharp: ve.skin_sharp ?? 0, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, lines: ve.skin_lines ?? 0, freckles: ve.skin_freckles ?? 0, seed: ve.skin_seed, shine: ve.skin_shine };
+  return item || skinBase();
+}
+function skinBase() {   // the skin for every face
+  const ve = veOf();
+  return { who: ve.skin_who, sharp: ve.skin_sharp ?? 0, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, lines: ve.skin_lines ?? 0, freckles: ve.skin_freckles ?? 0, seed: ve.skin_seed, shine: ve.skin_shine };
 }
 function skinHtml() {
   const now = skinNow(), own = !!skinShown && skinShown.own >= 0, several = skinShown && (skinShown.faces.length > 1 || multiShot() || own);
@@ -1532,7 +1544,7 @@ async function openProjectText(text, fileName, fromFolder) {
   state.size = project.size in SIZE_NAMES ? project.size : 'fullhd';
   state.how = project.how in HOW_NAMES ? project.how : 'one';
   if (project.speed in SPEED_NAMES && hasSpeed()) { state.speed = project.speed; saveSpeed(); }   // a project from before Speed keeps the one set now
-  state.ve = { ...VE_DEFAULT, ...(project.ve || {}) };
+  state.ve = withVe(project.ve);
   if (hasTao()) {   // a project from before TaoMate was made with LTX
     state.engine = project.engine === 'taomate' && state.taoInfo?.ok !== false ? 'taomate' : 'ltx';
     if (project.taomate) state.tao = { ...state.tao, ...project.taomate };
@@ -1699,7 +1711,7 @@ async function boot() {
   if (settings?.speed in SPEED_NAMES) state.speed = settings.speed;
   if (settings?.engine in ENGINE_NAMES) { state.engine = settings.engine; state.tao = { ...state.tao, ...settings.taomate }; }
   syncEngine(); renderEngine(); loadTaoInfo();
-  if (settings?.ve) state.ve = { ...VE_DEFAULT, ...settings.ve };
+  if (settings?.ve) state.ve = withVe(settings.ve);
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
   renderQuality();
@@ -1714,7 +1726,7 @@ async function boot() {
     state.mode = last.mode in MODE_NAMES ? last.mode : 'upscale';
     state.size = last.size in SIZE_NAMES ? last.size : 'fullhd';
     state.how = last.how in HOW_NAMES ? last.how : 'one';
-    if (last.ve) state.ve = { ...VE_DEFAULT, ...last.ve };
+    if (last.ve) state.ve = withVe(last.ve);
     if (last.engine in ENGINE_NAMES && hasTao() && state.taoInfo?.ok !== false) state.engine = last.engine;
     syncEngine(); renderEngine();
     setPick(last.pick || (state.mode === 'hdr' && veOf().hdr_engine !== 'fast' ? 'squares' : 'things'));

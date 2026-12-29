@@ -14,7 +14,7 @@ from __future__ import annotations
 from ..hub import paths
 
 OLD_PLUGIN_ID = "wan2gp-ltx-tiled-refine"
-VERSION = "1.15.0"   # the engine is LTX Tiled Refine 1.7.2; 1.8.0 = Morpho's page; 1.9.0 = the finish steps (DLSS, Fast HDR, Neural DLSS); 1.10.0 = Speed (Fast in 2 Phases, or Full); 1.11.0 = TaoMate (moving shots, detail from photos); 1.12.0 = Real skin; 1.13.0 = Real skin you see at normal size, with fine lines and freckles; 1.14.0 = every skin slider moves only its own thing, and Sharpness makes the skin of the video itself crisper; 1.15.0 = ten skins, and the face net
+VERSION = "1.16.0"   # the engine is LTX Tiled Refine 1.7.2; 1.8.0 = Morpho's page; 1.9.0 = the finish steps (DLSS, Fast HDR, Neural DLSS); 1.10.0 = Speed (Fast in 2 Phases, or Full); 1.11.0 = TaoMate (moving shots, detail from photos); 1.12.0 = Real skin; 1.13.0 = Real skin you see at normal size, with fine lines and freckles; 1.14.0 = every skin slider moves only its own thing, and Sharpness makes the skin of the video itself crisper; 1.15.0 = ten skins, and the face net; 1.16.0 = Real skin starts soft
 
 _state = {"started": False, "patched": False, "old_on": False, "error": None}
 

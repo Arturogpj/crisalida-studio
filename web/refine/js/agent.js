@@ -379,7 +379,7 @@ export function linkAgent(app) {
       },
       {
         usage: 'skin-value <sharpness|pores|size|lines|freckles|shine|seed> <number>',
-        text: 'One Real skin setting: sharpness (makes the skin that is already in the video crisper), pores (how strong they are), size (of the pores), lines (thin creases), freckles and shine 0-2, seed 0-9999. Each one changes only its own thing. Pores, size and shine start at 1, sharpness, lines and freckles at 0; 2 is the top, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.',
+        text: 'One Real skin setting: sharpness (makes the skin that is already in the video crisper), pores (how strong they are), size (of the pores), lines (thin creases), freckles and shine 0-2, seed 0-9999. Each one changes only its own thing. It starts soft: pores and sharpness at 0.3, size and shine at 1, lines and freckles at 0. 2 is the top, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.',
         run: async ({ args, need }) => {
           needSkin(); need(2);
           const key = { sharpness: 'sharp', sharp: 'sharp', pores: 'strength', strength: 'strength', size: 'pores', lines: 'lines', freckles: 'freckles', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];

@@ -42,7 +42,9 @@ PEOPLE = OrderedDict([                # by age. bumps, colour, pores: how strong
     ("man-62", {"name": "Man, 62", "bumps": 2.00, "colour": .80, "pores": .30, "shine": .30, "white": .42, "brow": .30}),
     ("man-64", {"name": "Man, 64", "bumps": 2.30, "colour": .55, "pores": .24, "shine": .30, "white": .42, "brow": .30}),
 ])
-DEFAULTS = {"skin": False, "skin_who": "woman-41", "skin_sharp": 0.0, "skin_strength": 1.0, "skin_pores": 1.0, "skin_lines": 0.0, "skin_freckles": 0.0, "skin_seed": 0, "skin_shine": 1.0, "skin_own": {}}
+DEFAULTS = {"skin": False, "skin_who": "woman-41", "skin_sharp": 0.3, "skin_strength": 0.3, "skin_pores": 1.0, "skin_lines": 0.0, "skin_freckles": 0.0, "skin_seed": 0, "skin_shine": 1.0, "skin_own": {}}
+# it starts soft (owner, 29 Dec 2026; VE_DEFAULT in app.js has the same numbers). Where the sliders started before 1.16.0:
+BEFORE = {"skin_who": "woman-41", "skin_sharp": 0.0, "skin_strength": 1.0, "skin_pores": 1.0, "skin_lines": 0.0, "skin_freckles": 0.0, "skin_seed": 0, "skin_shine": 1.0}
 OWN = ("who", "sharp", "strength", "pores", "lines", "freckles", "seed", "shine")
 SEEN = 1.6                          # Pores at 100 % have to be seen in the whole picture, at normal size, while the film plays (owner, 28 Dec 2026)
 SMALLEST = 90                       # a face lower than this many dots shows no pores anyway
@@ -75,6 +77,15 @@ def _choice(raw, whole=True):
     return {"who": who, "sharp": round(_number(raw.get("sharp", 0), 0, 2, "Sharpness"), 3), "strength": round(_number(raw.get("strength", 1), 0, 2, "Pores"), 3), "pores": round(_number(raw.get("pores", 1), 0, 2, "Pore size"), 3),
             "lines": round(_number(raw.get("lines", 0), 0, 2, "Fine lines"), 3), "freckles": round(_number(raw.get("freckles", 0), 0, 2, "Freckles"), 3), "seed": int(_number(raw.get("seed", 0), 0, 9999, "Skin seed")),
             "shine": round(_number(raw.get("shine", 1), 0, 2, "Skin shine"), 3)}
+
+
+def older(block):
+    """Settings kept by a Morpho before 1.16.0, when Pores started at 100 % (withVe in app.js does the same)."""
+    if not all(k in block for k in ("skin_who", "skin_strength", "skin_shine")):
+        return block                                                        # no skin in it, or only a change of one setting
+    if not block.get("skin") and all(block.get(k, v) == v for k, v in BEFORE.items()):
+        return {**block, **{k: DEFAULTS[k] for k in BEFORE}}                # Real skin was never used here: it starts soft
+    return {**{k: v for k, v in BEFORE.items() if k not in block}, **block}   # used before: it keeps the look it had
 
 
 def clean(block):

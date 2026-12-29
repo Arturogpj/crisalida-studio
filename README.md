@@ -97,7 +97,7 @@ as before. TaoMate and MiniMax H3 have their own licences: TaoMate is marked for
 is not for every country. Read them before you use the result in paid work.
 
 **Real skin**, also in step 04 Quality, puts the pores and fine lines of a real, scanned person on the faces in your video, as the
-last step after the upscale. You try it on one picture: whose skin, the sharpness of the skin in your video, the pores and their size, fine lines, freckles
+last step after the upscale. It starts soft, and you can change it on one picture: whose skin, the sharpness of the skin in your video, the pores and their size, fine lines, freckles
 and shine, each with its own slider, and a seed that puts them all in other places. No AI draws anything, so the face stays the same. It needs no download and no special card. There are ten
 skins, of people from 21 to 64 years old. It needs a face it can see: one turned fully to the side is not found, and dark skin, full beards and glasses are not tried yet. **Show face net** draws the lines Morpho follows the face with, also while the video plays. The scans are from HSRD-100 by Digital Reality Lab (CC BY 4.0), and the face
 is followed with Google's MediaPipe models (Apache 2.0).
