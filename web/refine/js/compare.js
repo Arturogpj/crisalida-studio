@@ -3,7 +3,7 @@
 import { fileUrl } from './api.js';
 import { timecode, esc } from './geometry.js';
 
-export function initCompare(root, { before, after, spots = [], fps = 24, still = null, at = null, note = '' }) {
+export function initCompare(root, { before, after, spots = [], fps = 24, still = null, at = null, note = '', onPaint = null }) {
   root.innerHTML = `
     <div class="cmp-panes"></div>
     <div class="cmp-bar">${still ? '<span class="cmp-say" data-ref="say"></span>' : `
@@ -104,6 +104,7 @@ export function initCompare(root, { before, after, spots = [], fps = 24, still =
     va.style.transform = t;
     zoomEl.textContent = 'x' + view.z.toFixed(1);
     paintWipe();
+    onPaint?.({ panes, size, view });
   }
   function paintWipe() {
     if (look !== 'wipe' || !panes[0]) return;
@@ -209,6 +210,7 @@ export function initCompare(root, { before, after, spots = [], fps = 24, still =
       zoom(f) { zoomAt(size.w / 2, size.h / 2, f); },
       fitWhole,
       flip() { look = look === 'wipe' ? 'side' : 'wipe'; build(); },
+      paint,
       say(text) { root.querySelector('[data-ref=say]').textContent = text; },
       show(next) {   // the same place and zoom stay on screen, so one change after another can be judged
         vb.src = next.before; va.src = next.after;

@@ -2,6 +2,7 @@
 import { get, post, put, del, api, fileUrl, frameUrl, hubJSON, shared } from './api.js';
 import { initStage } from './stage.js';
 import { initCompare } from './compare.js';
+import { drawNet, fitCanvas, ONE } from './net.js';
 import { thingCentre, ago, esc } from './geometry.js';
 import { linkAgent } from './agent.js';
 
@@ -19,7 +20,7 @@ const VE_DEFAULT = {
   nr_automask: false, nr_mask: '', nr_flow: 'high', nr_depth: false, nr_depth_res: 'full',
   dlss_mode: 'Quality', dlss_preset: 'Default',
   hdr_contrast: 100, hdr_saturation: 100, hdr_middle_gray: 50, hdr_peak: 1000,
-  skin: false, skin_who: 'woman-41', skin_strength: 1, skin_pores: 1, skin_deep: 1, skin_lines: 1, skin_freckles: 0, skin_seed: 0, skin_shine: 1, skin_own: {},
+  skin: false, skin_who: 'woman-41', skin_sharp: 0, skin_strength: 1, skin_pores: 1, skin_lines: 0, skin_freckles: 0, skin_seed: 0, skin_shine: 1, skin_own: {},
 };
 const DLSS_MODES = ['DLAA', 'Quality', 'Balanced', 'Performance', 'Ultra Performance'];
 const DLSS_FACTORS = { DLAA: 1, Quality: 1.5, Balanced: 1.724, Performance: 2, 'Ultra Performance': 3 };
@@ -271,6 +272,7 @@ $('statusPill')?.addEventListener('click', () => location.reload());
 // ---------- the stage ----------
 const stage = initStage(state, {
   onPlay: () => { if (state.view === 'skin') setView('picture'); },
+  onShown: (n) => paintNet(n),
   onFrame: () => { rememberLast(); renderThingHint(); if (state.view === 'skin') askSkin(); },
   selectThing(id, { quiet } = {}) {
     state.sel = { kind: 'thing', id };
@@ -469,6 +471,7 @@ async function openShot(index, { frame = null } = {}) {
   $('strip').hidden = false;
   stage.setClip();
   skinShown = null; skinFaceAt = null;
+  netClip = null; if (netOn()) loadNet();
   if (state.view === 'skin') { closeSkin(); refreshSkin(); }
   renderStrip();
   renderDescribe();
@@ -576,7 +579,7 @@ function renderEngine() {
   document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.pick === state.engine)));
   document.querySelector('[data-pick="taomate"]').setAttribute('aria-disabled', String(cannot));
   $('taomateText').textContent = cannot ? state.taoInfo.why : 'For shots that move. It copies real detail from your photos onto the whole video. No boxes to draw.';
-  $('pickSeg').hidden = state.view !== 'picture' || taoOn();
+  $('pickSeg').hidden = state.view !== 'picture' || taoOn() || netOn();
 }
 $('modeChoices').addEventListener('keydown', (event) => {
   const order = ['upscale', 'objects', 'hdr'];
@@ -930,12 +933,14 @@ function veGroupHtml() {
   return html + '</div>';
 }
 // ---- Real skin: the settings, and one still picture to choose on ----
-let skinPeople = [{ id: 'woman-41', name: 'Woman, 41' }, { id: 'man-50', name: 'Man, 50' }, { id: 'woman-60', name: 'Woman, 60' }];
+let skinPeople = [['woman-21', 'Woman, 21'], ['woman-22', 'Woman, 22'], ['woman-23', 'Woman, 23'], ['man-24', 'Man, 24'], ['person-25', 'Person, 25'], ['woman-41', 'Woman, 41'], ['man-50', 'Man, 50'],
+  ['woman-60', 'Woman, 60'], ['man-62', 'Man, 62'], ['man-64', 'Man, 64']].map(([id, name]) => ({ id, name }));   // the list from WanGP takes its place
 let skinView = null, skinShown = null, skinFaceAt = null, skinBusy = false, skinAgain = false, skinWhy = '';
 const pctOf = (v) => `${Math.round(Number(v) * 100)}%`;
 // id, setting, name on the page, name in a sentence, where it starts
-const SKIN_SLIDERS = [['veSkinStrength', 'strength', 'Strength', 'strength', 1], ['veSkinPores', 'pores', 'Pore size', 'pore size', 1], ['veSkinDeep', 'deep', 'Pore depth', 'pore depth', 1],
-  ['veSkinLines', 'lines', 'Fine lines', 'fine lines', 1], ['veSkinFreckles', 'freckles', 'Freckles', 'freckles', 0], ['veSkinShine', 'shine', 'Shine', 'shine', 1]];
+// every slider moves only its own thing (owner, 29 Dec 2026)
+const SKIN_SLIDERS = [['veSkinSharp', 'sharp', 'Sharpness', 'sharpness', 0], ['veSkinStrength', 'strength', 'Pores', 'pores', 1], ['veSkinPores', 'pores', 'Pore size', 'pore size', 1],
+  ['veSkinLines', 'lines', 'Fine lines', 'fine lines', 0], ['veSkinFreckles', 'freckles', 'Freckles', 'freckles', 0], ['veSkinShine', 'shine', 'Shine', 'shine', 1]];
 const skinSliders = () => SKIN_SLIDERS.filter(([, key]) => !state.settings?.ve || 'skin_' + key in state.settings.ve);   // an older Helicon in WanGP knows fewer of them
 const skinName = (id) => (id === 'none' ? 'No skin' : skinPeople.find((p) => p.id === id)?.name || id);
 const skinOwnHere = () => {   // the faces of THIS video that have their own skin (they are kept with the video's name and size)
@@ -945,7 +950,7 @@ const skinOwnHere = () => {   // the faces of THIS video that have their own ski
 // the skin on the face that is shown: its own, or the one for every face
 function skinNow() {
   const ve = veOf(), item = skinShown && skinShown.own >= 0 ? ve.skin_own?.list?.[skinShown.own] : null;
-  return item || { who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, deep: ve.skin_deep ?? 1, lines: ve.skin_lines ?? 1, freckles: ve.skin_freckles ?? 0, seed: ve.skin_seed, shine: ve.skin_shine };
+  return item || { who: ve.skin_who, sharp: ve.skin_sharp ?? 0, strength: ve.skin_strength, pores: ve.skin_pores ?? 1, lines: ve.skin_lines ?? 0, freckles: ve.skin_freckles ?? 0, seed: ve.skin_seed, shine: ve.skin_shine };
 }
 function skinHtml() {
   const now = skinNow(), own = !!skinShown && skinShown.own >= 0, several = skinShown && (skinShown.faces.length > 1 || multiShot() || own);
@@ -957,7 +962,7 @@ function skinHtml() {
       '<p class="hint-s">Every seed puts the pores and freckles in other places.</p>' +
       `<p class="hint-s">Skin scans: <a href="https://huggingface.co/datasets/digitalrealitylab/HSRD-100" target="_blank" rel="noopener">HSRD-100, Digital Reality Lab</a>, CC BY 4.0.</p></div>`);
 }
-function setSkin(patch) {   // who, strength, pores, deep, lines, freckles, seed, shine: for every face, or for the one that has its own
+function setSkin(patch) {   // who, sharp (the video's own skin), strength (of the pores), pores (their size), lines, freckles, seed, shine: for every face, or for the one that has its own
   const ve = veOf(), own = skinShown && skinShown.own >= 0 ? skinShown.own : -1;
   if (own >= 0 && ve.skin_own?.list?.[own]) setVe({ skin_own: { ...ve.skin_own, list: ve.skin_own.list.map((item, i) => (i === own ? { ...item, ...patch } : item)) } });
   else setVe(Object.fromEntries(Object.entries(patch).map(([k, v]) => ['skin_' + k, v])));
@@ -1020,10 +1025,10 @@ async function refreshSkin() {
   const same = skinView && skinShown && skinShown.faces.length === answer.faces.length && skinShown.face === answer.face;
   const redraw = !skinShown || skinShown.own !== answer.own || skinShown.faces.length !== answer.faces.length;
   skinShown = answer;
-  if (same) skinView.show(pictures);
+  if (same) { skinView.show(pictures); skinView.paint(); }
   else {
     closeSkin();
-    skinView = initCompare($('skinView'), { ...pictures, still: { w: answer.w, h: answer.h }, at: { z: 2, x: answer.x, y: answer.y } });
+    skinView = initCompare($('skinView'), { ...pictures, still: { w: answer.w, h: answer.h }, at: { z: 2, x: answer.x, y: answer.y }, onPaint: netOnStill });
     if (answer.faces.length > 1) {
       const row = $('skinView').querySelector('.cmp-spots');
       row.insertAdjacentHTML('afterbegin', '<span class="cr-cap">Face</span>' + answer.faces.map((f, i) => `<button class="tb" type="button" data-face="${i}" ${i === answer.face ? 'aria-current="true"' : ''}>${i + 1}</button>`).join(''));
@@ -1034,6 +1039,81 @@ async function refreshSkin() {
   if (redraw) renderQuality();
 }
 const askSkin = debounce(refreshSkin, 220);
+
+// ---- the face net: what Morpho follows a face with, on the still picture and on the playing video. Only to look at. ----
+let netWanted = false, netLines = null, netClip = null, netShown = 1, netMoving = 0, netTimer = 0;
+const netOn = () => netWanted && !!netLines && skinOn();
+function showNetButton() {
+  const b = $('netBtn');
+  b.hidden = !netLines || !skinOn() || !state.clip || state.view === 'compare';
+  b.setAttribute('aria-pressed', String(netOn()));
+  b.textContent = netOn() ? 'Hide face net' : 'Show face net';
+  $('net').hidden = !netOn();
+  $('pic').classList.toggle('has-net', netOn());
+  if (!netOn() || b.hidden) $('netSay').textContent = '';
+}
+function setNet(on) {
+  netWanted = !!on;
+  $('pickSeg').hidden = state.view !== 'picture' || taoOn() || netOn();
+  showNetButton();
+  if (netOn()) { if (netClip?.clip !== state.clip) loadNet(); spreadNet(); }
+  else { cancelAnimationFrame(netMoving); netShown = 1; repaintNet(); }
+}
+function spreadNet() {   // it runs over the face from the tip of the nose
+  cancelAnimationFrame(netMoving);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { netShown = 1; repaintNet(); return; }
+  const began = performance.now();
+  const go = (now) => {
+    netShown = Math.min(Math.max((now - began) / 1100, 0), 1);
+    if (!stage.playing) repaintNet();
+    if (netShown < 1) netMoving = requestAnimationFrame(go);
+  };
+  netMoving = requestAnimationFrame(go);
+}
+function repaintNet() { if (state.view === 'skin') skinView?.paint(); else paintNet(state.frame); }
+async function loadNet() {   // the points of every picture of the clip on screen: found once, then kept
+  clearTimeout(netTimer);
+  const clip = state.clip;
+  const again = () => { netTimer = setTimeout(loadNet, 400); };
+  try {
+    const d = await post('skin/net', { clip });
+    if (clip !== state.clip || !netOn()) return;
+    if (d.error) { $('netSay').textContent = d.error; return; }
+    if (!d.ready) { $('netSay').textContent = `Finding the face in every picture, ${Math.round(d.share * 100)}%`; again(); return; }
+    const points = new Int16Array(await fetch(api(`skin/net/${d.id}`)).then((r) => { if (!r.ok) throw new Error('The face net could not be loaded.'); return r.arrayBuffer(); }));
+    if (clip !== state.clip) return;
+    netClip = { clip, points, faces: d.faces };
+    $('netSay').textContent = d.faces.length ? '' : 'No face found in this video.';
+    if (state.view !== 'skin') spreadNet();
+  } catch (error) { if (clip === state.clip) $('netSay').textContent = error.message; }
+}
+function netAt(n) {   // the faces in picture n of the clip
+  const out = [];
+  let from = 0;
+  for (const f of netClip?.clip === state.clip ? netClip.faces : []) {
+    const i = n - f.start;
+    if (i >= 0 && i < f.n) out.push(Float32Array.from(netClip.points.subarray(from + i * 1404, from + (i + 1) * 1404), (v) => v / ONE));   // 468 points of 3 numbers
+    from += f.n * 1404;
+  }
+  return out;
+}
+function paintNet(n) {
+  const c = $('net');
+  if (!netOn() || state.view !== 'picture' || !state.clip) return;
+  const w = $('pic').clientWidth, h = $('pic').clientHeight;
+  fitCanvas(c, w, h);
+  drawNet(c, netAt(n), netLines, (x, y) => [x * w, y * h], netShown);
+}
+function netOnStill({ panes, size, view }) {
+  for (const p of panes) {
+    let c = p.querySelector('.net');
+    if (!netOn() || !skinShown?.net) { c?.remove(); continue; }
+    if (!c) { c = document.createElement('canvas'); c.className = 'net'; p.appendChild(c); }
+    fitCanvas(c, size.w, size.h);
+    drawNet(c, skinShown.net.map((f) => f.flat()), netLines, (x, y) => [x * size.w * view.z + view.x, y * size.h * view.z + view.y], netShown);
+  }
+}
+$('netBtn').addEventListener('click', () => setNet(!netOn()));
 
 let vePollTimer = 0;
 function pollVeDownload() {
@@ -1105,6 +1185,7 @@ function bindVeGroup() {
 }
 function renderQuality() {
   $('viewSkin').hidden = !skinOn() || !state.clip;
+  showNetButton();
   if (state.view === 'skin' && !skinOn()) setView('picture');
   const focused = document.activeElement?.id && $('quality')?.contains(document.activeElement) ? document.activeElement.id : '';
   const s = state.settings || { tiles: 'quality', phase1: 'fast', reference: null };
@@ -1245,7 +1326,7 @@ function renderRender() {
   if (state.mode !== 'objects' && !skipping && !tao) rows.push(['Squares with words', String(squares)]);
   if (ve.neural) rows.push(['Neural DLSS', `style ${ve.nr_style}, intensity ${Number(ve.nr_intensity).toFixed(2)}, ${ve.nr_passes} pass${ve.nr_passes > 1 ? 'es' : ''}, tone ${Number(ve.nr_tone).toFixed(2)}, structure ${Number(ve.nr_structure).toFixed(2)}${ve.nr_automask && !ve.nr_mask ? `, skin ${Number(ve.nr_skin).toFixed(2)} + automatic mask` : ''}${ve.nr_mask ? ', your mask' : ''}, flow ${ve.nr_flow || 'high'}${ve.nr_depth ? `, depth ${ve.nr_depth_res}` : ''}`]);
   if (ve.dlss) rows.push(['Bigger with DLSS', `${ve.dlss_mode}, preset ${ve.dlss_preset}`]);
-  if (skinOn()) rows.push(['Real skin', `${skinName(ve.skin_who)}, strength ${Math.round(ve.skin_strength * 100)}%${skinSliders().slice(1).filter(([, k, , , plain]) => (ve['skin_' + k] ?? plain) !== plain).map(([, k, , words]) => `, ${words} ${Math.round(ve['skin_' + k] * 100)}%`).join('')}${skinOwnHere().length ? `, ${skinOwnHere().length} face${skinOwnHere().length > 1 ? 's' : ''} with another skin` : ''}`]);
+  if (skinOn()) rows.push(['Real skin', `${skinName(ve.skin_who)}, pores ${Math.round(ve.skin_strength * 100)}%${skinSliders().filter(([, k, , , plain]) => k !== 'strength' && (ve['skin_' + k] ?? plain) !== plain).map(([, k, , words]) => `, ${words} ${Math.round(ve['skin_' + k] * 100)}%`).join('')}${skinOwnHere().length ? `, ${skinOwnHere().length} face${skinOwnHere().length > 1 ? 's' : ''} with another skin` : ''}`]);
   if (state.mode === 'hdr') rows.push(['HDR by', ve.hdr_engine === 'fast' ? 'Fast (NVIDIA)' : 'LTX (AI, slow)']);
   if (fastHdrOn()) rows.push(['Fast HDR', `contrast ${ve.hdr_contrast}, saturation ${ve.hdr_saturation}, middle gray ${ve.hdr_middle_gray}, peak ${ve.hdr_peak} nits, HDR10`]);
   const wholePicture = state.mode === 'objects' && (ve.neural || ve.dlss || fastHdrOn());
@@ -1389,12 +1470,13 @@ function setView(view) {
   $('skinView').hidden = !skin;
   $('pic').hidden = cmp || skin || !state.clip;
   $('scrub').hidden = cmp || !state.clip;
-  $('pickSeg').hidden = cmp || skin || taoOn();
+  $('pickSeg').hidden = cmp || skin || taoOn() || netOn();
   $('stageHint').hidden = cmp || skin;
   if (skin) { stage.pause(); refreshSkin(); } else closeSkin();
   if (!state.clip) $('empty').hidden = cmp;
   if (!cmp && compare) { compare.destroy(); compare = null; }
   if (!cmp) stage.layout();
+  showNetButton();
 }
 function showCompare() {
   if (!state.result) return;
@@ -1561,7 +1643,8 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { setView('picture'); return; }
   }
   if (!state.clip) return;
-  if (event.key === ' ' && !onButton) { event.preventDefault(); stage.toggle(); }
+  if (event.key.toLowerCase() === 'n' && !$('netBtn').hidden) setNet(!netOn());
+  else if (event.key === ' ' && !onButton) { event.preventDefault(); stage.toggle(); }
   else if (event.key === 'ArrowLeft' && event.target.type !== 'range') { event.preventDefault(); stage.pause(); stage.setFrame(state.frame - (event.shiftKey ? 10 : 1)); }
   else if (event.key === 'ArrowRight' && event.target.type !== 'range') { event.preventDefault(); stage.pause(); stage.setFrame(state.frame + (event.shiftKey ? 10 : 1)); }
   else if (event.key === 'Home') { event.preventDefault(); stage.pause(); stage.setFrame(0); }
@@ -1620,7 +1703,7 @@ async function boot() {
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
   renderQuality();
-  if (hasSkin()) get('skin/people').then((d) => { skinPeople = d.people; renderQuality(); }).catch(() => {});
+  if (hasSkin()) get('skin/people').then((d) => { skinPeople = d.people; netLines = d.lines || null; renderQuality(); }).catch(() => {});
   get('known').then((d) => { state.known = d.things || []; }).catch(() => {});
   loadVideos();
   loadResults();
@@ -1648,6 +1731,7 @@ linkAgent({
   loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setSpeed, hasSpeed, speedCounts, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
   hasTao, taoOn, setEngine, setTao, addTaoPhotos, removeTaoPhoto, commitTao, loadTaoInfo, taoSaving: () => taoSaving,
+  setNet, netOn, netReady: () => !!netLines, netSays: () => $('netSay').textContent,
   hasSkin, skinOn, skinOwnHere, skinPeople: () => skinPeople, setSkin, setSkinFor, skinFace, refreshSkin, skinShown: () => skinShown, skinBusy: () => skinBusy || skinAgain, skinWhy: () => skinWhy,
   setView, showCompare, setProjectName, save, openProjectText,
   saving: () => saving, failures: () => failures, lastError: () => lastError,

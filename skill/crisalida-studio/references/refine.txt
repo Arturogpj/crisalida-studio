@@ -22,12 +22,14 @@
       DLSS upscale preset: Default, J, K, L or M, set per mode as NVIDIA's parameters require.
   skin [on|off]
       Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back.
-  skin-who <woman-41|man-50|woman-60|none>
-      Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.
-  skin-value <strength|pores|depth|lines|freckles|shine|seed> <number>
-      One Real skin setting: strength, pores (their size), depth (how deep the pores are), lines (the fine lines between them), freckles and shine 0-2, seed 0-9999. 1 is the normal skin, 2 the top; freckles start at 0, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.
+  skin-who <person|none>
+      Whose skin goes on the faces, one of ten scanned people from 21 to 64 years old: woman-21, woman-22, woman-23, man-24, person-25, woman-41, man-50, woman-60, man-62 or man-64 (skin lists them). Only the pores, lines and shine are theirs: the skin colour in the video stays as it is. When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.
+  skin-value <sharpness|pores|size|lines|freckles|shine|seed> <number>
+      One Real skin setting: sharpness (makes the skin that is already in the video crisper), pores (how strong they are), size (of the pores), lines (thin creases), freckles and shine 0-2, seed 0-9999. Each one changes only its own thing. Pores, size and shine start at 1, sharpness, lines and freckles at 0; 2 is the top, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.
   skin-face [n] [own|every]
       Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face.
+  face-net [on|off]
+      Shows or hides the face net: the gold lines and dots Morpho follows a face with. It moves with the face in the Picture view (press play) and lies still in the Skin view. Only to look at: it changes nothing and is never in the finished video. Real skin must be on.
   fast-hdr [on|off]
       Fast HDR tick (in Upscale and enhance and Refine objects): refine normally, then convert with NVIDIA TrueHDR. A gentle lift: only the brightest lights rise a little; for lights that really shine, use Convert to HDR with hdr-engine ltx. No value shows it. In Convert to HDR, use hdr-engine instead.
   hdr-engine <ltx|fast>

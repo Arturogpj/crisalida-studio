@@ -75,6 +75,11 @@ body:not(.has-clip) .viewbar { visibility: hidden; }
 .pic { position: relative; background: var(--cr-ink); user-select: none; }
 .pic img, .pic video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; }
 .overlay { position: absolute; inset: 0; }
+.net { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.pic.has-net .overlay { visibility: hidden; }          /* the net is only to look at: the boxes and squares step aside */
+.net-btn[aria-pressed="true"] { color: var(--cr-gold-hi); opacity: 1; }
+.net-say { margin-left: -12px; font: 300 13px/1.3 var(--cr-ui); color: var(--cr-ivory-2); }
+.net-say:empty { display: none; }
 .overlay.pick-squares, .overlay.pick-things { cursor: crosshair; }
 .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--cr-ivory-2); }
 
@@ -299,6 +304,7 @@ textarea.words::placeholder, .field input::placeholder { color: var(--cr-ivory-3
 .fin-drawer.stays { animation: none; }
 .fin-drawer .field:last-child, .fin-drawer .hint-s:last-child { margin-bottom: 4px; }
 .fin-drawer .seg { flex-wrap: wrap; row-gap: 6px; }
+#veSkinWho { display: grid; grid-template-columns: repeat(3, max-content); gap: 6px 14px; }
 .fin-drawer .hint-s { margin-top: 2px; }
 .fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); column-gap: 26px; }
 .fin-drawer .photo { grid-template-columns: 56px minmax(0, 1fr); margin-bottom: 14px; }

@@ -162,10 +162,10 @@ export function linkAgent(app) {
   }
 
   /* ── the finish steps: helpers ── */
-  const skinWords = (s) => (s.who === 'none' ? 'no skin' : `${app.skinPeople().find((p) => p.id === s.who)?.name || s.who} (${s.who}), strength ${Math.round(s.strength * 100)}%, pore size ${Math.round((s.pores ?? 1) * 100)}%, pore depth ${Math.round((s.deep ?? 1) * 100)}%, fine lines ${Math.round((s.lines ?? 1) * 100)}%, freckles ${Math.round((s.freckles ?? 0) * 100)}%, seed ${s.seed}, shine ${Math.round(s.shine * 100)}%`);
+  const skinWords = (s) => (s.who === 'none' ? 'no skin' : `${app.skinPeople().find((p) => p.id === s.who)?.name || s.who} (${s.who}), sharpness ${Math.round((s.sharp ?? 0) * 100)}%, pores ${Math.round(s.strength * 100)}%, pore size ${Math.round((s.pores ?? 1) * 100)}%, fine lines ${Math.round((s.lines ?? 0) * 100)}%, freckles ${Math.round((s.freckles ?? 0) * 100)}%, seed ${s.seed}, shine ${Math.round(s.shine * 100)}%`);
   function skinText() {
     const ve = veNow(), own = app.skinOwnHere(), shown = app.skinShown();
-    return [`  Real skin        ${ve.skin ? 'on' : 'off'}  ${skinWords({ who: ve.skin_who, strength: ve.skin_strength, pores: ve.skin_pores, deep: ve.skin_deep, lines: ve.skin_lines, freckles: ve.skin_freckles, seed: ve.skin_seed, shine: ve.skin_shine })}`,
+    return [`  Real skin        ${ve.skin ? 'on' : 'off'}  ${skinWords({ who: ve.skin_who, sharp: ve.skin_sharp, strength: ve.skin_strength, pores: ve.skin_pores, lines: ve.skin_lines, freckles: ve.skin_freckles, seed: ve.skin_seed, shine: ve.skin_shine })}`,
       ...own.map((o) => `    its own skin   the face at ${Math.round(o.x * 100)}% across, frames ${o.first} to ${o.last}: ${skinWords(o)}`),
       ...(shown && state.view === 'skin' ? [`    on show        face ${shown.face + 1} of ${shown.faces.length} in frame ${state.frame}${shown.own >= 0 ? ', with its own skin' : ''}`] : [])].join('\n');
   }
@@ -367,8 +367,8 @@ export function linkAgent(app) {
         },
       },
       {
-        usage: 'skin-who <woman-41|man-50|woman-60|none>',
-        text: 'Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.',
+        usage: 'skin-who <person|none>',
+        text: 'Whose skin goes on the faces, one of ten scanned people from 21 to 64 years old: woman-21, woman-22, woman-23, man-24, person-25, woman-41, man-50, woman-60, man-62 or man-64 (skin lists them). Only the pores, lines and shine are theirs: the skin colour in the video stays as it is. When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it.',
         run: async ({ args, need }) => {
           needSkin(); need(1);
           const v = String(args[0]).toLowerCase(), own = app.skinShown()?.own >= 0;
@@ -378,12 +378,12 @@ export function linkAgent(app) {
         },
       },
       {
-        usage: 'skin-value <strength|pores|depth|lines|freckles|shine|seed> <number>',
-        text: 'One Real skin setting: strength, pores (their size), depth (how deep the pores are), lines (the fine lines between them), freckles and shine 0-2, seed 0-9999. 1 is the normal skin, 2 the top; freckles start at 0, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.',
+        usage: 'skin-value <sharpness|pores|size|lines|freckles|shine|seed> <number>',
+        text: 'One Real skin setting: sharpness (makes the skin that is already in the video crisper), pores (how strong they are), size (of the pores), lines (thin creases), freckles and shine 0-2, seed 0-9999. Each one changes only its own thing. Pores, size and shine start at 1, sharpness, lines and freckles at 0; 2 is the top, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face.',
         run: async ({ args, need }) => {
           needSkin(); need(2);
-          const key = { strength: 'strength', pores: 'pores', size: 'pores', depth: 'deep', deep: 'deep', lines: 'lines', freckles: 'freckles', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];
-          if (!key) throw new Error('The skin setting must be strength, pores, depth, lines, freckles, shine or seed.');
+          const key = { sharpness: 'sharp', sharp: 'sharp', pores: 'strength', strength: 'strength', size: 'pores', lines: 'lines', freckles: 'freckles', seed: 'seed', shine: 'shine' }[String(args[0]).toLowerCase()];
+          if (!key) throw new Error('The skin setting must be sharpness, pores, size, lines, freckles, shine or seed.');
           if (!('skin_' + key in veNow())) throw new Error('This setting needs a newer Helicon plugin in WanGP.');
           const v = veNum(args[1], 0, key === 'seed' ? 9999 : 2, `Skin ${key}`);
           await setSkinCmd({ [key]: key === 'seed' ? Math.round(v) : Math.round(v * 100) / 100 }, `skin-value ${key} ${v}`);
@@ -410,6 +410,23 @@ export function linkAgent(app) {
             }
           }
           return { data: { shown, ve: veNow() }, text: skinText() };
+        },
+      },
+      {
+        usage: 'face-net [on|off]',
+        text: 'Shows or hides the face net: the gold lines and dots Morpho follows a face with. It moves with the face in the Picture view (press play) and lies still in the Skin view. Only to look at: it changes nothing and is never in the finished video. Real skin must be on.',
+        run: async ({ args }) => {
+          needSkin();
+          if (!app.netReady()) throw new Error('The face net needs the newest Helicon in WanGP: update it, then restart WanGP.');
+          if (args[0] !== undefined) {
+            const on = onOff(args[0], 'The face net');
+            if (on && !state.clip) throw new Error('Open a video first (videos, then open <n>).');
+            if (on && !app.skinOn()) throw new Error('The face net shows with Real skin on. Turn it on with: skin on');
+            const before = app.netOn();
+            app.setNet(on);
+            if (before !== on) remember(`face-net ${args[0]}`, async () => { app.setNet(before); return `Face net ${before ? 'on' : 'off'} again.`; });
+          }
+          return { data: { net: app.netOn(), says: app.netSays() }, text: `Face net ${app.netOn() ? 'on' : 'off'}.${app.netSays() ? ` ${app.netSays()}` : ''}` };
         },
       },
       {

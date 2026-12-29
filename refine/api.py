@@ -707,7 +707,8 @@ def ve_download(body: dict = Body(default={})):
 @plain
 def skin_people():
     from . import skin
-    return {"people": skin.people(), "credit": skin.CREDIT, "url": skin.CREDIT_URL}
+    from . import skin_net
+    return {"people": skin.people(), "credit": skin.CREDIT, "url": skin.CREDIT_URL, "lines": skin_net.lines()}
 
 
 @router.post("/skin/still")
@@ -718,6 +719,21 @@ def skin_still(body: dict = Body(...)):
     from . import skin
     source = body.get("source")
     return skin.still(_file(body.get("clip")), int(body.get("n") or 0), body.get("ve") or {}, body.get("face"), body.get("width"), _file(source) if source else None, body.get("start") or 0, body.get("frames") or 0)
+
+
+@router.post("/skin/net")
+@plain
+def skin_net_ask(body: dict = Body(...)):
+    """{"clip"} -> the face net of the whole clip: how far it is, and when it is ready the faces and the id for the points. Ask again until it is ready."""
+    from . import skin_net
+    return skin_net.ask(_file(body.get("clip")))
+
+
+@router.get("/skin/net/{name}")
+@plain
+def skin_net_points(name: str):
+    from . import skin_net
+    return Response(skin_net.points(name), media_type="application/octet-stream", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/skin/picture/{name}/{which}")

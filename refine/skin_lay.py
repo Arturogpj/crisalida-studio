@@ -306,13 +306,12 @@ class Layer:
         face = soft_step((nn[:, 2:] - .20) / .30)
         calm = big(sample(brow_areas(dev, mix["brow"]), qu, qv))
         strength, size = mix["bumps"], mix.get("size", 1.)
-        deep, lines = mix.get("deep", 1.), mix.get("lines", 1.)
+        lines = mix.get("lines", 0.)
         strength = strength * min(max(math.sqrt((1 + (mm / .30) ** 2) / 2), 1.), 2.5)   # a face further away: the video swallows more of the skin, so what is left has to be stronger
-        if abs(deep - 1) > .01 or abs(lines - 1) > .01:                          # what is as fine as a pore, and what is wider: the lines between them and the creases
-            wide_ones = blur(bumps, .45 * max(size, .6) / mm)
-            bumps = deep * (bumps - wide_ones) + (lines if lines <= 1 else 1 + 1.6 * (lines - 1)) * wide_ones
+        whole = bumps
+        bumps = bumps - blur(bumps, .45 * max(size, .6) / mm)                    # only what is as fine as a pore. Wider bumps make a face look wrinkled when they get stronger; the lines have their own slider
         H = strength * calm * bumps / nz
-        open_up = max(size - 1, 0) + .9 * max(deep - 1, 0)
+        open_up = max(size - 1, 0)
         if open_up > .01:                                                         # big pores are open: the scan's own pores become real little holes, most of all on the nose and next to it
             holes = soft_step((pit - blur(pit, .8 * size / mm)) / .11) * big(sample(_open(dev), qu, qv)) * calm.clamp_min(.75)
             H = H - open_up * .060 * min(strength, 4.5) * holes / nz
@@ -342,13 +341,19 @@ class Layer:
         g0 = 1.3 * float(some[::max(some.numel() // 60000, 1)].median())
         G = G / (torch.sqrt(1 + (gm / max(g0, 1e-6)) ** 2) / math.sqrt(1 + 1 / 1.3 ** 2))
         # the light goes a little into the skin: blue least, red the furthest
-        ln = []
-        for r in (.50, .22, .10):
-            m = tilt(blur(sx, r / mm), blur(sy, r / mm)) if r / mm > .35 else tilt(sx, sy)
-            ln.append(((m - n0) * G).sum(1, keepdim=True).clamp(-.9, .6))
-        ln = torch.cat(ln, 1)
-        grey = (ln * lum_w).sum(1, keepdim=True)
-        ln = grey + .45 * (ln - grey)
+        def lit_by(sx, sy):
+            ln = []
+            for r in (.50, .22, .10):
+                m = tilt(blur(sx, r / mm), blur(sy, r / mm)) if r / mm > .35 else tilt(sx, sy)
+                ln.append(((m - n0) * G).sum(1, keepdim=True).clamp(-.9, .6))
+            ln = torch.cat(ln, 1)
+            grey = (ln * lum_w).sum(1, keepdim=True)
+            return grey + .45 * (ln - grey)
+
+        def loudness(ln):
+            some = (ln * lum_w).sum(1, keepdim=True)[good]
+            return float(some[::max(some.numel() // 60000, 1)].std())
+        ln = lit_by(sx, sy)
         pit = pit * calm
         rgb = lambda *a: torch.tensor(a, device=dev).view(1, 3, 1, 1)
         if open_up > .01:
@@ -356,10 +361,17 @@ class Layer:
         ln = ln - mix["pores"] * pit.clamp(-.1, .4) * rgb(.50, .75, .85)
         ln = ln - mix["colour"] * (brown * rgb(.30, .62, 1.) + red * rgb(.12, 1., .72))
         ln = ln - blur(ln, 5. / mm)                                             # the face keeps exactly its own brightness and shape
-        some = (ln * lum_w).sum(1, keepdim=True)[good]
-        loud = float(some[::max(some.numel() // 60000, 1)].std())               # all sliders at the top together: rough skin, but never a mask of leather
-        seen = max(loud, min(.050 * mix.get("seen", 1.), 5. * loud))            # Strength is how much you see: whatever the other sliders do, more of it always shows more skin
+        loud = loudness(ln)
+        seen = max(loud, min(.050 * mix.get("seen", 1.), 5. * loud))            # Pores is how much you see: more of it always shows more, up to a limit, so it never turns into leather
         ln = ln * (LOUDEST * math.tanh(seen / LOUDEST) / max(loud, 1e-6))
+        if lines:                                                               # thin creases, found in the scan at its own size: no other slider changes them
+            if abs(size - 1) >= .01:
+                whole = map_of(mix["skin"], dev).at(su, sv, max(dot * ft, .3))[0]
+            crease = _creases(whole, max(.22 / mm, .8), good) * calm
+            lx, ly = slope(-.055 * crease / nz)
+            cut = lit_by(lx / mm, ly / mm) - .10 * crease * rgb(.62, .92, 1.)
+            cut = cut - blur(cut, 3. / mm)
+            ln = ln + cut * (.042 * lines ** 1.3 / max(loudness(cut), 1e-6))
         if mix.get("freckles"):
             spot = sample(_freckles(dev, mix["seed"], mix["freckles"]), u, v)
             spot = spot * min(max(mm / .20, 1.), 1.8)                           # a face further away: small spots melt into the skin, so they have to be darker
@@ -405,12 +417,13 @@ class Layer:
             oil = mix["oil"] * low.clamp_min(.02) ** .8 * .62 * oily * sheen * (1 - 2.2 * pit.clamp(0, .3)) * (1 + .35 * ra).clamp(.4, 1.6)
         a = W * face * sample(self.keep, u, v) * big(1 - beard) * float(t.fade[i])
         ln, sp = _moved(ln * a, sp * a, geo["move"] * shutter)
+        crisp = _sharper(lum, mm, mix["sharp"]) * W * sample(self.keep, u, v) * float(t.fade[i]) if mix.get("sharp") else 0.     # the video's own skin, stubble too; not blurred by the movement, because the video already is
         oil = oil * a if mix.get("oil") else 0.
         # almost white skin has no detail left in a camera either, and gets no extra shine
         k1 = soft_step((to_screen(blur(lum, .4 / mm).clamp_min(0)) - .76) / .20)
         k2 = soft_step((to_screen(blur(B.amin(1, keepdim=True), .8 / mm).clamp_min(0)) - mix["white"]) / .24)
         hot = 1 - .85 * k1
-        out = B * torch.exp((ln * hot).clamp(-1.3, .8)) + sp * hot * (1 - .8 * k2) * rgb(1., .96, .88) + oil * (1 - .5 * k1) * rgb(1., .97, .92)
+        out = B * torch.exp((ln * hot).clamp(-1.3, .8) + crisp) + sp * hot * (1 - .8 * k2) * rgb(1., .96, .88) + oil * (1 - .5 * k1) * rgb(1., .97, .92)
         if mix.get("oil"):                                                      # very bright shine rolls off softly, like on film, and never becomes a flat white spot
             top = B.amax(1, keepdim=True).clamp_min(.62)
             out = torch.where(out > top, top + (1 - top) * (1 - torch.exp(-(out - top) / (1 - top).clamp_min(.02))), out)
@@ -460,6 +473,30 @@ def _spots(name, device, spots, size=256):
         m = np.max([p * np.exp(-((x - follow.UV[i][0]) / a) ** 2 - ((y - follow.UV[i][1]) / b) ** 2) for i, a, b, p in spots], 0)
         _BLUE[key] = torch.from_numpy(m.astype(np.float32)).to(device)[None, None]
     return _BLUE[key]
+
+
+def _sharper(lum, mm, much):
+    """How much lighter or darker each dot has to be to make the skin of the video itself crisper: the small and the middle details that are there, stronger. Only the light changes, never the colour.
+    Very weak details are left alone (that is the noise of the video), and strong ones are held back, so no bright edges appear around them."""
+    look = torch.log(lum.clamp_min(0) + .004)
+    fine, wide = max(.30 / mm, .9), max(.85 / mm, 2.2)
+    one, two = blur(look, fine), blur(look, wide)
+    out = 0
+    for part, push, noise in ((look - one, 1.7, .006), (one - two, 1.0, .008)):
+        out = out + push * part * part * part / (part * part + noise * noise)
+    return .30 * torch.tanh(much * out / .30)
+
+
+def _creases(bumps, soft, good):
+    """The thin lines in these bumps, 0..1: long and narrow valleys. A pore is as wide as it is long, so it is left out."""
+    b = blur(bumps, soft)
+    bx, by = slope(b)
+    (xx, xy), yy = slope(bx), slope(by)[1]
+    middle, apart = (xx + yy) / 2, torch.sqrt(((xx - yy) / 2) ** 2 + xy * xy)
+    deep = (middle + apart - 2. * (middle - apart).abs()).clamp_min(0)
+    some = deep[good]
+    deep = (deep / max(2.2 * float(some[::max(some.numel() // 60000, 1)].std()), 1e-9)).clamp(0, 1)
+    return blur(deep, .5 * soft)
 
 
 def _freckles(device, seed, much, size=2048):

@@ -453,14 +453,29 @@
           "when": "The faces in your clip look too smooth or like plastic, and you want pores and fine lines without changing who the person is.",
           "steps": [
             "In **04 Quality**, under **Finish**, tick **Real skin**. The **Skin** view opens over the picture: left of the line is before, right of it is after.",
-            "Pick **Whose skin**: a woman of 41, a man of 50 or a woman of 60. Then move the sliders: **Strength**, **Pore size**, **Pore depth**, **Fine lines**, **Freckles** and **Shine**. The picture changes about a second after you let go.",
+            "Pick **Whose skin**: ten scanned people, from 21 to 64 years old. Then move the sliders: **Sharpness**, **Pores**, **Pore size**, **Fine lines**, **Freckles** and **Shine**. Each one changes only its own thing. The picture changes about a second after you let go. On a smooth, young face, turn **Pores** down to about a third, or it looks too rough.",
             "Move the bar under the picture to try another moment. Use the wheel to zoom in.",
+            "Is the skin in the video blurry? Turn up **Sharpness**. It makes the skin and stubble that are already there crisper, and leaves the eyes, lips and background alone.",
             "**Seed** puts the pores and freckles in other places: press **Another one** until you like it. Shine above 100% makes the skin oily.",
             "Two people in the picture, or several shots? Press the number of the face, then choose **Only this face** and give it its own skin.",
             "Render in step 05. To put it on a clip that is already finished, also tick **Only these steps**."
           ],
-          "text": "Real skin is the last step before Fast HDR, so it goes on the finished, bigger picture. Morpho follows each face through the shot, works out where the light comes from, and lays a flat map of scanned skin on it: small bumps, dark pores, colour and shine. At 100% you see it in the whole picture, at normal size; at 200% it is rough, weathered skin. The freckles are made by Morpho itself, not scanned. No AI draws anything, so the person stays the same person, and outside the faces nothing changes. Eyes, lips, brows and hair are left alone, and so is a hand or a cup that passes in front of the face. It needs no download and works on any computer: on the graphics card when it has room, else on the processor (3 seconds of Full HD video took about half a minute there). It works on faces that are fairly close; a face lower than about 90 pixels is skipped. It cannot run with HDR by LTX, which draws the whole picture again, or on a video that is already HDR. Today the three scans are of light-skinned people between 41 and 60. It has not been tried yet on full beards, on glasses, or on something that stays in front of the face for the whole shot. The skin comes from HSRD-100, 100 High-Quality 3D Human Scans by the Digital Reality Lab, used under the CC BY 4.0 licence.",
+          "text": "Real skin is the last step before Fast HDR, so it goes on the finished, bigger picture. Morpho follows each face through the shot, works out where the light comes from, and lays a flat map of scanned skin on it: small bumps, dark pores, colour and shine. With Pores at 100% you see it in the whole picture, at normal size. Sharpness, Fine lines and Freckles start at 0. Sharpness adds nothing new: it only makes what the video already shows in the skin stand out more, so a very blurry face needs Pores too. The freckles are made by Morpho itself, not scanned. No AI draws anything, so the person stays the same person, and outside the faces nothing changes. Eyes, lips, brows and hair are left alone, and so is a hand or a cup that passes in front of the face. It needs no download and works on any computer: on the graphics card when it has room, else on the processor (3 seconds of Full HD video took about half a minute there). It works on faces that are fairly close; a face lower than about 90 pixels is skipped. It cannot run with HDR by LTX, which draws the whole picture again, or on a video that is already HDR. Only the pores, lines and shine come from the scan: the skin colour in your video stays as it is, so you can put any of the ten on any face. Younger people have smaller, softer pores. A face that is turned fully to the side is not found. It has not been tried yet on dark skin, on full beards, on glasses, or on something that stays in front of the face for the whole shot. The skin comes from HSRD-100, 100 High-Quality 3D Human Scans by the Digital Reality Lab, used under the CC BY 4.0 licence.",
           "ifNot": "It says that no face is big enough? Move to a moment where a face is closer. The skin is in the wrong place, or on something in front of the face? Choose **Only this face**, then **No skin**."
+        },
+        {
+          "title": "Show face net",
+          "label": "Show face net",
+          "short": "Gold lines on the face that show how Morpho follows it. Only to look at.",
+          "when": "You want to see how Morpho finds a face and moves with it, or to check that it follows the right one.",
+          "steps": [
+            "Tick **Real skin** in **04 Quality**. The button **Show face net** appears above the picture.",
+            "Press it, or press **N**. A net of gold lines runs over the face.",
+            "Press play: the net moves with the face, also with the eyes and the lips.",
+            "Press **Hide face net** to take it away."
+          ],
+          "text": "Before Morpho can lay skin on a face, it has to know where every part of that face is. It finds 468 points on it, in every picture of the video, and the net joins them with lines. The first time, it needs a few seconds to look through the whole clip; after that it is kept. The net changes nothing, and it is never in your finished video. The points come from Google's MediaPipe face model, and it all runs on your own computer.",
+          "ifNot": "It says that no face was found? The face may be too small, turned to the side or covered. Move to a moment where you see more of the face."
         },
         {
           "title": "Fast HDR and HDR by",
@@ -648,6 +663,10 @@
           "Switch between Things and Squares"
         ],
         [
+          "N",
+          "Show or hide the face net (with Real skin on)"
+        ],
+        [
           "Esc",
           "Nothing chosen"
         ]
@@ -775,16 +794,20 @@
             "text": "Real skin tick (the last step before HDR): the pores of a real, scanned person on every face in the video, lit by the light of the shot. The face underneath stays the same, and everything outside the faces stays as it was. No value shows its settings. Not with HDR by LTX. Undo puts the old settings back."
           },
           {
-            "cmd": "crisalida refine skin-who <woman-41|man-50|woman-60|none>",
-            "text": "Whose skin goes on the faces: a woman of 41, a man of 50 or a woman of 60 (skin lists them). When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it."
+            "cmd": "crisalida refine skin-who <person|none>",
+            "text": "Whose skin goes on the faces, one of ten scanned people from 21 to 64 years old: woman-21, woman-22, woman-23, man-24, person-25, woman-41, man-50, woman-60, man-62 or man-64 (skin lists them). Only the pores, lines and shine are theirs: the skin colour in the video stays as it is. When the Skin view shows a face with its own skin, only that face changes, and there none = no skin on it."
           },
           {
-            "cmd": "crisalida refine skin-value <strength|pores|depth|lines|freckles|shine|seed> <number>",
-            "text": "One Real skin setting: strength, pores (their size), depth (how deep the pores are), lines (the fine lines between them), freckles and shine 0-2, seed 0-9999. 1 is the normal skin, 2 the top; freckles start at 0, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face."
+            "cmd": "crisalida refine skin-value <sharpness|pores|size|lines|freckles|shine|seed> <number>",
+            "text": "One Real skin setting: sharpness (makes the skin that is already in the video crisper), pores (how strong they are), size (of the pores), lines (thin creases), freckles and shine 0-2, seed 0-9999. Each one changes only its own thing. Pores, size and shine start at 1, sharpness, lines and freckles at 0; 2 is the top, and shine above 1 is oily skin. Every seed puts the pores and freckles in other places. It changes the face with its own skin when the Skin view shows one, else every face."
           },
           {
             "cmd": "crisalida refine skin-face [n] [own|every]",
             "text": "Opens the Skin view (before and after on the frame on screen) and shows face n, counted from the biggest. own gives that face its own skin in this shot, so skin-who and skin-value change only that face; every puts it back on the skin of every face."
+          },
+          {
+            "cmd": "crisalida refine face-net [on|off]",
+            "text": "Shows or hides the face net: the gold lines and dots Morpho follows a face with. It moves with the face in the Picture view (press play) and lies still in the Skin view. Only to look at: it changes nothing and is never in the finished video. Real skin must be on."
           },
           {
             "cmd": "crisalida refine fast-hdr [on|off]",

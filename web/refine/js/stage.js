@@ -21,6 +21,7 @@ export function initStage(state, hooks) {
     pic.style.height = fit.h + 'px';
     loadFrame();
     drawOverlay();
+    hooks.onShown?.(state.frame);
   }
   new ResizeObserver(() => layout()).observe(stageEl);
 
@@ -47,6 +48,7 @@ export function initStage(state, hooks) {
     showTime();
     loadFrame();
     drawOverlay();
+    hooks.onShown?.(state.frame);
     if (!quiet) hooks.onFrame?.(state.frame);
   }
 
@@ -72,11 +74,14 @@ export function initStage(state, hooks) {
     const start = state.frame >= (state.frames - 1) ? 0 : state.frame;
     vid.currentTime = (start + 0.5) / fps;
     vid.play().catch(() => pause());
+    const exact = !!vid.requestVideoFrameCallback;                                    // tells which picture is really on screen, so the face net never runs ahead of the face
+    const watch = () => vid.requestVideoFrameCallback((_, shown) => { if (!playing) return; hooks.onShown?.(Math.round(shown.mediaTime * fps)); watch(); });
+    if (exact) watch();
     const tick = () => {
       if (!playing) return;
       const n = Math.floor(vid.currentTime * fps);
       if (n >= state.frames - 1 || vid.ended) { pause(); setFrame(state.frames - 1); return; }
-      if (n !== state.frame) { state.frame = n; range.value = n; showTime(); drawOverlay(); }
+      if (n !== state.frame) { state.frame = n; range.value = n; showTime(); drawOverlay(); if (!exact) hooks.onShown?.(n); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

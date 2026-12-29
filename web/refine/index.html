@@ -46,6 +46,8 @@
         <button type="button" role="tab" id="viewSkin" aria-selected="false" hidden title="Real skin on this picture, before and after">Skin</button>
         <button type="button" role="tab" id="viewCompare" aria-selected="false" disabled title="Render first, then compare here">Compare</button>
       </div>
+      <button class="tb net-btn" type="button" id="netBtn" aria-pressed="false" hidden title="How Morpho follows the face (N). Only to look at: it is never in your finished video">Show face net</button>
+      <span class="net-say" id="netSay" aria-live="polite"></span>
       <div class="seg" id="pickSeg" aria-label="Clicking the picture">
         <button type="button" id="pickThings" aria-pressed="true" title="Clicking the picture places the chosen thing's box">Things</button>
         <button type="button" id="pickSquares" aria-pressed="false" title="Clicking the picture picks a square to describe (G)">Squares</button>
@@ -68,6 +70,7 @@
         <img id="frameImg" alt="The current frame" draggable="false">
         <video id="playVid" playsinline preload="metadata" hidden></video>
         <div class="overlay" id="overlay"></div>
+        <canvas class="net" id="net" hidden aria-hidden="true"></canvas>
       </div>
       <div class="cmp" id="cmp" hidden></div>
       <div class="cmp" id="skinView" hidden></div>
