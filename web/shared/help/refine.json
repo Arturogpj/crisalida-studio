@@ -399,7 +399,7 @@
             "Too little new detail? Raise it a little, or add a better photo.",
             "In your own sentence, call the photos <Picture 1>, <Picture 2> and so on, in the order of step 3."
           ],
-          "ifNot": "Your model says **(does not fit)**? TaoMate only works with models made from MiniMax H3 Ref2VA. Your model is not in the list at all? Add it in WanGP first, then reload this page. Your LoRA is not there? Put it in the folder that Morpho shows under the list, then close and open **More settings**."
+          "ifNot": "Your model does not work? Morpho says why, with a gold line next to it, right under the list. TaoMate only works with models made from MiniMax H3 Ref2VA. Add yours with the **Finetune Creator** in WanGP. Your LoRA is not there? Put it in the folder that Morpho shows under the list, then close and open **More settings**."
         },
         {
           "title": "Your own model and LoRA for LTX",
@@ -410,9 +410,11 @@
             "Put the LoRA file in the folder that Morpho shows under the list. Folders inside it are fine, and so are linked folders.",
             "Open **Your own model and LoRA** and pick it. Opening it reads the lists again, so you don't have to restart anything for a new LoRA.",
             "Start with a strength of 1. Lower it when the LoRA changes too much.",
+            "For a model of your own, pick LTX 2.5 Distilled in WanGP and open the **Finetune Creator**, next to the list of models. Under **URLs**, choose your file or paste a link, and save.",
+            "Did you write the .json file yourself? It goes in the **finetunes** folder that Morpho shows, and then you restart WanGP. In the path to your model, write / instead of \\.",
             "A model with **(not on this PC yet)** is downloaded by WanGP at your first render. It can be 20 GB or more."
           ],
-          "ifNot": "Your model says **(does not fit)**? It is made from another LTX, for example 2.3 or the full 2.5 model. Your LoRA is not in the list? It is in another folder: LoRAs for LTX go in WanGP's LTX folder, and LoRAs for H3 in the H3 folder. Your model is not in the list at all? Add it in WanGP first, then reload this page. The group is not there? It is hidden with TaoMate, with HDR by LTX and with Only these steps, and in an older Helicon."
+          "ifNot": "Your model does not work? Morpho says why, with a gold line next to it, right under the list: a typing mistake, the wrong folder, a file that is not there, or a model that does not fit. It fits when it is made from LTX 2.5 Distilled. Your LoRA is not in the list? It is in another folder: LoRAs for LTX go in WanGP's LTX folder, and LoRAs for H3 in the H3 folder. The group is not there? It is hidden with TaoMate, with HDR by LTX and with Only these steps, and in an older Helicon."
         },
         {
           "title": "WanGP's own form",
@@ -924,7 +926,7 @@
           },
           {
             "cmd": "crisalida refine ltx [model|lora|lora-strength] [value]",
-            "text": "Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX's own HDR."
+            "text": "Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit, and what is wrong with a model file (.json) of yours that does not work. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX's own HDR."
           },
           {
             "cmd": "crisalida refine size <fullhd|2k>",

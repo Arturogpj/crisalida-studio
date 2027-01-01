@@ -28,11 +28,17 @@ def _here(models) -> dict:
     return {model: state == "available" for model, state in model_states(models).items()}
 
 
+def _why(base, definition) -> str:
+    if base == BASE:
+        return 'WanGP reads it as the full LTX 2.5 model. Was it made from Distilled? Then write "ltx2_pipeline": "distilled" under "model" in its file, and restart WanGP.'
+    return "It is made from another LTX. Morpho needs one made from LTX 2.5 Distilled."
+
+
 def models() -> tuple[list[dict], list[dict]]:
     """(usable, own ones that do not fit): [{"id", "name", "here", "own"}], the stock one first."""
     if own_files.wgp() is None:
         return ([{"id": STOCK, "name": "LTX-2 2.5 Distilled 22B", "here": True, "own": False}] if not paths.INSIDE_WANGP else []), []
-    good, other = own_files.models(lambda base, definition: base == BASE and definition.get("ltx2_pipeline") == "distilled", "ltx2", STOCK, _here)
+    good, other = own_files.models(lambda base, definition: base == BASE and definition.get("ltx2_pipeline") == "distilled", "ltx2", STOCK, _here, why=_why)
     return sorted(good, key=lambda item: item["id"] != STOCK), other
 
 

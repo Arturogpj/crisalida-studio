@@ -127,7 +127,8 @@ def all_models() -> tuple[list[dict], list[dict]]:
     def here(names):
         states = model_states(names)
         return {name: _model_here(wgp, name, states) for name in names}
-    return own_files.models(lambda base, definition: LORA_KEY in definition and base in BASES, "minimax_h3", STOCK, here, usual_model())
+    return own_files.models(lambda base, definition: LORA_KEY in definition and base in BASES, "minimax_h3", STOCK, here, usual_model(),
+                            lambda base, definition: "It is made from another H3 model. TaoMate needs one made from MiniMax H3 Ref2VA.")
 
 
 def models() -> list[dict]:

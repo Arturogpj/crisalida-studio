@@ -1294,13 +1294,19 @@ function modelSelect(id, label, info, picked) {
 }
 const loraSelect = (id, info, picked) => `<label class="field"><span class="cr-cap">LoRA</span><select id="${id}"><option value="">None</option>${info.loras.map((name) => `<option value="${esc(name)}" ${name === picked ? 'selected' : ''}>${esc(loraWords(name))}</option>`).join('')}</select></label>`;
 const folderHint = (info) => (info.folder ? ` Yours go in this folder: <span class="mono where">${esc(info.folder)}</span>` : '');
+// Where a model's .json goes, and every one of the person's own models that does not work here, with what to do about it.
+function modelHelp(info) {
+  const wrong = [...(info.others || []).filter((m) => m.why).map((m) => [m.name, m.why]), ...(info.trouble || []).map((t) => [t.file, t.why])];
+  return (info.model_folder ? `<p class="hint-s">A model of your own needs a small .json file. The Finetune Creator in WanGP writes it for you. It goes in this folder: <span class="mono where">${esc(info.model_folder)}</span></p>` : '') +
+    wrong.map(([name, why]) => `<p class="hint-s wrong"><b>${esc(name)}</b> does not work yet. ${esc(why)}</p>`).join('');
+}
 function ltxMoreHtml() {
   const info = state.ltxInfo;
   if (!info || !ltxOwnOn()) return '';
   const t = state.ltx, model = info.models.find((m) => m.id === t.model) || info.models[0], lora = info.loras.includes(t.lora) ? t.lora : '';
   return `<details class="more" id="ltxMore" ${ltxMoreOpen ? 'open' : ''}><summary>Your own model and LoRA</summary>` +
     modelSelect('ltxModel', 'LTX model', info, model?.id) +
-    `<p class="hint-s">${model && !model.here ? 'WanGP downloads this model the first time you render with it. It can be 20 GB or more.' : 'The first one is what Morpho was tested with. A model of your own works here when it is made from LTX 2.5 Distilled.'}</p>` +
+    `<p class="hint-s">${model && !model.here ? 'WanGP downloads this model the first time you render with it. It can be 20 GB or more.' : 'The first one is what Morpho was tested with. A model of your own works here when it is made from LTX 2.5 Distilled.'}</p>` + modelHelp(info) +
     loraSelect('ltxLora', info, lora) +
     (lora ? veRange('ltxLoraStrength', 'LoRA strength', 0, 2, 0.05, t.lora_strength, veFix) : '') +
     `<p class="hint-s">A LoRA adds its own look to the details. It must be made for LTX 2.5.${folderHint(info)}</p></details>`;
@@ -1319,7 +1325,7 @@ function taoMoreHtml() {
   const model = info.models.some((m) => m.id === t.model) ? t.model : use.model, lora = t.lora === null ? (use.lora || '') : t.lora;
   return `<details class="more" id="taoMore" ${taoMoreOpen ? 'open' : ''}><summary>More settings</summary>` +
     modelSelect('taoModel', 'H3 model', info, model) +
-    '<p class="hint-s">TaoMate draws with a MiniMax H3 Ref2VA model. Models you added in WanGP are in this list too.</p>' +
+    '<p class="hint-s">TaoMate draws with a MiniMax H3 Ref2VA model. Models you added in WanGP are in this list too.</p>' + modelHelp(info) +
     loraSelect('taoLora', info, lora) +
     (lora ? veRange('taoLoraStrength', 'LoRA strength', 0, 4, 0.1, t.lora_strength, veFix) : '') +
     `<p class="hint-s">A LoRA changes the look a little. It must be made for MiniMax H3. The realism slider at 2 gave the best skin in our test.${folderHint(info)}</p>` +

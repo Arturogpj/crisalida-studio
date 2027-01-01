@@ -92,7 +92,7 @@ shots that move a lot: add up to 6 photos of what is in the shot, write one or t
 onto the whole video, with no squares and no boxes. **Extra detail on faces**, in step 04, finds each face, follows it, draws it
 again much bigger and puts it back. Under More settings you can choose your own MiniMax H3 fine-tune (made from H3 Ref2VA) and a
 LoRA. LTX has the same under **Your own model and LoRA**: a model made from LTX 2.5 Distilled, and one LoRA. Both lists show what WanGP shows:
-models you added there from a link, and every LoRA in its folder for that model, also inside folders. The first time, Morpho says how much it has to download and waits for your press: about 2 GB for TaoMate, and about 39 GB
+models you added there from a link, and every LoRA in its folder for that model, also inside folders. Does a model of yours not work, for example because its .json file has a mistake? Morpho says why, under the list. The first time, Morpho says how much it has to download and waits for your press: about 2 GB for TaoMate, and about 39 GB
 more if you have no H3 Ref2VA model and text reader yet. With an older WanGP the TaoMate choice is grey and everything else works
 as before. TaoMate and MiniMax H3 have their own licences: TaoMate is marked for research and demonstration, and the H3 licence
 is not for every country. Read them before you use the result in paid work.

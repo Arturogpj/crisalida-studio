@@ -629,7 +629,8 @@ def get_ltx():
     """Which models and LoRAs LTX Refine Details can use here, what is saved, and what it would use now."""
     from . import ltx_own, own_files
     (listed, others), files, settings = ltx_own.models(), ltx_own.loras(), ltx_own.saved()
-    return {"models": listed, "others": others, "loras": files, "folder": own_files.place(own_files.lora_folder(ltx_own.STOCK)), "settings": settings, "use": ltx_own.resolved(settings, listed, files)}
+    return {"models": listed, "others": others, "loras": files, "folder": own_files.place(own_files.lora_folder(ltx_own.STOCK)),
+            "model_folder": own_files.place(own_files.model_folder()), "trouble": own_files.trouble(), "settings": settings, "use": ltx_own.resolved(settings, listed, files)}
 
 
 # ---- TaoMate: what this PC has for it, and the photos of one video ----
@@ -652,7 +653,8 @@ def get_taomate():
     (listed, others), files = taomate.all_models(), taomate.loras()
     use = taomate.resolved(settings, listed, files)
     need = taomate.to_download(use, listed)
-    return {"ok": True, "why": "", "models": listed, "others": others, "loras": files, "folder": own_files.place(taomate.lora_folder()), "settings": settings, "use": use, "max_photos": taomate.MAX_PHOTOS,
+    return {"ok": True, "why": "", "models": listed, "others": others, "loras": files, "folder": own_files.place(taomate.lora_folder()),
+            "model_folder": own_files.place(own_files.model_folder()), "trouble": own_files.trouble(), "settings": settings, "use": use, "max_photos": taomate.MAX_PHOTOS,
             "download": {"gb": round(sum(item["gb"] for item in need), 2), "words": taomate.download_words(need)} if need else None}
 
 

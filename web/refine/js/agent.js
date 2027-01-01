@@ -54,6 +54,7 @@ export function linkAgent(app) {
     const same = list.filter((x) => bare(x) === want), inside = list.filter((x) => bare(x.split('/').pop()) === want);
     return same[0] || (inside.length === 1 ? inside[0] : undefined);
   }
+  const notWorking = (info) => [...(info.others || []).map((m) => `  Does not fit   ${m.id}${m.why ? `: ${m.why}` : ''}`), ...(info.trouble || []).map((t) => `  Not working    ${t.file}: ${t.why}`), info.model_folder ? `  Model files    ${info.model_folder}` : ''];
   function needTaoOn() { needTao(); if (!app.taoOn()) throw new Error('This belongs to TaoMate. Switch with: mode upscale, then engine taomate'); }
   async function settleTao() {
     const before = app.failures();
@@ -900,7 +901,7 @@ export function linkAgent(app) {
           return {
             data: { ...info, sentence: state.taoNotes.text || state.taoNotes.sentence },
             text: info.ok ? [`  Model          ${u.model}`, `  LoRA           ${u.lora ? `${u.lora} at ${u.lora_strength}` : 'none'}`, `  Repaints       ${Math.round(u.repaint * 100)}%`, `  Faces          ${u.faces ? 'extra detail on' : 'off'}`,
-              `  Models here    ${info.models.map((m) => m.id + (m.here ? '' : ' (not on this computer)')).join(', ')}`, `  LoRAs here     ${info.loras.join(', ') || 'none'}`, info.download ? `  First time     ${info.download.words}` : ''].filter(Boolean).join('\n') : `  ${info.why}`,
+              `  Models here    ${info.models.map((m) => m.id + (m.here ? '' : ' (not on this computer)')).join(', ')}`, `  LoRAs here     ${info.loras.join(', ') || 'none'}`, ...notWorking(info), info.download ? `  First time     ${info.download.words}` : ''].filter(Boolean).join('\n') : `  ${info.why}`,
           };
         }
         needTaoOn();
@@ -935,7 +936,7 @@ export function linkAgent(app) {
     },
     {
       usage: 'ltx [model|lora|lora-strength] [value]',
-      text: 'Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX\'s own HDR.',
+      text: 'Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit, and what is wrong with a model file (.json) of yours that does not work. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX\'s own HDR.',
       run: async ({ args, flags }) => {
         if (!app.hasLtxOwn()) throw new Error('This needs a newer Helicon plugin in WanGP. Update it, then restart WanGP.');
         await app.loadLtxInfo();
@@ -946,7 +947,7 @@ export function linkAgent(app) {
           return {
             data: info,
             text: [`  Model          ${u.model}`, `  LoRA           ${u.lora ? `${u.lora} at ${u.lora_strength}` : 'none'}`, `  Models         ${info.models.map((m) => m.id + (m.here ? '' : ' (not on this computer yet)')).join(', ')}`,
-              info.others.length ? `  Do not fit     ${info.others.map((m) => m.id).join(', ')}` : '', `  LoRAs here     ${info.loras.join(', ') || 'none'}`].filter(Boolean).join('\n'),
+              `  LoRAs here     ${info.loras.join(', ') || 'none'}`, ...notWorking(info)].filter(Boolean).join('\n'),
           };
         }
         const change = {}, low = value.toLowerCase();
