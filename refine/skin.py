@@ -388,6 +388,7 @@ def _lay_on(device, clip, info, wanted, tell, stopped):
     import numpy as np
     import torch
     from . import skin_lay
+    from ..hub.video import as_they_come
     from .area_refine import _ffmpeg
     from .runner import RefineError, _plain_stem
     from .ve import NO_WINDOW
@@ -402,7 +403,7 @@ def _lay_on(device, clip, info, wanted, tell, stopped):
     ys, yo, cs = (255., 0., 255.) if full else (219., 16., 224.)
     target = os.path.join(_beside(clip), f"{time.strftime('%Y-%m-%d-%Hh%Mm%Ss')}_{_plain_stem(clip)}_skin.mp4")
     size, chroma = w * h, (w // 2) * (h // 2)
-    decode = subprocess.Popen([_ffmpeg(), "-v", "error", "-i", clip, "-vf", f"crop={w}:{h}:0:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuvj420p" if full else "yuv420p", "-"],
+    decode = subprocess.Popen([_ffmpeg(), "-v", "error", "-i", clip, "-vf", f"crop={w}:{h}:0:0", *as_they_come(_ffmpeg()), "-f", "rawvideo", "-pix_fmt", "yuvj420p" if full else "yuv420p", "-"],
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
     encode = subprocess.Popen([_ffmpeg(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuvj420p" if full else "yuv420p", "-s", f"{w}x{h}", "-r", f"{info['fps']:.6f}", "-i", "-",
                                "-i", clip, "-map", "0:v", "-map", "1:a?", "-vf", labels, "-c:v", "libx264", "-crf", "10", "-preset", "fast", "-pix_fmt", "yuvj420p" if full else "yuv420p",

@@ -14,6 +14,7 @@ import numpy as np
 
 from .area_refine import _ffmpeg, clip_info
 from ..hub import paths
+from ..hub.video import as_they_come
 
 SHOTS_DIR = os.path.join(str(paths.data_dir("refine")), "_shots")  # Morpho: ~/.crisalida/refine/_shots
 CUTS_PATH = os.path.join(SHOTS_DIR, "cuts.json")
@@ -132,7 +133,7 @@ _TO_YUV = f"scale=out_color_matrix=bt601:out_range=tv:{_EXACT}"
 def _frames(path, info):
     """Every frame of a video as OpenCV gives it (bgr24, h x w x 3), with exact colours. OpenCV reads it when ffmpeg cannot."""
     size, seen = info["w"] * info["h"] * 3, 0
-    reader = subprocess.Popen([_ffmpeg(), "-loglevel", "error", "-i", path, "-map", "0:v:0", "-fps_mode", "passthrough",
+    reader = subprocess.Popen([_ffmpeg(), "-loglevel", "error", "-i", path, "-map", "0:v:0", *as_they_come(_ffmpeg()),
                                "-vf", f"scale={info['w']}:{info['h']}:in_color_matrix=bt601:out_range=pc:{_EXACT},format=bgr24", "-f", "rawvideo", "-"],
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=size)
     try:

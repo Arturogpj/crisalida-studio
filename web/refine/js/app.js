@@ -29,7 +29,7 @@ const state = {
   brand: null, status: null, settings: null, preview: false, ve: { ...VE_DEFAULT }, veStatus: null,
   source: null, shot: 0, clip: null, frames: 1, clipInfo: null, frame: 0,
   mode: 'upscale', size: 'fullhd', speed: 'fast', how: 'one',
-  engine: 'ltx', tao: { model: '', lora: null, lora_strength: 2, repaint: 0.65, faces: false }, taoInfo: null, taoNotes: { photos: [], text: '', sentence: '' }, noBoxes: false,
+  engine: 'ltx', tao: { model: '', lora: null, lora_strength: 2, repaint: 0.65, faces: false }, taoInfo: null, ltx: { model: '', lora: '', lora_strength: 1 }, ltxInfo: null, taoNotes: { photos: [], text: '', sentence: '' }, noBoxes: false,
   notes: null, layout: null, sel: null, pick: 'things', showSquares: true,
   step: 1, job: null, result: null, results: [], videos: [], known: [],
   project: { name: '', modified: null }, dirty: false, view: 'picture',
@@ -83,7 +83,26 @@ const speedOut = () => (hasSpeed() ? { speed: state.speed } : {});
 // TaoMate is the other way to make the whole picture bigger. An older Helicon in WanGP has no `engine`: then the page is LTX only, as before.
 const hasTao = () => !!state.settings?.engine;
 const taoOn = () => hasTao() && state.engine === 'taomate' && state.mode === 'upscale';
-const engineOut = () => (hasTao() ? { engine: state.engine, taomate: state.tao } : {});
+const engineOut = () => ({ ...(hasTao() ? { engine: state.engine, taomate: state.tao } : {}), ...(hasLtxOwn() ? { ltx: state.ltx } : {}) });
+// The person's own model and LoRA for LTX. An older Helicon in WanGP has no `ltx` in its settings: then the group is not there.
+const hasLtxOwn = () => !!state.settings?.ltx;
+const ltxOwnOn = () => hasLtxOwn() && !taoOn() && !ltxHdr() && !skippingRefine();
+async function loadLtxInfo() {
+  if (!hasLtxOwn()) return;
+  const info = await get('ltx').catch(() => null);
+  if (info) { state.ltxInfo = info; renderQuality(); renderRender(); }
+}
+async function saveLtx() {
+  if (!hasLtxOwn()) return null;
+  const s = await attempt(() => put('settings', { ltx: state.ltx }));
+  if (s) { state.settings = s; state.ltx = s.ltx; await loadLtxInfo(); }
+  return s;
+}
+async function setLtx(patch) {
+  state.ltx = { ...state.ltx, ...patch };
+  renderQuality(); renderRender(); markDirty();
+  return saveLtx();
+}
 const syncEngine = () => { state.noBoxes = taoOn(); };
 async function loadTaoInfo() {
   if (!hasTao()) return;
@@ -184,7 +203,7 @@ let historyStack = [], lastHistoryClip = null;       // [{label, snap}] oldest f
 let historyIndex = -1, historyTimer = 0, restoringHistory = false;
 const snapNow = () => JSON.stringify({
   clip: state.clip, notes: state.notes, mode: state.mode, size: state.size, ...speedOut(), how: state.how, ve: veOf(),
-  ...(hasTao() ? { ...engineOut(), taoNotes: { photos: state.taoNotes.photos, text: state.taoNotes.text } } : {}),
+  ...engineOut(), ...(hasTao() ? { taoNotes: { photos: state.taoNotes.photos, text: state.taoNotes.text } } : {}),
   ticked: state.source?.shots?.map((s) => !!s.ticked) || null,
 });
 function inferLabel(prev, cur) {
@@ -193,6 +212,7 @@ function inferLabel(prev, cur) {
   if (a.mode !== b.mode) return `Changed to ${MODE_NAMES[b.mode] || b.mode}`;
   if (a.engine && a.engine !== b.engine) return `Changed to ${ENGINE_NAMES[b.engine] || b.engine}`;
   if (JSON.stringify(a.taomate) !== JSON.stringify(b.taomate)) return 'Changed a TaoMate setting';
+  if (JSON.stringify(a.ltx) !== JSON.stringify(b.ltx)) return 'Changed the model or the LoRA';
   if (JSON.stringify(a.taoNotes) !== JSON.stringify(b.taoNotes)) return 'Changed the photos';
   if (a.size !== b.size) return `Changed size to ${SIZE_NAMES[b.size] || b.size}`;
   if (a.speed && a.speed !== b.speed) return `Changed speed to ${SPEED_NAMES[b.speed] || b.speed}`;
@@ -246,6 +266,7 @@ function applySnap(snap) {
       syncEngine(); renderEngine(); setPick(state.pick); saveEngine();
       if (changed) loadLayout().then(() => { stage.drawOverlay(); renderQuality(); renderRender(); });
     }
+    if (s.ltx && hasLtxOwn() && JSON.stringify(s.ltx) !== JSON.stringify(state.ltx)) { state.ltx = { ...state.ltx, ...s.ltx }; saveLtx(); }
     saveVe();
     if (Array.isArray(s.ticked) && state.source) s.ticked.forEach((t, i) => { if (state.source.shots[i]) state.source.shots[i].ticked = t; });
     if (!selectedThing() && state.sel?.kind === 'thing') state.sel = null;
@@ -1218,7 +1239,7 @@ function renderQuality() {
     return;
   }
   const ownWay = hasSpeed() ? 'Morpho\'s own renders follow Speed above and never use the face reference.' : 'Morpho\'s own renders always use quality tiles, one phase and no face reference.';
-  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + speedPart + veGroupHtml() +
+  $('quality').innerHTML = `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">Size</span></div>${sizePart}</div>` + speedPart + veGroupHtml() + ltxMoreHtml() +
     `<div class="group"><div class="sub-head" style="margin-top:0"><span class="cr-cap">WanGP's own form</span></div>` +
     `<p class="p small">The LTX Tiled Refine settings of WanGP's main form, kept here too. They apply to Refine Details renders you start from WanGP's form. ${ownWay}</p>` +
     `<label class="field"><span class="cr-cap">Tiles</span><select id="qTiles">${[['quality', 'Quality (slowest)'], ['balanced', 'Balanced'], ['fast', 'Fast']].map(([v, n]) =>
@@ -1250,7 +1271,7 @@ function renderQuality() {
   });
   $('qRefOff')?.addEventListener('click', removeReference);
   $('qStill').addEventListener('change', (event) => { const f = event.target.files[0]; if (f) uploadSource(f); });
-  bindVeGroup();
+  bindVeGroup(); bindLtx();
   if (focused && $(focused)) $(focused).focus({ preventScroll: true });
 }
 function bindSize() {
@@ -1264,16 +1285,44 @@ function taoFacesHtml() {
   return '<div class="group"><label class="tao-tick"><input class="tick" type="checkbox" id="taoFaces" ' + (state.tao.faces ? 'checked' : '') + '>' +
     '<span class="fin-name">Extra detail on faces</span><span class="fin-text">Morpho finds each face and follows it. It draws the face again, much bigger, with more detail in the skin, and puts it back. This takes longer.</span></label></div>';
 }
-let taoMoreOpen = false;
+let taoMoreOpen = false, ltxMoreOpen = false;
+const loraWords = (file) => file.replace(/\.(safetensors|sft)$/i, '').replaceAll('/', ' / ');
+// The two lists TaoMate and LTX share. others = the person's own models that do not fit here: shown, so nobody has to wonder where they are.
+function modelSelect(id, label, info, picked) {
+  return `<label class="field"><span class="cr-cap">${label}</span><select id="${id}">${info.models.map((m) => `<option value="${esc(m.id)}" ${m.id === picked ? 'selected' : ''}>${esc(m.name)}${m.here ? '' : ' (not on this PC yet)'}</option>`).join('')}` +
+    `${(info.others || []).map((m) => `<option disabled>${esc(m.name)} (does not fit)</option>`).join('')}</select></label>`;
+}
+const loraSelect = (id, info, picked) => `<label class="field"><span class="cr-cap">LoRA</span><select id="${id}"><option value="">None</option>${info.loras.map((name) => `<option value="${esc(name)}" ${name === picked ? 'selected' : ''}>${esc(loraWords(name))}</option>`).join('')}</select></label>`;
+const folderHint = (info) => (info.folder ? ` Yours go in this folder: <span class="mono where">${esc(info.folder)}</span>` : '');
+function ltxMoreHtml() {
+  const info = state.ltxInfo;
+  if (!info || !ltxOwnOn()) return '';
+  const t = state.ltx, model = info.models.find((m) => m.id === t.model) || info.models[0], lora = info.loras.includes(t.lora) ? t.lora : '';
+  return `<details class="more" id="ltxMore" ${ltxMoreOpen ? 'open' : ''}><summary>Your own model and LoRA</summary>` +
+    modelSelect('ltxModel', 'LTX model', info, model?.id) +
+    `<p class="hint-s">${model && !model.here ? 'WanGP downloads this model the first time you render with it. It can be 20 GB or more.' : 'The first one is what Morpho was tested with. A model of your own works here when it is made from LTX 2.5 Distilled.'}</p>` +
+    loraSelect('ltxLora', info, lora) +
+    (lora ? veRange('ltxLoraStrength', 'LoRA strength', 0, 2, 0.05, t.lora_strength, veFix) : '') +
+    `<p class="hint-s">A LoRA adds its own look to the details. It must be made for LTX 2.5.${folderHint(info)}</p></details>`;
+}
+function bindLtx() {
+  if (!$('ltxMore')) return;
+  $('ltxMore').addEventListener('toggle', (e) => { ltxMoreOpen = e.target.open; });
+  $('ltxMore').querySelector('summary').addEventListener('click', () => { if (!$('ltxMore').open) loadLtxInfo(); });   // something added in WanGP a minute ago shows up
+  $('ltxModel').addEventListener('change', (e) => setLtx({ model: e.target.value }));
+  $('ltxLora').addEventListener('change', (e) => setLtx({ lora: e.target.value }));
+  $('ltxLoraStrength')?.addEventListener('input', (e) => { $('ltxLoraStrengthOut').textContent = veFix(e.target.value); });
+  $('ltxLoraStrength')?.addEventListener('change', (e) => setLtx({ lora_strength: Number(e.target.value) }));
+}
 function taoMoreHtml() {
   const info = state.taoInfo || { models: [], loras: [], use: {} }, t = state.tao, use = info.use || {};
   const model = info.models.some((m) => m.id === t.model) ? t.model : use.model, lora = t.lora === null ? (use.lora || '') : t.lora;
   return `<details class="more" id="taoMore" ${taoMoreOpen ? 'open' : ''}><summary>More settings</summary>` +
-    `<label class="field"><span class="cr-cap">H3 model</span><select id="taoModel">${info.models.map((m) => `<option value="${esc(m.id)}" ${m.id === model ? 'selected' : ''}>${esc(m.name)}${m.here ? '' : ' (not on this PC yet)'}</option>`).join('')}</select></label>` +
-    '<p class="hint-s">TaoMate draws with a MiniMax H3 model. Your own fine-tunes are in this list when TaoMate fits them.</p>' +
-    `<label class="field"><span class="cr-cap">LoRA</span><select id="taoLora"><option value="">None</option>${info.loras.map((name) => `<option value="${esc(name)}" ${name === lora ? 'selected' : ''}>${esc(name.replace(/\.safetensors$/i, ''))}</option>`).join('')}</select></label>` +
+    modelSelect('taoModel', 'H3 model', info, model) +
+    '<p class="hint-s">TaoMate draws with a MiniMax H3 Ref2VA model. Models you added in WanGP are in this list too.</p>' +
+    loraSelect('taoLora', info, lora) +
     (lora ? veRange('taoLoraStrength', 'LoRA strength', 0, 4, 0.1, t.lora_strength, veFix) : '') +
-    '<p class="hint-s">A LoRA changes the look a little. The realism slider at 2 gave the best skin in our test.</p>' +
+    `<p class="hint-s">A LoRA changes the look a little. It must be made for MiniMax H3. The realism slider at 2 gave the best skin in our test.${folderHint(info)}</p>` +
     veRange('taoRepaint', 'How much it repaints', 0.2, 0.9, 0.05, t.repaint, (v) => `${Math.round(v * 100)}%`) +
     '<p class="hint-s">Higher draws more new detail, and can change small things like jewellery. 65% was the best in our test.</p>' +
     `<label class="field"><span class="cr-cap">Your own sentence for TaoMate</span><textarea class="words" id="taoText" spellcheck="false" placeholder="${esc(state.taoNotes.sentence || '')}">${esc(state.taoNotes.text)}</textarea></label>` +
@@ -1282,6 +1331,7 @@ function taoMoreHtml() {
 function bindTao() {
   $('taoFaces').addEventListener('change', (e) => setTao({ faces: e.target.checked }));
   $('taoMore').addEventListener('toggle', (e) => { taoMoreOpen = e.target.open; });
+  $('taoMore').querySelector('summary').addEventListener('click', () => { if (!$('taoMore').open) loadTaoInfo(); });
   $('taoModel').addEventListener('change', (e) => setTao({ model: e.target.value }));
   $('taoLora').addEventListener('change', (e) => setTao({ lora: e.target.value }));
   const range = (id, key, fmt) => {
@@ -1333,6 +1383,11 @@ function renderRender() {
   if (speedCounts()) rows.push(['Speed', SPEED_NAMES[state.speed]]);
   if (ve.dlss && state.layout?.render) { const fin = dlssFinal(state.layout.render.w, state.layout.render.h); rows.push(['Final size', `${fin[0]} x ${fin[1]}`]); }
   if (src && src.shots.length > 1 && !ltx) rows.push(['Shots', `${ticked} of ${src.shots.length} ticked`], ['You get', HOW_NAMES[state.how]]);
+  if (ltxOwnOn() && state.ltxInfo) {
+    const own = state.ltxInfo.models.find((m) => m.id === state.ltx.model);
+    if (own && own !== state.ltxInfo.models[0]) rows.push(['LTX model', own.name + (own.here ? '' : ' (downloads first)')]);
+    if (state.ltxInfo.loras.includes(state.ltx.lora) && state.ltx.lora_strength) rows.push(['LoRA', `${loraWords(state.ltx.lora)} at ${Number(state.ltx.lora_strength).toFixed(2)}`]);
+  }
   if (tao && !skipping) rows.push(['Photos', String(state.taoNotes.photos.length)], ['Extra detail on faces', state.tao.faces ? 'yes' : 'no']);
   if (!ltx && !skipping && !tao) rows.push(['Things in this shot', String(things)]);
   if (state.mode !== 'objects' && !skipping && !tao) rows.push(['Squares with words', String(squares)]);
@@ -1550,6 +1605,7 @@ async function openProjectText(text, fileName, fromFolder) {
     if (project.taomate) state.tao = { ...state.tao, ...project.taomate };
     syncEngine(); renderEngine(); saveEngine();
   }
+  if (hasLtxOwn()) { state.ltx = { model: '', lora: '', lora_strength: 1, ...project.ltx }; saveLtx(); }   // a project from before this was made with LTX as it comes
   saveVe();
   setPick(state.mode === 'hdr' && state.ve.hdr_engine !== 'fast' ? 'squares' : 'things');
   const restored = await attempt(() => post('project/restore', { source: project.source, mode: state.mode, shots: project.project?.shots || [], ...(project.project?.taomate ? { taomate: project.project.taomate } : {}) }));
@@ -1710,7 +1766,8 @@ async function boot() {
   state.settings = settings;
   if (settings?.speed in SPEED_NAMES) state.speed = settings.speed;
   if (settings?.engine in ENGINE_NAMES) { state.engine = settings.engine; state.tao = { ...state.tao, ...settings.taomate }; }
-  syncEngine(); renderEngine(); loadTaoInfo();
+  if (settings?.ltx) state.ltx = { ...state.ltx, ...settings.ltx };
+  syncEngine(); renderEngine(); loadTaoInfo(); loadLtxInfo();
   if (settings?.ve) state.ve = withVe(settings.ve);
   get('ve/status').then((d) => { state.veStatus = d; renderQuality(); })
     .catch((error) => { if (/not found/i.test(error.message)) { state.veStatus = { old: true }; renderQuality(); } });   // an older Helicon in WanGP
@@ -1742,6 +1799,7 @@ linkAgent({
   state, stage, toast, openStep, renderDescribe, renderSums, renderStrip, renderRender, renderQuality, commitNotes, markDirty,
   loadVideos, loadResults, chooseSource, uploadSource, openShot, setMode, setPick, setSize, setSpeed, hasSpeed, speedCounts, setHow, setTicks, cutHere, joinBefore, setVe, saveVe,
   addThing, removeThing, setPlace, setMoves, saveSettings, setReference, removeReference, startRender, stopRender,
+  hasLtxOwn, setLtx, loadLtxInfo,
   hasTao, taoOn, setEngine, setTao, addTaoPhotos, removeTaoPhoto, commitTao, loadTaoInfo, taoSaving: () => taoSaving,
   setNet, netOn, netReady: () => !!netLines, netSays: () => $('netSay').textContent,
   hasSkin, skinOn, skinOwnHere, skinPeople: () => skinPeople, setSkin, setSkinFor, skinFace, refreshSkin, skinShown: () => skinShown, skinBusy: () => skinBusy || skinAgain, skinWhy: () => skinWhy,

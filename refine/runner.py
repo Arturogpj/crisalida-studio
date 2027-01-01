@@ -113,7 +113,7 @@ def stop(job_id=None):
     return True
 
 
-def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None, engine=None, taomate=None, agree=False):
+def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None, engine=None, taomate=None, agree=False, ltx=None):
     """Check the request, then render in a thread. -> the job record (public part)."""
     if mode not in MODES:
         raise RefineError("Pick what to do first: Upscale and enhance, Refine objects or Convert to HDR.")
@@ -142,13 +142,16 @@ def start(source, mode="upscale", size="fullhd", how="one", ve=None, speed=None,
         raise RefineError(skin.HDR_WORDS)
     if not fake and paths.old_plugin_enabled("refine", store.server_config):
         raise RefineError("The old LTX Tiled Refine plugin is still switched on in WanGP. Switch it off in WanGP's plugins, restart WanGP, then render here.")
-    tao = None
+    tao = own = None
     if engine == "taomate":
         tao = _check_taomate(source, ve, taomate, agree)
+    else:
+        from . import ltx_own
+        own = ltx_own.resolved(ltx_own.clean(ltx, base=ltx_own.saved()))
     with _lock:
         if current() is not None:
             raise RefineError("Morpho is already rendering. Wait for it to finish, or press Stop.")
-        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "speed": speed, "engine": engine, "taomate": tao, "source": source, "ve": ve,
+        record = {"id": uuid.uuid4().hex[:10], "state": "queued", "mode": mode, "size": size, "how": how, "speed": speed, "engine": engine, "taomate": tao, "ltx": own, "source": source, "ve": ve,
                   "stage": "Starting", "progress": 0.0, "shot": None, "files": [], "result": None, "error": None, "message": None,
                   "started": time.time(), "finished": None, "fake": fake, "_stop": False, "_job": None, "_worker": None}
         _jobs[record["id"]] = record
@@ -258,6 +261,7 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
     import cv2
     from .area_refine import (AREAS_DIR, REFINE_LORA, TILE_H, TILE_W, _load_done, _remember_done, _slug,  # noqa: F401
                               area_settings, clip_info, cut_area, paste_back, place_reference)
+    from . import ltx_own
     from .ltx_tiled import AREA_MARKER, LOG, own_job, own_renders
     from .tile_prompts_ui import (REFERENCE_WIDTH, clip_stamp, load_notes, render_size, room_key, room_settings,
                                   switch_render_cells, thing_boxes, thing_key, thing_prompt)
@@ -306,15 +310,16 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
             raise RefineError(str(getattr(errors[0], "message", errors[0]) if errors else f"WanGP returned no video for {label}."))
         return result.generated_files[0]
 
+    own = None if hdr else record.get("ltx")     # the person's own model and LoRA; LTX's HDR keeps its own recipe
     speed = "full" if hdr else record.get("speed") or "fast"  # LTX's HDR has its own two phases, set below
-    key = room_key(clip, size_choice + (" HDR" if hdr else ""), notes, speed)  # HDR keeps its own finished file
+    key = room_key(clip, size_choice + (" HDR" if hdr else ""), notes, speed) + ltx_own.key_part(own)  # HDR keeps its own finished file
     room = done.get(key, "") if whole else None  # None: the things go back over the clip as it is
     if whole and not os.path.isfile(room):
         switch_render_cells(notes, speed)
         own_job.clear()
         own_job.update(kind="room")
         try:
-            settings = room_settings(clip, info["n"], width, height, speed)
+            settings = ltx_own.dress(room_settings(clip, info["n"], width, height, speed), own)
             if hdr:  # Convert SDR to HDR (IC-LoRA) with 2 Phases: ltx_tiled hands it to hdr_two_phase (experimental)
                 settings.update(video_prompt_type="VG&", guidance_phases=2)
             room = run(settings, "The whole picture in HDR" if hdr else "The whole picture", 1)
@@ -330,7 +335,7 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
         if record["_stop"]:
             return None
         boxes = thing_boxes(info, thing)
-        key = thing_key(clip, thing)
+        key = thing_key(clip, thing) + ltx_own.key_part(own)
         piece = _load_done().get(key, "")
         if not os.path.isfile(piece):
             progress(0, f"{prefix}{thing['name']} ({number} of {steps}): cutting it out")
@@ -344,7 +349,7 @@ def refine_clip(record, clip, size_choice, whole, store_name, prefix="", must=Tr
             own_job.clear()
             own_job.update(kind="area", reference=reference)
             try:
-                recipe = area_settings(cut, thing_prompt(thing), frames)
+                recipe = ltx_own.dress(area_settings(cut, thing_prompt(thing), frames), own)
                 recipe["denoising_strength"] = thing.get("trust", 1.0)  # WanGP's Control Video Strength: lower = freer from the video
                 piece = run(recipe, thing["name"], number)  # same model as the picture pass: no reload
             finally:

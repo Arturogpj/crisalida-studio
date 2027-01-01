@@ -533,9 +533,9 @@ def _settings_out():
     ve = clean_ve(config.get("ve") if isinstance(config.get("ve"), dict) else None)
     if ve["nr_mask"] and not os.path.isfile(ve["nr_mask"]):
         ve["nr_mask"] = ""
-    from . import taomate
+    from . import ltx_own, taomate
     from .runner import saved_engine, saved_speed
-    return {"speed": saved_speed(), "engine": saved_engine(), "taomate": taomate.saved(), "tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
+    return {"speed": saved_speed(), "engine": saved_engine(), "taomate": taomate.saved(), "ltx": ltx_own.saved(), "tiles": config["tiles"], "phase1": "fast" if config.get("phase1_single_window", True) else "tiled",
             "reference": reference if reference and os.path.isfile(reference) else None, "ve": ve}
 
 
@@ -548,9 +548,9 @@ def get_settings():
 @router.put("/settings")
 @plain
 def put_settings(body: dict = Body(...)):
-    """{"speed": fast|full}, {"engine": ltx|taomate} and {"taomate": {...}} are for Morpho's own renders. {"tiles": quality|balanced|fast, "phase1": fast|tiled} are read by
+    """{"speed": fast|full}, {"engine": ltx|taomate}, {"taomate": {...}} and {"ltx": {...}} are for Morpho's own renders. {"tiles": quality|balanced|fast, "phase1": fast|tiled} are read by
     every LTX Refine Details render that starts after (phase1 by Morpho's fast renders too)."""
-    from . import taomate
+    from . import ltx_own, taomate
     from .runner import ENGINES, SPEEDS
     tiles, phase1, speed, engine = body.get("tiles"), body.get("phase1"), body.get("speed"), body.get("engine")
     if engine is not None and engine not in ENGINES:
@@ -560,6 +560,11 @@ def put_settings(body: dict = Body(...)):
         if not isinstance(tao, dict):
             raise ValueError("The TaoMate settings were not understood.")
         tao = taomate.clean(tao, base=taomate.saved())
+    own = body.get("ltx")
+    if own is not None:
+        if not isinstance(own, dict):
+            raise ValueError("The LTX settings were not understood.")
+        own = ltx_own.clean(own, base=ltx_own.saved())
     if speed is not None and speed not in SPEEDS:
         raise ValueError("Speed must be fast or full.")
     if tiles is not None and tiles not in ("quality", "balanced", "fast"):
@@ -584,6 +589,8 @@ def put_settings(body: dict = Body(...)):
             config["engine"] = engine
         if tao is not None:
             config["taomate"] = tao
+        if own is not None:
+            config["ltx"] = own
         if tiles is not None:
             config["tiles"] = tiles
         if phase1 is not None:
@@ -614,6 +621,17 @@ def remove_reference():
     return _settings_out()
 
 
+# ---- the person's own models and LoRAs for LTX ----
+
+@router.get("/ltx")
+@plain
+def get_ltx():
+    """Which models and LoRAs LTX Refine Details can use here, what is saved, and what it would use now."""
+    from . import ltx_own, own_files
+    (listed, others), files, settings = ltx_own.models(), ltx_own.loras(), ltx_own.saved()
+    return {"models": listed, "others": others, "loras": files, "folder": own_files.place(own_files.lora_folder(ltx_own.STOCK)), "settings": settings, "use": ltx_own.resolved(settings, listed, files)}
+
+
 # ---- TaoMate: what this PC has for it, and the photos of one video ----
 
 def _taomate_notes(source):
@@ -626,15 +644,15 @@ def _taomate_notes(source):
 @plain
 def get_taomate():
     """Can it run here, which H3 models and LoRAs there are, what it would use now, and what it would download first."""
-    from . import taomate
+    from . import own_files, taomate
     why = taomate.why_not()
     settings = taomate.saved()
     if why:
-        return {"ok": False, "why": why, "models": [], "loras": [], "settings": settings, "use": settings, "download": None, "max_photos": taomate.MAX_PHOTOS}
-    listed, files = taomate.models(), taomate.loras()
+        return {"ok": False, "why": why, "models": [], "others": [], "loras": [], "settings": settings, "use": settings, "download": None, "max_photos": taomate.MAX_PHOTOS}
+    (listed, others), files = taomate.all_models(), taomate.loras()
     use = taomate.resolved(settings, listed, files)
     need = taomate.to_download(use, listed)
-    return {"ok": True, "why": "", "models": listed, "loras": files, "settings": settings, "use": use, "max_photos": taomate.MAX_PHOTOS,
+    return {"ok": True, "why": "", "models": listed, "others": others, "loras": files, "folder": own_files.place(taomate.lora_folder()), "settings": settings, "use": use, "max_photos": taomate.MAX_PHOTOS,
             "download": {"gb": round(sum(item["gb"] for item in need), 2), "words": taomate.download_words(need)} if need else None}
 
 
@@ -749,11 +767,11 @@ def skin_picture(name: str, which: str):
 @plain
 def render(body: dict = Body(...)):
     """{"source", "mode": upscale|objects|hdr, "size": fullhd|2k, "how": one|apart, "speed": fast|full (left out: the saved one), "ve": {...},
-    "engine": ltx|taomate and "taomate": {...} (left out: the saved ones), "agree": true = the first-time download is fine} -> the job."""
+    "engine": ltx|taomate and "taomate": {...} or "ltx": {...} (left out: the saved ones), "agree": true = the first-time download is fine} -> the job."""
     from .runner import start
     return start(_file(body.get("source")), body.get("mode") or "upscale", body.get("size") or "fullhd",
                  body.get("how") or "one", ve=body.get("ve"), speed=body.get("speed"), engine=body.get("engine"),
-                 taomate=body.get("taomate"), agree=bool(body.get("agree")))
+                 taomate=body.get("taomate"), ltx=body.get("ltx"), agree=bool(body.get("agree")))
 
 
 @router.get("/job")

@@ -89,7 +89,9 @@
   faces <on|off>
       Extra detail on faces (step 4, TaoMate only): Morpho finds each face and follows it, draws it again much bigger with more detail in the skin, and puts it back. Takes longer.
   taomate [model|lora|lora-strength|repaint|sentence] [value]
-      TaoMate's "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>.
+      TaoMate's "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs WanGP has, your own ones too (a LoRA inside a folder is written folder/file). model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>.
+  ltx [model|lora|lora-strength] [value]
+      Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX's own HDR.
   size <fullhd|2k>
       Render size (step 4): Full HD or 2K. Refine objects keeps the video's own size.
   speed <fast|full>

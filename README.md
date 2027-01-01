@@ -91,14 +91,15 @@ square by square, and each thing you mark gets its own words and photo. **TaoMat
 shots that move a lot: add up to 6 photos of what is in the shot, write one or two words under each, and it copies their detail
 onto the whole video, with no squares and no boxes. **Extra detail on faces**, in step 04, finds each face, follows it, draws it
 again much bigger and puts it back. Under More settings you can choose your own MiniMax H3 fine-tune (made from H3 Ref2VA) and a
-LoRA. The first time, Morpho says how much it has to download and waits for your press: about 2 GB for TaoMate, and about 39 GB
+LoRA. LTX has the same under **Your own model and LoRA**: a model made from LTX 2.5 Distilled, and one LoRA. Both lists show what WanGP shows:
+models you added there from a link, and every LoRA in its folder for that model, also inside folders. The first time, Morpho says how much it has to download and waits for your press: about 2 GB for TaoMate, and about 39 GB
 more if you have no H3 Ref2VA model and text reader yet. With an older WanGP the TaoMate choice is grey and everything else works
 as before. TaoMate and MiniMax H3 have their own licences: TaoMate is marked for research and demonstration, and the H3 licence
 is not for every country. Read them before you use the result in paid work.
 
 **Real skin**, also in step 04 Quality, puts the pores and fine lines of a real, scanned person on the faces in your video, as the
 last step after the upscale. It starts soft, and you can change it on one picture: whose skin, the sharpness of the skin in your video, the pores and their size, fine lines, freckles
-and shine, each with its own slider, and a seed that puts them all in other places. No AI draws anything, so the face stays the same. It needs no download and no special card. There are ten
+and shine, each with its own slider, and a seed that puts them all in other places. No AI draws anything, so the face stays the same. It needs no download, no extra Python package and no special card. There are ten
 skins, of people from 21 to 64 years old. It needs a face it can see: one turned fully to the side is not found, and dark skin, full beards and glasses are not tried yet. **Show face net** draws the lines Morpho follows the face with, also while the video plays. The scans are from HSRD-100 by Digital Reality Lab (CC BY 4.0), and the face
 is followed with Google's MediaPipe models (Apache 2.0).
 

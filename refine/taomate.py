@@ -25,7 +25,7 @@ import threading
 from pathlib import Path
 
 from ..hub import paths
-from . import store
+from . import own_files, store
 
 METHOD = "taomaterefvsr"
 LORA_KEY = "minimax_h3_refvsr_lora"                 # WanGP puts it on every model TaoMate fits
@@ -38,6 +38,7 @@ ADAPTER = "taomate_refvsr_1550_adapter_bf16.safetensors"
 RESIZER = "minimax_h3/taomate_refvsr_1550_upsampler_bf16.safetensors"
 FACE_MB = {"face_yolov8m.pt": 52, "person_yolov8m-seg.safetensors": 55, "arcface_w600k_r50_bf16.safetensors": 87}   # the others are under 10 MB
 SIZE_TAOMATE, SIZE_STOCK = 1.9, 39.0                # GB, rounded: the two TaoMate files; the stock model with its text reader and decoders
+SIZE_OWN = 20.0                                     # GB: what the big file of an own H3 model takes at least, when its text reader is here already
 MAX_PHOTOS, MAX_FACES = 6, 3
 LONGEST, MEET = 362, 22                             # one shot is one piece; only a shot longer than this (15 seconds) needs two, and those share 22 frames
 STEPS, SEED, RECIPE = 2, 0, 6                       # RECIPE goes up when the same settings would give another picture
@@ -69,9 +70,7 @@ def why_not() -> str:
     return ""
 
 
-def _wgp():
-    from ..hub.presets import _wangp_runtime
-    return _wangp_runtime()
+_wgp = own_files.wgp
 
 
 def _located(name) -> str:
@@ -117,50 +116,35 @@ def _model_here(wgp, model, states) -> bool:
     return bool(named) and _text_file_here(wgp, dict(definition, **named), named.get("text_encoder_URLs"))
 
 
-def models() -> list[dict]:
-    """The H3 models TaoMate fits: the ones on this PC, the usual one first, plus the stock one. [{"id", "name", "here"}]"""
+def all_models() -> tuple[list[dict], list[dict]]:
+    """(the H3 models TaoMate fits, the person's own H3 models it does not fit). The first list has the ones on this PC, the usual one first,
+    then the person's own ones WanGP still has to download, and the stock one. [{"id", "name", "here", "own"}]"""
     wgp = _wgp()
     if wgp is None:
-        return [{"id": STOCK, "name": "MiniMax H3 Ref2VA Pruned", "here": True}] if not paths.INSIDE_WANGP else []
+        return ([{"id": STOCK, "name": "MiniMax H3 Ref2VA Pruned", "here": True, "own": False}] if not paths.INSIDE_WANGP else []), []
     from ..hub.presets import model_states, usual_model
-    fits = []
-    for model in list(getattr(wgp, "displayed_model_types", None) or []):
-        try:
-            if LORA_KEY in (wgp.get_model_def(model) or {}) and wgp.get_base_model_type(model) in BASES:
-                fits.append(model)
-        except Exception:
-            continue
-    states, usual = model_states(fits), usual_model()
-    found = []
-    for model in fits:
-        here = _model_here(wgp, model, states)
-        if here or model == STOCK:
-            try:
-                name = wgp.get_model_name(model)
-            except Exception:
-                name = model
-            found.append({"id": model, "name": str(name), "here": here})
-    return sorted(found, key=lambda item: (not item["here"], item["id"] != usual))
+
+    def here(names):
+        states = model_states(names)
+        return {name: _model_here(wgp, name, states) for name in names}
+    return own_files.models(lambda base, definition: LORA_KEY in definition and base in BASES, "minimax_h3", STOCK, here, usual_model())
+
+
+def models() -> list[dict]:
+    return all_models()[0]
 
 
 def lora_folder() -> Path | None:
-    wgp = _wgp()
-    try:
-        return Path(wgp.get_lora_dir(STOCK)) if wgp is not None else None
-    except Exception:
-        return None
+    return own_files.lora_folder(STOCK)
 
 
 def loras() -> list[str]:
     """The LoRA files next to WanGP's other H3 LoRAs (TaoMate's own one is always on, so it is not listed)."""
-    folder = lora_folder()
-    if folder is None or not folder.is_dir():
-        return [SLIDER] if not paths.INSIDE_WANGP else []
-    return sorted((item.name for item in folder.glob("*.safetensors") if item.name != ADAPTER), key=str.casefold)
+    return own_files.loras(lora_folder(), lambda name: name == ADAPTER) if paths.INSIDE_WANGP else [SLIDER]
 
 
 def clean(raw, base=None) -> dict:
-    """The settings, checked. "lora": None = the realism slider when it is here, "" = none, else a file name."""
+    """The settings, checked. "lora": None = the realism slider when it is here, "" = none, else a file in the LoRA folder."""
     out = dict(DEFAULTS, **{key: value for key, value in (base or {}).items() if key in DEFAULTS})
     for key, value in (raw or {}).items():
         if key not in DEFAULTS:
@@ -177,7 +161,7 @@ def clean(raw, base=None) -> dict:
         elif key == "faces":
             value = bool(value)
         elif key == "lora":
-            value = None if value is None else os.path.basename(str(value))
+            value = None if value is None else own_files.lora_name(value)
         else:
             value = str(value or "")
         out[key] = value
@@ -202,7 +186,7 @@ def resolved(settings, listed=None, files=None) -> dict:
     if out["model"] not in ids:
         out["model"] = listed[0]["id"] if listed else STOCK
     if out["lora"] is None:
-        out["lora"] = SLIDER if SLIDER in files else ""
+        out["lora"] = next((name for name in files if os.path.basename(name) == SLIDER), "")
     elif out["lora"] and out["lora"] not in files:
         out["lora"] = ""
     return out
@@ -219,7 +203,14 @@ def to_download(settings, listed=None) -> list[dict]:
     missing = [name for name in _face_files() if not _located(name)] if settings.get("faces") else []
     if missing:
         need.append({"what": "the face finder", "gb": sum(FACE_MB.get(os.path.basename(name), 9) for name in missing) / 1000})
-    if not next((item["here"] for item in listed if item["id"] == settings["model"]), False):
+    picked = next((item for item in listed if item["id"] == settings["model"]), {"here": False})
+    if not picked["here"] and picked.get("own"):            # its file is the person's own, so nobody but its maker knows how big it is
+        wgp, choice = _wgp(), text_choice(_wgp(), picked["id"])
+        definition = wgp.get_model_def(picked["id"]) or {}
+        definition = dict(definition, **((definition.get("system_configs") or {}).get(choice) or {}))
+        reader = _text_file_here(wgp, definition, definition.get("text_encoder_URLs"))
+        need.append({"what": f"your model {picked['name']}", "gb": SIZE_OWN if reader else SIZE_STOCK, "more": True})
+    elif not picked["here"]:
         need.append({"what": "the MiniMax H3 model", "gb": SIZE_STOCK})
     return need
 
@@ -238,7 +229,7 @@ def download_words(need) -> str:
     total = sum(item["gb"] for item in need)
     names = [item["what"] for item in need]
     listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    return f"The first time, WanGP downloads {listed}: about {size_words(total)}."
+    return f"The first time, WanGP downloads {listed}: about {size_words(total)}{' or more' if any(item.get('more') for item in need) else ''}."
 
 
 # ---- the photos and words of one video ----

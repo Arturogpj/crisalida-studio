@@ -1,6 +1,6 @@
 {
   "tool": "refine",
-  "updated": "2026-12-28",
+  "updated": "2027-01-01",
   "intro": "Morpho adds real detail to a finished video. For calm shots it uses LTX, and gives faces and objects you mark their own words, photo and box. For shots that move it uses TaoMate, which copies real detail from your photos onto the whole video.",
   "start": [
     {
@@ -392,14 +392,27 @@
         {
           "title": "More settings for TaoMate",
           "short": "The H3 model, a LoRA, how much it repaints, and your own sentence. You can leave all of it alone.",
-          "text": "Open **More settings** at the bottom of step 4. **H3 model**: the MiniMax H3 model TaoMate draws with. Your own fine-tunes are in the list when TaoMate fits them. **LoRA**: one extra LoRA and its strength. If the MMH3 Realism Slider is on your PC, Morpho uses it at 2, because that gave the best skin in our test. **How much it repaints**: 65% was best in our test. Higher draws more new detail, and can change small things like jewellery. **Your own sentence**: Morpho writes one from your photos, and you see it in grey.",
+          "text": "Open **More settings** at the bottom of step 4. **H3 model**: the MiniMax H3 model TaoMate draws with. Models you added in WanGP (with its Finetune Creator, also from a link) are in the list when TaoMate fits them; one that is not on your PC yet is downloaded first, and Morpho asks you before. **LoRA**: one extra LoRA and its strength. Under the list you see the folder where your LoRAs go; folders inside it work too. If the MMH3 Realism Slider is on your PC, Morpho uses it at 2, because that gave the best skin in our test. **How much it repaints**: 65% was best in our test. Higher draws more new detail, and can change small things like jewellery. **Your own sentence**: Morpho writes one from your photos, and you see it in grey.",
           "when": "You know what you want to change, or the result changes too much or too little.",
           "steps": [
             "It changes small things you wanted to keep? Lower **How much it repaints**.",
             "Too little new detail? Raise it a little, or add a better photo.",
             "In your own sentence, call the photos <Picture 1>, <Picture 2> and so on, in the order of step 3."
           ],
-          "ifNot": "Your fine-tune is not in the list? TaoMate only fits models made from MiniMax H3 Ref2VA. Your LoRA is not there? Put it in WanGP's folder for H3 LoRAs."
+          "ifNot": "Your model says **(does not fit)**? TaoMate only works with models made from MiniMax H3 Ref2VA. Your model is not in the list at all? Add it in WanGP first, then reload this page. Your LoRA is not there? Put it in the folder that Morpho shows under the list, then close and open **More settings**."
+        },
+        {
+          "title": "Your own model and LoRA for LTX",
+          "short": "Refine with an LTX model you added in WanGP, or add the look of a LoRA. You can leave it alone.",
+          "text": "Open **Your own model and LoRA** in step 4, with LTX picked in step 2. **LTX model**: the first one is what Morpho was tested with. Models you added in WanGP (with its Finetune Creator, also from a link) are in the list when they are made from LTX 2.5 Distilled. **LoRA**: one LoRA of your own and its strength. Morpho's own Refine Details LoRA always stays on beside it. It works for **Upscale and enhance** and **Refine objects**, and it is saved with your project.",
+          "when": "You have an LTX model or a LoRA of your own and want its look in the details.",
+          "steps": [
+            "Put the LoRA file in the folder that Morpho shows under the list. Folders inside it are fine, and so are linked folders.",
+            "Open **Your own model and LoRA** and pick it. Opening it reads the lists again, so you don't have to restart anything for a new LoRA.",
+            "Start with a strength of 1. Lower it when the LoRA changes too much.",
+            "A model with **(not on this PC yet)** is downloaded by WanGP at your first render. It can be 20 GB or more."
+          ],
+          "ifNot": "Your model says **(does not fit)**? It is made from another LTX, for example 2.3 or the full 2.5 model. Your LoRA is not in the list? It is in another folder: LoRAs for LTX go in WanGP's LTX folder, and LoRAs for H3 in the H3 folder. Your model is not in the list at all? Add it in WanGP first, then reload this page. The group is not there? It is hidden with TaoMate, with HDR by LTX and with Only these steps, and in an older Helicon."
         },
         {
           "title": "WanGP's own form",
@@ -461,7 +474,7 @@
             "Render in step 05. To put it on a clip that is already finished, also tick **Only these steps**."
           ],
           "text": "Real skin is the last step before Fast HDR, so it goes on the finished, bigger picture. Morpho follows each face through the shot, works out where the light comes from, and lays a flat map of scanned skin on it: small bumps, dark pores, colour and shine. It starts soft: Pores and Sharpness at 30%, Pore size and Shine at 100%, Fine lines and Freckles at 0. With Pores at 100% you see it in the whole picture, at normal size. A video you already worked on keeps the values it had. Sharpness adds nothing new: it only makes what the video already shows in the skin stand out more, so a very blurry face needs Pores too. The freckles are made by Morpho itself, not scanned. No AI draws anything, so the person stays the same person, and outside the faces nothing changes. Eyes, lips, brows and hair are left alone, and so is a hand or a cup that passes in front of the face. It needs no download and works on any computer: on the graphics card when it has room, else on the processor (3 seconds of Full HD video took about half a minute there). It works on faces that are fairly close; a face lower than about 90 pixels is skipped. It cannot run with HDR by LTX, which draws the whole picture again, or on a video that is already HDR. Only the pores, lines and shine come from the scan: the skin colour in your video stays as it is, so you can put any of the ten on any face. Younger people have smaller, softer pores. A face that is turned fully to the side is not found. It has not been tried yet on dark skin, on full beards, on glasses, or on something that stays in front of the face for the whole shot. The skin comes from HSRD-100, 100 High-Quality 3D Human Scans by the Digital Reality Lab, used under the CC BY 4.0 licence.",
-          "ifNot": "It says that no face is big enough? Move to a moment where a face is closer. The skin is in the wrong place, or on something in front of the face? Choose **Only this face**, then **No skin**."
+          "ifNot": "It says **No module named 'onnxruntime'**? That is an older Helicon: update the plugin in WanGP, then restart WanGP. It says that no face is big enough? Move to a moment where a face is closer. The skin is in the wrong place, or on something in front of the face? Choose **Only this face**, then **No skin**."
         },
         {
           "title": "Show face net",
@@ -907,7 +920,11 @@
           },
           {
             "cmd": "crisalida refine taomate [model|lora|lora-strength|repaint|sentence] [value]",
-            "text": "TaoMate's \"More settings\" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>."
+            "text": "TaoMate's \"More settings\" (step 4). Alone it shows them, with the H3 models and LoRAs WanGP has, your own ones too (a LoRA inside a folder is written folder/file). model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho's>."
+          },
+          {
+            "cmd": "crisalida refine ltx [model|lora|lora-strength] [value]",
+            "text": "Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX's own HDR."
           },
           {
             "cmd": "crisalida refine size <fullhd|2k>",

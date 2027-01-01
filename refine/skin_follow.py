@@ -6,10 +6,11 @@ that changes slowly over the face and over time. Using the measured shift direct
 
 The mesh ends two centimetres under the hair, so it is continued upward here, along the curve of the skull.
 
-Needs numpy, scipy, cv2 and onnxruntime (all come with WanGP). No torch, no graphics card."""
+Needs numpy, scipy, cv2 and torch (all come with WanGP). The processor does it, never the graphics card."""
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -68,13 +69,28 @@ V, UV, F = _shape()
 EDGE = np.array([c[0] for c in CROWN] * RINGS)
 
 
+_alone = {}
+
+
+def _part(name):
+    """Another file of the plugin, loaded when it is needed. tools/metahuman opens this file on its own, without the plugin around it."""
+    if __package__:
+        return importlib.import_module("." + name[:-3].replace("/", "."), __package__.rpartition(".")[0])
+    if name not in _alone:
+        spec = importlib.util.spec_from_file_location(Path(name).stem, FACE.parents[1] / name)
+        _alone[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_alone[name])
+    return _alone[name]
+
+
 @contextlib.contextmanager
 def few_threads(count=1):
-    """Many small jobs side by side are faster than one job on many threads. WanGP gets its own setting back."""
+    """Many small jobs side by side are faster than one job on many threads. WanGP gets its own settings back."""
     before = cv2.getNumThreads()
     cv2.setNumThreads(count)
     try:
-        yield
+        with _part("refine/face_net.py").one_thread():
+            yield
     finally:
         cv2.setNumThreads(before)
 
@@ -90,7 +106,7 @@ def frames_of(ffmpeg, path, w, h, start=0, count=None, fps=24.0, box=None):
     if count:
         args += ["-frames:v", str(count)]
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    pipe = subprocess.Popen(args + ["-vf", f"scale={w}:{h}:flags=area", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE,
+    pipe = subprocess.Popen(args + ["-vf", f"scale={w}:{h}:flags=area", *_part("hub/video.py").as_they_come(str(ffmpeg)), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, creationflags=flags, bufsize=w * h * 3)
     try:
         while True:
@@ -117,12 +133,7 @@ class Reader:
             return cls._one
 
     def __init__(self):
-        import onnxruntime as ort
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = o.inter_op_num_threads = 1
-        o.log_severity_level = 3
-        go = lambda name: ort.InferenceSession(str(FACE / name), o, providers=["CPUExecutionProvider"])
-        self.find_net, self.point_net = go("face_find.onnx"), go("face_points.onnx")
+        self.find_net, self.point_net = _part("refine/face_net.py").Net(FACE / "face_find.onnx"), _part("refine/face_net.py").Net(FACE / "face_points.onnx")
         self.anchors = np.array([((x + .5) / n, (y + .5) / n) for n, k in ((16, 2), (8, 6)) for y in range(n) for x in range(n) for _ in range(k)], np.float32)
 
     @staticmethod
@@ -133,7 +144,7 @@ class Reader:
 
     def _find(self, im, cx, cy, size, least):
         q, _ = self.cut(im, cx, cy, size, 0, 128)
-        b, s = self.find_net.run(None, {"input": (q.astype(np.float32) / 127.5 - 1)[None]})
+        b, s = self.find_net.run((q.astype(np.float32) / 127.5 - 1)[None])
         s = 1 / (1 + np.exp(-np.clip(s[0, :, 0].astype(np.float64), -60, 60)))
         out = []
         for i in np.argsort(-s):
@@ -166,13 +177,12 @@ class Reader:
         """-> 478 points (x, y, depth) and how sure it is that there is a face. More looks from slightly different sides give calmer points."""
         cx, cy, size, angle = area[:4]
         looks = [(0, 0, 1, 0), (.02, -.015, 1.06, .05), (-.02, .015, .95, -.05), (.01, .02, 1.0, .1), (-.01, -.02, 1.03, -.1)][:tta]
-        got, sure = [], []
-        for dx, dy, k, turn in looks:
-            q, m = self.cut(im, cx + dx * size, cy + dy * size, size * k, angle + turn, 256)
-            a, there, _ = self.point_net.run(None, {"input": (q.astype(np.float32) / 255)[None]})
-            a = a.reshape(478, 3).astype(np.float64)
-            got.append(np.c_[a[:, :2] @ m[:, :2].T + m[:, 2], a[:, 2] * size * k / 256])
-            sure.append(1 / (1 + np.exp(-float(np.clip(there.ravel()[0], -60, 60)))))
+        cuts = [(*self.cut(im, cx + dx * size, cy + dy * size, size * k, angle + turn, 256), size * k) for dx, dy, k, turn in looks]
+        points, there = self.point_net.run(np.stack([q for q, _, _ in cuts]).astype(np.float32) / 255)[:2]
+        got = []
+        for a, (_, m, wide) in zip(points.reshape(-1, 478, 3).astype(np.float64), cuts):
+            got.append(np.c_[a[:, :2] @ m[:, :2].T + m[:, 2], a[:, 2] * wide / 256])
+        sure = 1 / (1 + np.exp(-np.clip(there.ravel().astype(np.float64), -60, 60)))
         return np.mean(got, 0), float(np.mean(sure))
 
     @staticmethod

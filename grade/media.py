@@ -11,6 +11,7 @@ import subprocess
 from fractions import Fraction
 
 from . import store
+from ..hub.video import as_they_come
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # never flash a console window on the owner's screen
 _MATRICES = {"bt709": "bt709", "smpte170m": "smpte170m", "bt470bg": "bt470bg", "fcc": "fcc"}
@@ -87,7 +88,7 @@ def read_frames_for_ai(path, start: int, count: int, width: int, height: int, in
         chain.append(_TONEMAP)
     if (info["width"], info["height"]) != (width, height) or info.get("transfer") in HDR_TRANSFERS:
         chain.append(f"scale={width}:{height}:flags=area" + (f":in_color_matrix={info['matrix']}" if info.get("matrix") else ""))
-    command = [store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0", "-vf", ",".join(chain), "-fps_mode", "passthrough",
+    command = [store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0", "-vf", ",".join(chain), *as_they_come(store.ffmpeg()),
                "-frames:v", str(count), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     if keep is not None and keep.get("_stop"):
         raise MediaError("Stopped.")
@@ -131,7 +132,7 @@ def read_frames(path, start: int, count: int, width: int, height: int, info=None
     chain = [f"select=between(n\\,{int(start)}\\,{int(start) + int(count) - 1})"]
     if (info["width"], info["height"]) != (width, height):
         chain.append(f"scale={width}:{height}:flags=lanczos")
-    raw = _run([store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-vf", ",".join(chain), "-fps_mode", "passthrough",
+    raw = _run([store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-vf", ",".join(chain), *as_they_come(store.ffmpeg()),
                 "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], timeout=1800, keep=keep)
     size = width * height * 3
     got = len(raw) // size
@@ -456,7 +457,7 @@ def _nits_to_pq(nits):
 
 def _pipe_in(path, width, height, pix_fmt, extra=""):
     chain = f"scale={width}:{height}:flags=bicubic" + (":" + extra if extra else "") + f",format={pix_fmt}"
-    return subprocess.Popen([store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0", "-vf", chain, "-fps_mode", "passthrough",
+    return subprocess.Popen([store.ffmpeg(), "-v", "error", "-nostdin", "-i", str(path), "-map", "0:v:0", "-vf", chain, *as_they_come(store.ffmpeg()),
                              "-f", "rawvideo", "-pix_fmt", pix_fmt, "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_NO_WINDOW)
 
 

@@ -247,17 +247,23 @@ def missing_sentence(ve, mode):
 # ---- already HDR? (the same probe idea as Iris's grade/media.py, without counting every frame) ----
 
 def _ffprobe():
-    found = shutil.which("ffprobe")
-    if found:
-        return found
+    """WanGP's own ffprobe first (it is not on everybody's PATH), then the one beside ffmpeg, then PATH."""
     try:
-        from .area_refine import _ffmpeg
-        sibling = Path(_ffmpeg()).with_name("ffprobe.exe")
-        if sibling.is_file():
-            return str(sibling)
+        from shared.utils.video_decode import resolve_media_binary
+        found = resolve_media_binary("ffprobe")
+        if found:
+            return str(found)
     except Exception:
         pass
-    return "ffprobe"
+    try:
+        from .area_refine import _ffmpeg
+        for name in ("ffprobe.exe", "ffprobe"):
+            sibling = Path(_ffmpeg()).with_name(name)
+            if sibling.is_file():
+                return str(sibling)
+    except Exception:
+        pass
+    return shutil.which("ffprobe") or "ffprobe"
 
 
 def is_hdr(path):

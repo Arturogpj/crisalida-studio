@@ -48,6 +48,12 @@ export function linkAgent(app) {
     if (!app.hasTao()) throw new Error('The Helicon running in WanGP is older and has no TaoMate. Update the plugin and restart WanGP.');
     if (state.taoInfo && !state.taoInfo.ok) throw new Error(state.taoInfo.why);
   }
+  // A LoRA by its full name in the list, or by its file name alone when only one file has that name.
+  function findLora(list, value) {
+    const bare = (x) => x.toLowerCase().replace(/\.(safetensors|sft)$/, ''), want = bare(String(value).replaceAll('\\', '/'));
+    const same = list.filter((x) => bare(x) === want), inside = list.filter((x) => bare(x.split('/').pop()) === want);
+    return same[0] || (inside.length === 1 ? inside[0] : undefined);
+  }
   function needTaoOn() { needTao(); if (!app.taoOn()) throw new Error('This belongs to TaoMate. Switch with: mode upscale, then engine taomate'); }
   async function settleTao() {
     const before = app.failures();
@@ -883,7 +889,7 @@ export function linkAgent(app) {
     },
     {
       usage: 'taomate [model|lora|lora-strength|repaint|sentence] [value]',
-      text: 'TaoMate\'s "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs on this computer. model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho\'s>.',
+      text: 'TaoMate\'s "More settings" (step 4). Alone it shows them, with the H3 models and LoRAs WanGP has, your own ones too (a LoRA inside a folder is written folder/file). model <id>, lora <file name|none|auto> (auto = the realism slider when it is there), lora-strength <0-4>, repaint <20-90> in percent, sentence <your own words, or nothing for Morpho\'s>.',
       run: async ({ args, flags }) => {
         needTao();
         await app.loadTaoInfo();
@@ -912,7 +918,7 @@ export function linkAgent(app) {
           if (!m) throw new Error(`TaoMate can use: ${info.models.map((x) => x.id).join(', ')}`);
           change.model = m.id;
         } else if (field === 'lora') {
-          const low = value.toLowerCase(), found = info.loras.find((x) => x.toLowerCase() === low || x.toLowerCase() === `${low}.safetensors`);
+          const low = value.toLowerCase(), found = findLora(info.loras, value);
           if (!found && !['none', 'auto'].includes(low)) throw new Error('That LoRA is not here. See: taomate');
           change.lora = found || (low === 'none' ? '' : null);
         } else if (field === 'lora-strength' || field === 'repaint') {
@@ -925,6 +931,43 @@ export function linkAgent(app) {
         app.openStep(4, { keep: true });
         remember(`taomate ${field}`, async () => { await act(() => app.setTao(before)); return `TaoMate's ${field} is back as it was.`; });
         return { data: state.tao, text: `TaoMate: ${field} is ${value}.${state.taoInfo?.download ? ` ${state.taoInfo.download.words}` : ''}` };
+      },
+    },
+    {
+      usage: 'ltx [model|lora|lora-strength] [value]',
+      text: 'Your own model and LoRA for LTX Refine Details (step 4). Alone it shows them, with the models and LoRAs that fit. model <id|default> (one made from LTX 2.5 Distilled; one that is not on this computer yet is downloaded at the first render, 20 GB or more), lora <file name|none> (made for LTX 2.5; inside a folder it is written folder/file), lora-strength <0-2>. For Upscale and Refine objects; not for LTX\'s own HDR.',
+      run: async ({ args, flags }) => {
+        if (!app.hasLtxOwn()) throw new Error('This needs a newer Helicon plugin in WanGP. Update it, then restart WanGP.');
+        await app.loadLtxInfo();
+        const info = state.ltxInfo || { models: [], others: [], loras: [], use: {} };
+        const field = args[0] === undefined ? '' : String(args[0]).toLowerCase(), value = textOf(flags, args.slice(1));
+        if (!field) {
+          const u = info.use || {};
+          return {
+            data: info,
+            text: [`  Model          ${u.model}`, `  LoRA           ${u.lora ? `${u.lora} at ${u.lora_strength}` : 'none'}`, `  Models         ${info.models.map((m) => m.id + (m.here ? '' : ' (not on this computer yet)')).join(', ')}`,
+              info.others.length ? `  Do not fit     ${info.others.map((m) => m.id).join(', ')}` : '', `  LoRAs here     ${info.loras.join(', ') || 'none'}`].filter(Boolean).join('\n'),
+          };
+        }
+        const change = {}, low = value.toLowerCase();
+        if (field === 'model') {
+          const m = low === 'default' ? { id: '' } : info.models.find((x) => x.id === value || x.name.toLowerCase() === low);
+          if (!m) throw new Error(`LTX can use: ${info.models.map((x) => x.id).join(', ')}`);
+          change.model = m.id;
+        } else if (field === 'lora') {
+          const found = findLora(info.loras, value);
+          if (!found && low !== 'none') throw new Error('That LoRA is not here. See: ltx');
+          change.lora = found || '';
+        } else if (field === 'lora-strength') {
+          const n = Number(value);
+          if (value === '' || !Number.isFinite(n) || n < 0 || n > 2) throw new Error('lora-strength goes from 0 to 2.');
+          change.lora_strength = n;
+        } else throw new Error('What to change: model, lora or lora-strength.');
+        const before = clone(state.ltx);
+        await act(() => app.setLtx(change));
+        app.openStep(4, { keep: true });
+        remember(`ltx ${field}`, async () => { await act(() => app.setLtx(before)); return `LTX's ${field} is back as it was.`; });
+        return { data: state.ltx, text: `LTX: ${field} is ${value}.` };
       },
     },
     {
